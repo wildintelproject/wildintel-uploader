@@ -74,7 +74,7 @@ export default function RecordingPeriod({ visits, fromVisits, start, end, timezo
     </div>
   )
   return (
-    <section aria-label="Recording period" className="rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900/60">
+    <section aria-label="Recording period" className="rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 dark:border-zinc-700 px-5 py-4">
         <h5 className="flex flex-wrap items-center gap-3 text-lg font-bold text-zinc-900 dark:text-zinc-100">
           Recording period

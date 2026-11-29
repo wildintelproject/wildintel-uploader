@@ -3,8 +3,9 @@ import type { ReactNode } from 'react'
 import { api } from '../api'
 import type { Report } from '../types'
 import CheckFailures from './CheckFailures'
-import Notice, { StatusIcon } from './Notice'
-import { btnOutline } from '../pages/ImportDeploymentPage'
+import Notice from './Notice'
+import ResultRow, { FailuresOfCheck, ResultsTable, passedRows } from './ResultCard'
+import type { OpenCheck } from './ResultCard'
 import { formatRun } from './ValidationDashboard'
 
 export interface FolderResult {
@@ -37,22 +38,25 @@ export const tabClass = (active: boolean) => `px-3 py-1.5 text-sm font-medium ro
 
 /** The results of the checks of a session, folder by folder: how many passed, which had problems and what they were, and — by check —
  * the table the page has. The folders are units: each is checked on its own. */
-export default function SessionResults({ folders, checks, running, banner, byCheck, onLeaveOut }: {
+export default function SessionResults({ folders, checks, running, banner, byCheck, onLeaveOut, onInclude }: {
   folders: FolderResult[]
   /** The checks that were run — only their failures count. */
   checks: string[]
   running: boolean
   banner: { tone: 'ok' | 'warn' | 'error'; text: ReactNode } | null
-  /** The table of the checks, with how many folders failed each. */
-  byCheck: ReactNode
+  /** The table of the checks, with how many folders failed each — given what it needs to open a failed check to the folders that failed it. */
+  byCheck: ReactNode | ((open: OpenCheck) => ReactNode)
   /** Leaves these folders out of the session. */
   onLeaveOut: (names: string[]) => void
+  /** Ticks a folder in or out of the session, from its card. */
+  onInclude?: (name: string, included: boolean) => void
 }) {
   const [reports, setReports] = useState<Record<string, Report | { error: string }>>({})
   const [view, setView] = useState<'folder' | 'check'>('folder')
   const [onlyProblems, setOnlyProblems] = useState(false)
   const [opened, setOpened] = useState<string | null>(null)
   const [viewing, setViewing] = useState<{ name: string; check: string } | null>(null)
+  const [openCheck, setOpenCheck] = useState<string | null>(null)
 
   const ids = folders.map((f) => f.reportId).filter((id): id is string => Boolean(id)).join('|')
   useEffect(() => {
@@ -126,75 +130,50 @@ export default function SessionResults({ folders, checks, running, banner, byChe
         )}
       </div>
 
-      {view === 'check' ? byCheck : (
-        <div className="rounded-lg border border-zinc-200 dark:border-zinc-700 divide-y divide-zinc-200 dark:divide-zinc-700">
+      {view === 'check' ? (typeof byCheck === 'function' ? byCheck({
+        opened: openCheck,
+        onOpen: (c) => setOpenCheck((o) => (o === c ? null : c)),
+        detail: (c) => {
+          const rows = folders.flatMap((f) => {
+            const report = reportOf(f)
+            if (!report || !((report.checks[c]?.failed ?? 0) > 0)) return []
+            return [{ name: f.name, images: f.images, included: f.included, onInclude: onInclude && ((v: boolean) => onInclude(f.name, v)),
+                      message: report.entries.find((e) => e.check === c && e.status === 'failed')?.message ?? `${report.checks[c].failed} failed`,
+                      onView: report.checks[c].scope !== 'deployment' ? () => setViewing({ name: f.name, check: c }) : undefined }]
+          })
+          const label = folders.map(reportOf).find((r) => r?.checks[c])?.checks[c].label ?? c
+          return <FailuresOfCheck check={c} label={label} whose="Folder" rows={rows} />
+        },
+      }) : byCheck) : (
+        <>
+        <ResultsTable whose="Folder" include={Boolean(onInclude)}>
           {shown.map((f) => {
             const report = reportOf(f)
             const failed = failedChecks(f)
             const bad = problems(f)
             const open = opened === f.name
             return (
-              <div key={f.name} className={f.included ? '' : 'opacity-60'}>
-                <button type="button" aria-expanded={open} aria-label={`${open ? 'Close' : 'Open'} ${f.name}`} onClick={() => setOpened(open ? null : f.name)}
-                        className="flex w-full items-center gap-3 px-4 py-3 text-left">
-                  <StatusIcon kind={bad ? 'warning' : 'success'} className={`h-5 w-5 ${bad ? 'text-amber-500' : 'text-emerald-500'}`} />
-                  <span className="flex-1 min-w-0">
-                    <span className="block text-sm font-mono font-semibold text-zinc-900 dark:text-zinc-100">{f.name}</span>
-                    <span className="block text-xs text-zinc-500 dark:text-zinc-400">{plural(f.images, 'image', 'images')}{!f.included && ' · left out'}</span>
-                  </span>
-                  <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${bad ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300' : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'}`}>
-                    {f.error ? 'Not checked' : bad && !f.reportId ? 'Problems found' : bad ? `${plural(failed.length, 'check', 'checks')} failed${badImages(f) ? ` · ${plural(badImages(f), 'image', 'images')}` : ''}` : 'Passed'}
-                  </span>
-                  <svg aria-hidden="true" viewBox="0 0 24 24" className={`h-4 w-4 shrink-0 fill-none stroke-current text-zinc-500 transition-transform ${open ? 'rotate-180' : ''}`} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
-                </button>
-                {open && (
-                  <div className="px-4 pb-4">
-                    {(() => {
-                      // a row for each error: a check it failed, or the reason it could not be checked
-                      const errors: { key: string; check: string | null; label: string; message: string; viewable: boolean }[] = [
-                        ...(f.error ? [{ key: 'error', check: null, label: 'Not checked', message: f.error, viewable: false }] : []),
-                        ...(report ? failed.map((c) => ({ key: c, check: c, label: report.checks[c].label, viewable: report.checks[c].scope !== 'deployment',
-                          message: report.entries.find((e) => e.check === c && e.status === 'failed')?.message ?? `${report.checks[c].failed} failed` })) : []),
-                      ]
-                      return (
-                        <>
-                          {errors.length > 0 && (
-                            <div className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-700">
-                              <table className="w-full text-sm" aria-label={`Problems of ${f.name}`}>
-                                <thead className="bg-zinc-50 dark:bg-zinc-800 text-xs text-zinc-500 dark:text-zinc-400">
-                                  <tr>{['Check', 'What went wrong', ''].map((h, i) => <th key={i} scope="col" className="px-3 py-2 text-left font-medium">{h}</th>)}</tr>
-                                </thead>
-                                <tbody className="divide-y divide-zinc-200 dark:divide-zinc-700">
-                                  {errors.map((e) => (
-                                    <tr key={e.key} className="align-top">
-                                      <td className="px-3 py-2 font-medium text-amber-700 dark:text-amber-400">{e.label}</td>
-                                      <td className={`px-3 py-2 ${e.key === 'error' ? 'text-red-600 dark:text-red-400' : 'text-zinc-700 dark:text-zinc-300'}`}>{e.message}</td>
-                                      <td className="px-3 py-2 text-right whitespace-nowrap">
-                                        {e.viewable && e.check && <button type="button" className="text-blue-600 dark:text-blue-400 hover:underline" aria-label={`View the images of ${e.label} in ${f.name}`} onClick={() => setViewing({ name: f.name, check: e.check! })}>View the images</button>}
-                                      </td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
-                          )}
-                          {report && !bad && <p className="text-sm text-zinc-600 dark:text-zinc-400">Every check passed.</p>}
-                          {!f.reportId && f.plain}
-                          {f.reportId && (
-                            <div className="mt-3 flex gap-2">
-                              <a className={btnOutline} href={api.reportUrl(f.reportId, 'csv')} download>Download report</a>
-                            </div>
-                          )}
-                        </>
-                      )
-                    })()}
-                  </div>
-                )}
-              </div>
+              <ResultRow key={f.name} name={f.name} open={open} onToggle={() => setOpened(open ? null : f.name)}
+                          images={f.images} subtitle={!f.included ? 'left out' : undefined}
+                          tone={f.error ? 'error' : bad ? 'warn' : 'ok'}
+                          badge={f.error ? 'Not checked' : bad && !f.reportId ? 'Problems found' : bad ? `${plural(failed.length, 'check', 'checks')} failed${badImages(f) ? ` · ${plural(badImages(f), 'image', 'images')}` : ''}` : 'Passed'}
+                          included={f.included} onInclude={onInclude && ((v) => onInclude(f.name, v))}
+                          failed={[
+                            ...(f.error ? [{ key: 'error', label: 'Not checked', message: f.error, error: true }] : []),
+                            ...(report ? failed.map((c) => ({ key: c, label: report.checks[c].label,
+                              message: report.entries.find((e) => e.check === c && e.status === 'failed')?.message ?? `${report.checks[c].failed} failed`,
+                              onView: report.checks[c].scope !== 'deployment' ? () => setViewing({ name: f.name, check: c }) : undefined })) : []),
+                          ]}
+                          passed={report ? passedRows(report, checks) : []}
+                          reportUrl={f.reportId ? api.reportUrl(f.reportId, 'csv') : null} reportLabel="Download folder report"
+                          emptyText={report && !bad ? 'Every check passed.' : undefined}>
+                {!f.reportId && f.plain}
+              </ResultRow>
             )
           })}
+        </ResultsTable>
           {shown.length === 0 && <p className="px-4 py-3 text-sm text-zinc-500 dark:text-zinc-400">No folder has problems.</p>}
-        </div>
+        </>
       )}
     </div>
   )

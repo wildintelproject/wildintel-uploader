@@ -8,11 +8,26 @@ import { EMPTY_DEPLOYMENT_FIELDS, EMPTY_RESEARCH_PROJECT } from '../types'
 import type { LocalLocation, LocalResearchProject, SessionScan } from '../types'
 import { APP_SETTINGS } from '../test/fixtures'
 
+/** Picks an option of a select by typing part of it in its filter, as the user does. */
+async function choose(name: string, text: string) {
+  await userEvent.click(screen.getByRole('combobox', { name }))
+  await userEvent.type(screen.getByRole('textbox', { name: `Filter ${name}` }), text)
+  await userEvent.click(screen.getAllByRole('option').find((o) => (o.getAttribute('data-title') ?? '').startsWith(text))!)
+}
+
+/** What a select offers — the title of each option —, with nothing typed; and closed again. */
+async function optionsOf(name: string) {
+  await userEvent.click(screen.getByRole('combobox', { name }))
+  const options = screen.getAllByRole('option').map((o) => o.getAttribute('data-title'))
+  await userEvent.click(screen.getByRole('combobox', { name }))
+  return options
+}
+
 vi.mock('../api', () => ({
   api: {
     getSettings: vi.fn(), exiftoolStatus: vi.fn(), browseFolder: vi.fn(), scanSession: vi.fn(), scanFolder: vi.fn(), guessDetails: vi.fn(), validateImages: vi.fn(),
     listResearchProjects: vi.fn(), saveResearchProject: vi.fn(), listLocalLocations: vi.fn(), saveLocalLocation: vi.fn(),
-    validateDeployment: vi.fn(), previousDeployments: vi.fn(), existingDeployments: vi.fn(), collectionPath: vi.fn(), importLocal: vi.fn(), openFolder: vi.fn(),
+    validateDeployment: vi.fn(), previousDeployments: vi.fn(), existingDeployments: vi.fn(), collectionPath: vi.fn(), preprocess: vi.fn(), consolidate: vi.fn(), openFolder: vi.fn(),
     trapperGetConfig: vi.fn(), trapperTestConnection: vi.fn(), trapperResearchProjects: vi.fn(), nextRevision: vi.fn(), epicollectEntriesBatch: vi.fn(),
     closedVisits: vi.fn(), linkVisit: vi.fn(),
   },
@@ -78,8 +93,11 @@ beforeEach(() => {
   mockedApi.listLocalLocations.mockResolvedValue({ results: [loc('DONA_01'), loc('DONA_02')] })
   mockedApi.validateDeployment.mockResolvedValue({ checked_count: 10, out_of_range: [], deployment_id: { ok: true, message: 'fine' }, sd_card: { ok: true, message: 'fine' } })
   mockedApi.collectionPath.mockResolvedValue({ path: COLLECTION, collection: 'R0003', exists: false, name: null })
-  mockedApi.importLocal.mockImplementation(async (_s, _d, _n, deployment, _p, onEvent) => {
+  mockedApi.preprocess.mockImplementation(async (_s, _d, _n, deployment, _p, onEvent) => {
     onEvent({ type: 'done', dest_dir: `${COLLECTION}/${deployment.deployment_id}`, processed: 1, skipped: 0 })
+  })
+  mockedApi.consolidate.mockImplementation(async (_s, _d, deployment, onEvent) => {
+    onEvent({ type: 'done', dest_dir: `${COLLECTION}/${deployment.deployment_id}`, sealed: true })
   })
   mockedApi.openFolder.mockResolvedValue({ opened: COLLECTION })
   mockedApi.trapperGetConfig.mockResolvedValue({ base_url: 'https://trapper.example.org', user_name: 'alice@example.org', has_password: true })
@@ -168,6 +186,13 @@ async function toMoreDetails() {
   await toMoreDetailsSubstep()
 }
 
+/** Prepares the deployments, goes on from their results to the review, and saves them — as the user does. */
+async function prepareAndSave(count = 2) {
+  await userEvent.click(await screen.findByRole('button', { name: `Prepare ${count} deployments` }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Continue to review and save' }))
+  await userEvent.click(screen.getByRole('button', { name: `Save ${count} deployments to my collection` }))
+}
+
 describe('matchLocation', () => {
   const locations = [loc('DONA_01'), loc('DONA_02')]
   it('finds the location a folder is named after', () => {
@@ -220,7 +245,7 @@ describe('ImportSessionPage', () => {
     expect(mockedApi.validateImages.mock.calls.map((c) => c[0])).toEqual(['/s/DONA_01', '/s/DONA_02'])
     expect(mockedApi.validateImages.mock.calls.map((c) => c[2])).toEqual(['DONA', 'DONA'])   // the images are also looked for in what the research project already has
     expect(screen.getByText(/1 folder fails a check set to Must pass/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /DONA_02/ })).toHaveTextContent('left out')
+    expect(screen.getByRole('button', { name: /^(Open|Close) DONA_02$/ }).closest('tr')).toHaveTextContent('left out')
     await userEvent.click(screen.getByRole('button', { name: 'Continue with 1 folder' }))
     await toDetailsSubstep()
     expect(await screen.findByRole('group', { name: 'Dates of DONA_01' })).toBeInTheDocument()
@@ -344,11 +369,11 @@ describe('ImportSessionPage', () => {
 
   it('shows what the scan warns about — a missing timestamp log, folders without a row — as warnings', async () => {
     mockedApi.scanSession.mockResolvedValue({
-      ...SCAN, warnings: ["No timestamp log (S_FileTimestampLog.csv) was found in the session folder, so the dates can't be recovered from it."],
+      ...SCAN, warnings: ["There are 2 FileTimestampLog files (a_FileTimestampLog.csv, b_FileTimestampLog.csv) and none is named after the folder — none was used."],
     })
     await scanSession()
 
-    expect(await screen.findByText(/No timestamp log \(S_FileTimestampLog\.csv\) was found/)).toBeInTheDocument()
+    expect(await screen.findByText(/There are 2 FileTimestampLog files/)).toBeInTheDocument()
   })
 
   it('says that the timestamp log was found and its dates are imported', async () => {
@@ -537,40 +562,52 @@ describe('ImportSessionPage', () => {
     await toDetails()
     await next() // details → checks
     await nextFromChecks() // checks → prepare
-    await userEvent.click(await screen.findByRole('button', { name: 'Import 2 deployments' }))
+    await prepareAndSave()
 
-    await screen.findByText(/Imported — 2 deployment/)
-    expect(mockedApi.importLocal.mock.calls.map((c) => [c[0], c[1], c[3].deployment_id])).toEqual([
+    await screen.findByText(/Deployments saved to collection/)
+    // prepared into the revision's collection, then saved — consolidated and sealed — there
+    expect(mockedApi.preprocess.mock.calls.map((c) => [c[0], c[1], c[3].deployment_id])).toEqual([
       ['/s/DONA_01', COLLECTION, 'R0003-DONA_01'], ['/s/DONA_02', COLLECTION, 'R0003-DONA_02'],
     ])
-    expect(mockedApi.importLocal.mock.calls[0][2]).toBe('R0003')
-    expect(mockedApi.importLocal.mock.calls[0][4]).toEqual(expect.objectContaining({ rename: true, research_project: 'Doñana' }))
+    expect(mockedApi.preprocess.mock.calls[0][2]).toBe('R0003')
+    expect(mockedApi.preprocess.mock.calls[0][4]).toEqual(expect.objectContaining({ rename: true, research_project: 'Doñana' }))
+    expect(mockedApi.consolidate.mock.calls.map((c) => [c[0], c[1], c[2].deployment_id])).toEqual([
+      ['/s/DONA_01', COLLECTION, 'R0003-DONA_01'], ['/s/DONA_02', COLLECTION, 'R0003-DONA_02'],
+    ])
+    await userEvent.click(screen.getByRole('button', { name: /What was saved/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Open folder' }))
     expect(mockedApi.openFolder).toHaveBeenCalledWith(COLLECTION)
   })
 
-  it('has Processing steps to choose what to do, Processing results for how it went, and Save to your collection', async () => {
+  it('has Processing steps, Processing results and Review and save — as Import deployment has: nothing is sealed until it is saved', async () => {
     await toDetails()
     await next(); await nextFromChecks()
 
     expect(await screen.findByText('Processing steps', { selector: 'h4' })).toBeInTheDocument()
     expect(screen.getByText('Processing results', { selector: 'h4' })).toBeInTheDocument()
-    expect(screen.getByText('Save to your collection', { selector: 'h4' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Import 2 deployments' }))
+    expect(screen.getByText('Review and save', { selector: 'h4' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Prepare 2 deployments' }))
+    expect(await screen.findByText('2 of 2 deployments prepared')).toBeInTheDocument()
+    expect(mockedApi.consolidate).not.toHaveBeenCalled()   // prepared, not saved
 
-    await screen.findByText(/Imported — 2 deployment/)
-    expect(screen.getByRole('progressbar', { name: 'Deployments imported' })).toHaveAttribute('aria-valuenow', '100')
-    expect(screen.getByText('2 of 2 deployments imported')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Continue to review and save' }))
+    const review = screen.getByRole('region', { name: 'What is going to be saved' })
+    expect(within(review).getByText('R0003-DONA_01')).toBeInTheDocument()
+    expect(screen.getByText('Saving seals the deployments')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Save 2 deployments to my collection' }))
+
+    await screen.findByText(/Deployments saved to collection/)
+    expect(mockedApi.consolidate).toHaveBeenCalledTimes(2)
   })
 
   it('lets the optional preparation steps be switched off before importing', async () => {
     await toDetails()
     await next(); await nextFromChecks()
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Resize the images' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Import 2 deployments' }))
+    await prepareAndSave()
 
-    await screen.findByText(/Imported — /)
-    expect(mockedApi.importLocal.mock.calls[0][4]).toEqual(expect.objectContaining({ rename: true, resize: false }))
+    await screen.findByText(/Deployments saved to collection/)
+    expect(mockedApi.preprocess.mock.calls[0][4]).toEqual(expect.objectContaining({ rename: true, resize: false }))
   })
 
   it('offers to go on to the upload of the revision’s collection once the session is imported', async () => {
@@ -580,31 +617,34 @@ describe('ImportSessionPage', () => {
     await next() // details → checks
     await nextFromChecks() // checks → prepare
     expect(screen.queryByRole('button', { name: 'Upload to TRAPPER' })).not.toBeInTheDocument()
-    await userEvent.click(await screen.findByRole('button', { name: 'Import 2 deployments' }))
+    await prepareAndSave()
 
-    await screen.findByText(/Imported — 2 deployment/)
+    await screen.findByText(/Deployments saved to collection/)
     await userEvent.click(screen.getByRole('button', { name: 'Upload to TRAPPER' }))
     expect(onUpload).toHaveBeenCalledWith({ researchProjectId: 'DONA', collection: 'R0003' })
   })
 
-  it('goes on past a failed deployment and retries only what is left', async () => {
+  it('goes on past a deployment that fails to be prepared and prepares again only what is left', async () => {
     let failing = true
-    mockedApi.importLocal.mockImplementation(async (_s, _d, _n, deployment, _p, onEvent) => {
+    mockedApi.preprocess.mockImplementation(async (_s, _d, _n, deployment, _p, onEvent) => {
       if (failing && deployment.deployment_id.endsWith('01')) throw new Error('disk full')
       onEvent({ type: 'done', dest_dir: `${COLLECTION}/${deployment.deployment_id}`, processed: 1, skipped: 0 })
     })
     await toDetails()
     await next(); await nextFromChecks()
-    await userEvent.click(await screen.findByRole('button', { name: 'Import 2 deployments' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Prepare 2 deployments' }))
 
     await screen.findByText(/disk full/)
-    expect(mockedApi.importLocal).toHaveBeenCalledTimes(2)
+    expect(mockedApi.preprocess).toHaveBeenCalledTimes(2)
     failing = false
-    await userEvent.click(screen.getByRole('button', { name: 'Import the 1 left' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Prepare the 1 left' }))
 
-    await screen.findByText(/Imported — /)
-    expect(mockedApi.importLocal).toHaveBeenCalledTimes(3)
-    expect(mockedApi.importLocal.mock.calls[2][3].deployment_id).toBe('R0003-DONA_01')
+    await screen.findByText('2 of 2 deployments prepared')
+    expect(mockedApi.preprocess).toHaveBeenCalledTimes(3)
+    expect(mockedApi.preprocess.mock.calls[2][3].deployment_id).toBe('R0003-DONA_01')
+    await userEvent.click(screen.getByRole('button', { name: 'Continue to review and save' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save 2 deployments to my collection' }))
+    await screen.findByText(/Deployments saved to collection/)
   })
 
   it('asks the same fields as a single deployment — and sends them with the deployment', async () => {
@@ -617,11 +657,12 @@ describe('ImportSessionPage', () => {
     await openMore('DONA_01', /^Camera/)
     fireEvent.change(screen.getByLabelText('Height above the ground (m)'), { target: { value: '1.2' } })
     await next(); await nextFromChecks()
-    await userEvent.click(await screen.findByRole('button', { name: 'Import 2 deployments' }))
+    await prepareAndSave()
 
-    await screen.findByText(/Imported — /)
-    expect(mockedApi.importLocal.mock.calls[0][3]).toEqual(expect.objectContaining({ setup_by: 'Ana', comments: 'Near the pond', camera_height: 1.2 }))
-    expect(mockedApi.importLocal.mock.calls[1][3].setup_by).toBe('Ana') // each deployment has its own: the one the visit says
+    await screen.findByText(/Deployments saved to collection/)
+    expect(mockedApi.preprocess.mock.calls[0][3]).toEqual(expect.objectContaining({ setup_by: 'Ana', comments: 'Near the pond', camera_height: 1.2 }))
+    expect(mockedApi.preprocess.mock.calls[1][3].setup_by).toBe('Ana') // each deployment has its own: the one the visit says
+    expect(mockedApi.consolidate.mock.calls[0][2]).toEqual(expect.objectContaining({ setup_by: 'Ana', comments: 'Near the pond', camera_height: 1.2 }))
   })
 
   it('does not offer to fill in from a previous revision once it is known there is none', async () => {
@@ -710,7 +751,7 @@ describe('an import session of visits', () => {
     expect(mockedApi.scanFolder).toHaveBeenCalledWith('/s')
     expect(mockedApi.scanSession).not.toHaveBeenCalled()
     expect(screen.queryByText(/subfolder\(s\)/)).not.toBeInTheDocument()
-    await userEvent.selectOptions(screen.getByLabelText('SD card of s'), 'B2')
+    await choose('SD card of s', 'B2')
     expect(screen.getByRole('button', { name: 'Continue to the checks' })).toBeEnabled() // the folder is linked to the one visit
   })
 
@@ -819,11 +860,19 @@ describe('an import session of visits', () => {
   it('links each folder to the visit of the location its name says, and asks its SD card', async () => {
     await toTheFolders()
 
-    expect(screen.getByLabelText('Visit of DONA_01')).toHaveDisplayValue('DONA_01 · R0002 · 5 Aug 2026, 08:14')
-    expect(screen.getByLabelText('Visit of DONA_02')).toHaveDisplayValue('DONA_02 · R0002 · 5 Aug 2026, 09:30')
+    expect(screen.getByRole('combobox', { name: 'Visit of DONA_01' })).toHaveTextContent('R0002-DONA_01')
+    expect(screen.getByRole('combobox', { name: 'Visit of DONA_02' })).toHaveTextContent('R0002-DONA_02')
     expect(screen.getByText(/Every folder has its visit/)).toBeInTheDocument()
-    const cards = within(screen.getByLabelText('SD card of DONA_01')).getAllByRole('option').map((o) => o.textContent)
-    expect(cards).toEqual(['None said', 'A13 — SanDisk 64 GB', 'B2'])
+    expect(await optionsOf('SD card of DONA_01')).toEqual(['A13', 'B2'])
+    expect(screen.getByRole('combobox', { name: 'SD card of DONA_01' })).toHaveTextContent('Optional · SD card…')   // none said until one is picked
+    // the card is found by typing part of it — its brand too —, and each says its capacity and brand
+    await userEvent.click(screen.getByRole('combobox', { name: 'SD card of DONA_01' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Filter SD card of DONA_01' }), 'san')
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['A1364 GB · SanDisk'])
+    await userEvent.click(screen.getByRole('option'))
+    expect(screen.getByRole('combobox', { name: 'SD card of DONA_01' })).toHaveTextContent('A13')
+    // the dates of a folder are those of its visit: the card put in → collected
+    expect(screen.getByLabelText('Dates of the folder DONA_02')).toHaveTextContent('5 Aug 2026, 09:30 → 2 Oct 2026, 10:00')
   })
 
   it('heads the list of folders with how many have a visit, and tells them apart and filters them by name', async () => {
@@ -843,12 +892,15 @@ describe('an import session of visits', () => {
   it('cannot go on while a folder has no visit, and a visit is of one folder only', async () => {
     await toTheFolders()
 
-    await userEvent.selectOptions(screen.getByLabelText('Visit of DONA_01'), '')
+    await userEvent.click(screen.getByRole('button', { name: 'Clear the visit of DONA_01' }))
     expect(screen.getByText(/A folder has no visit yet/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Continue to the checks/ })).toBeDisabled()
     // the visit left is offered to the folder without one, and not to the other that has its own
-    const options = within(screen.getByLabelText('Visit of DONA_01')).getAllByRole('option').map((o) => o.textContent)
-    expect(options).toEqual(['Choose a visit', 'DONA_01 · R0002 · 5 Aug 2026, 08:14'])
+    expect(await optionsOf('Visit of DONA_01')).toEqual(['R0002-DONA_01'])
+    // and, while it has none, suggested: the visit to the location its name says, applied with one click
+    await userEvent.click(screen.getByRole('button', { name: 'Apply R0002-DONA_01 to Visit of DONA_01' }))
+    expect(screen.getByRole('combobox', { name: 'Visit of DONA_01' })).toHaveTextContent('R0002-DONA_01')
+    expect(screen.getByRole('button', { name: /Continue to the checks/ })).toBeEnabled()
   })
 
   it('takes the location, the revision, the dates and the camera from the visits', async () => {
@@ -862,7 +914,7 @@ describe('an import session of visits', () => {
     expect(screen.queryByText('Where were they taken?')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Location of DONA_01')).not.toBeInTheDocument()
     expect(await screen.findByText(/Locked · Field work \(R0002 → R0003\)/)).toBeInTheDocument()   // the dates are the visits', locked
-    expect(screen.getAllByText(/From the visits/).length).toBeGreaterThan(0) // what each row says its dates come from
+    expect(screen.getAllByText('Visits R0002 → R0003').length).toBeGreaterThan(0) // what each row says its dates come from: the visit that left the card, and the one that collected it
     await toMoreDetailsSubstep()
     await openMore('DONA_01', /^Camera/)
     expect(screen.getByLabelText('Camera model')).toHaveValue('Reconyx HC600')
@@ -896,7 +948,7 @@ describe('an import session of visits', () => {
 
   it('adds the checks against the visit, runs them with what each visit says, and links the visits once they are imported', async () => {
     await toTheFolders()
-    await userEvent.selectOptions(screen.getByLabelText('SD card of DONA_01'), 'B2')
+    await choose('SD card of DONA_01', 'B2')
     await next()
     await screen.findByText(/The revision is the one of the visits you chose/)
     await toMoreDetailsSubstep()
@@ -911,7 +963,10 @@ describe('an import session of visits', () => {
     expect(calls[1][3]).toEqual(expect.objectContaining({ visit: { left_session: 'R0002', left_sd: 'B2', collected_session: 'R0003', counted_photos: 300, sd_card: null, collected_card_status: null, collected_battery_status: null } }))
 
     await nextFromChecks() // checks → prepare
-    await userEvent.click(await screen.findByRole('button', { name: 'Import 2 deployments' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Prepare 2 deployments' }))
+    expect(mockedApi.linkVisit).not.toHaveBeenCalled()   // a visit is closed by the deployment saved, not by one prepared
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue to review and save' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save 2 deployments to my collection' }))
     await waitFor(() => expect(mockedApi.linkVisit).toHaveBeenCalledTimes(2))
     expect(mockedApi.linkVisit).toHaveBeenCalledWith('DONA', CLOSED[0].visit, 'R0002-DONA_01')
     expect(mockedApi.linkVisit).toHaveBeenCalledWith('DONA', CLOSED[1].visit, 'R0002-DONA_02')

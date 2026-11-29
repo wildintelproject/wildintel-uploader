@@ -20,11 +20,13 @@ interface Props {
   invalid?: boolean
   /** Accessible name for the "clear selection" button, e.g. "Clear research project". */
   clearLabel: string
+  /** Its accessible name, when no <label> names it (in a table, say). */
+  ariaLabel?: string
 }
 
 /** A `<select>` that also filters as you type — pick from the list, or type
  * part of a label to narrow it down first. */
-export default function Combobox({ id, options, value, onChange, placeholder, disabled = false, invalid = false, clearLabel }: Props) {
+export default function Combobox({ id, options, value, onChange, placeholder, disabled = false, invalid = false, clearLabel, ariaLabel }: Props) {
   const selected = options.find((o) => o.value === value)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
@@ -67,6 +69,7 @@ export default function Combobox({ id, options, value, onChange, placeholder, di
       <input
         id={id}
         role="combobox"
+        aria-label={ariaLabel}
         aria-expanded={open}
         aria-controls={`${id}-listbox`}
         aria-autocomplete="list"

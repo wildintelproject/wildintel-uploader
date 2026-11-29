@@ -37,7 +37,7 @@ describe('DeploymentResults', () => {
     expect(rows).toHaveLength(4) // header and one row for each failed check
     expect(within(rows[1]).getByText(/The SD card is the visit's/)).toBeInTheDocument()
     expect(within(rows[2]).getByText(/33 photos missing/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Download report' })).toHaveAttribute('href', '/report/r1.csv')
+    expect(screen.getByRole('link', { name: 'Download deployment report' })).toHaveAttribute('href', '/report/r1.csv')
     expect(screen.queryByRole('table', { name: 'Problems of R0002-B' })).not.toBeInTheDocument()
     expect(screen.getByText('3 checks failed')).toBeInTheDocument()
 

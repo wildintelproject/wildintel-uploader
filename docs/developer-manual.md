@@ -368,7 +368,8 @@ The wizard imports in two steps, so the preprocessing is a step like the validat
 - `POST /api/deployment-import/consolidate` — `preprocessing_service.consolidate_stream`: writes `deployment.json` and seals it
   (`sealing`, `done`), reading what the seal needs (originals, source hashes, options) from `preprocessing.json`. A sealed
   deployment is refused (`already consolidated`), and so is one never preprocessed.
-- `POST /api/deployment-import/import-local` does both at once (the session wizard uses it), or, without preprocessing options,
+- `POST /api/deployment-import/import-local` does both at once — the two wizards no longer use it: both prepare, let the result be reviewed, then
+  save —, or, without preprocessing options,
   `deployment_import_service.import_local_stream` (a plain copy). It yields:
 
 | Event | |
@@ -564,7 +565,7 @@ bodies are JSON, and every `POST` that talks to TRAPPER takes optional `url`, `u
 | | `…/exiftool` | Whether ExifTool is available. |
 | | `…/preprocess` | **Streams** the preprocessing, leaving the deployment pending. |
 | | `…/consolidate` | **Streams** the sealing of a preprocessed deployment. |
-| | `…/import-local` | **Streams** both at once (the collection wizard's import). |
+| | `…/import-local` | **Streams** both at once (the wizards prepare and save in two steps instead). |
 | | `…/import` | **Streams** copy-and-register (the command line's flow). |
 | | `…/open-folder` | Open a folder in the file explorer. |
 | reports | `GET /reports` | What each report says of itself, newest first. |

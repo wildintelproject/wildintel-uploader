@@ -8,6 +8,28 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## Upcoming release
 
 ### Fixed
+- **The folders of an import of visits** (*Import a revision*): the visit and the SD card of each folder are picked from a list with a box
+  to filter it — each visit with the deployment it makes and when its card was collected, each card with its capacity and brand —, and a folder
+  without a visit has the one its name says suggested, applied with one click;
+  the column *Dates* shows the period of the visit (the card put in → collected), and with neither visits nor a timestamp log it is not shown;
+  the warning not to point at an SD card is shown only for one visit — the folder of several has a subfolder for each, and is not a card.
+- **The card of a point of the map stays** (*Deployments*): once a point is chosen, its card stays open and the other points cannot be
+  chosen — nor change the card when pointed at — until it is closed.
+- **Prepare and save, as for one deployment** (*Import a revision*): the deployments of a revision are no longer prepared, saved and sealed
+  in one click. As *Import deployments* does for one, they are prepared first (*Prepare N deployments*), their results are looked at, and
+  *Review and save* shows what is going to be saved and that saving seals them, before *Save N deployments to my collection*; a visit is
+  closed by its deployment once it is saved. The table of the processing steps, and what *Add metadata* writes into each image, are the
+  same in both wizards; the description of the step no longer reads *…never touched. renaming, resizing…*. *Processing results* is a table like those of the checks — a row
+  for each deployment, opening to its report —, with *Download full report*; once saved, the step says what was saved and what next, as for one.
+- **The dates and the details of the deployments** (*Import a revision*): *When was each one collected?* and *More details* are tables
+  like those of the checks — the dates with their start, end, duration (23d 21h 40m), where they come from (*Visits R0001 → R0002*) and their
+  status; the details with the camera, the habitat and how many are filled in —; the arrow on the left opens a row, on black, to its form.
+- **The results of the checks** (*Import a revision*): *By folder* — and *By deployment* — is a table like *By check*: a row for each folder,
+  with a box to keep it or leave it out, its images and its result; the arrow on the left opens it, on black, to a table of its checks (check,
+  detail, status, the images to view), and *Show all N checks* adds those it passed. A failed check of *By check* opens the same way, to the
+  folders that failed it and why. *Download full report* gives the reports of all of them in one CSV, and *Run again* has its icon.
+- **No warning for a missing timestamp log** (#213): importing a session no longer says *No timestamp log (…_FileTimestampLog.csv) was found
+  in the collection folder* — the log is not written since #213, and it is not needed; one an older folder has is still read for the dates.
 - **What the details of a deployment are for** (#209): the step *More details* of *Import deployments* (and of a session of the wizard) says that
   its fields are the ones the deployment is published with — the `deployments.csv` of its Camtrap DP package, what TRAPPER keeps —, so what is
   left empty is empty there; the user manual says it too.

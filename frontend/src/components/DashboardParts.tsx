@@ -257,6 +257,20 @@ export function ChevronCell({ open, label, onToggle, available = true }: { open:
   )
 }
 
+/** The first column of a row that opens: the arrow — right when it is closed, down when it is open —, named by what the button says. */
+export function OpenCell({ open, label, onToggle, available = true }: { open: boolean; label: string; onToggle: () => void; available?: boolean }) {
+  return (
+    <td className={`w-10 border-l-2 px-2 py-3 text-center ${open ? 'border-l-blue-500' : 'border-l-transparent'}`}>
+      {available && (
+        <button type="button" aria-label={label} aria-expanded={open} onClick={onToggle}
+                className={`rounded p-1 transition-colors ${open ? 'text-blue-600 dark:text-blue-400' : 'text-zinc-400 hover:text-blue-600 dark:hover:text-blue-400'}`}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{open ? <path d="M6 9l6 6 6-6" /> : <path d="M9 6l6 6-6 6" />}</svg>
+        </button>
+      )}
+    </td>
+  )
+}
+
 /** The group of small buttons of a row, one beside the other in a box of their own. */
 export function RowOptions({ label, children }: { label: string; children: ReactNode }) {
   return <div className="ml-auto inline-flex items-center gap-0.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100/70 dark:bg-zinc-950/70 p-1" role="group" aria-label={label}>{children}</div>

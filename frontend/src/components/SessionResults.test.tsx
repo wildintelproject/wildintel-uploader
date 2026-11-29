@@ -29,9 +29,41 @@ describe('SessionResults', () => {
     expect(within(table).getAllByRole('row')).toHaveLength(3) // header and one row for each failed check
     expect(within(table).getByText('Corrupted images')).toBeInTheDocument()
     expect(within(table).getByText(/camera Example is not the deployment's/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Download report' })).toHaveAttribute('href', '/report/r1.csv')
+    expect(screen.getByRole('link', { name: 'Download folder report' })).toHaveAttribute('href', '/report/r1.csv')
 
     await userEvent.click(within(table).getByRole('button', { name: /View the images of Camera in DONA_01/ }))
     expect(await screen.findByRole('region', { name: 'Failures of Camera' })).toBeInTheDocument()
+  })
+
+  it('shows the passed checks of a folder when asked, and hides them again', async () => {
+    render(<SessionResults banner={null} byCheck={null} running={false} onLeaveOut={() => {}} checks={['corrupted', 'camera', 'exif']} folders={[
+      { name: 'DONA_01', images: 12, reportId: 'r1', problem: true, included: true },
+    ]} />)
+    const table = await screen.findByRole('table', { name: 'Problems of DONA_01' })
+    expect(within(table).queryByText('Required photo data')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Show all 3 checks' }))
+    expect(within(table).getByText('Required photo data')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Hide 1 passed check' }))
+    expect(within(table).queryByText('Required photo data')).not.toBeInTheDocument()
+  })
+
+  it('opens a failed check of the table of the checks to the folders that failed it, and why', async () => {
+    render(<SessionResults banner={null} running={false} onLeaveOut={() => {}} checks={['corrupted', 'camera', 'exif']}
+      folders={[{ name: 'DONA_01', images: 12, reportId: 'r1', problem: true, included: true }]}
+      byCheck={(open) => (
+        <div>
+          <button type="button" onClick={() => open.onOpen('camera')}>Open Camera</button>
+          {open.opened && open.detail(open.opened)}
+        </div>
+      )} />)
+    await screen.findByRole('table', { name: 'Problems of DONA_01' })   // the reports are read
+    await userEvent.click(screen.getByRole('tab', { name: 'By check' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Open Camera' }))
+
+    const where = screen.getByRole('table', { name: 'Where Camera failed' })
+    expect(within(where).getByText('DONA_01')).toBeInTheDocument()
+    expect(within(where).getByText(/camera Example is not the deployment's/)).toBeInTheDocument()
+    expect(within(where).getByRole('button', { name: 'View the images of Camera in DONA_01' })).toBeInTheDocument()
   })
 })

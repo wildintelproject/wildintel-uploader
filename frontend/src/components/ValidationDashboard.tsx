@@ -60,7 +60,7 @@ export default function ValidationDashboard({ title, subtitle, reportId, running
   preprocessing?: boolean
   /** 'steps': the look of the import steps — the figures as plain numbers, and no header: the step has the run and the report. */
   variant?: 'classic' | 'steps' | 'headed'
-  /** With the 'steps' variant: the subtitle, when it was last run and the report to download, as a line above the figures. */
+  /** With the 'steps' variant: the subtitle and when it was last run, as a line above the figures — the report is downloaded from the step's buttons. */
   lastRunLine?: boolean
   /** With the 'steps' variant: the figures in two rows — the images (all, without errors, with errors) and the checks (all, passed, failed) — that press the filters of the table of results. */
   rows?: boolean
@@ -137,7 +137,7 @@ export default function ValidationDashboard({ title, subtitle, reportId, running
         {lastRunLine && subtitle && (
           <p className="text-sm text-zinc-500 dark:text-zinc-400 -mt-3 mb-4">
             {subtitle}
-            {shown && <> · last run {formatRun(shown.created_at)} · <a className="font-medium text-blue-600 dark:text-blue-400 hover:underline" href={api.reportUrl(shown.id, 'csv')} download>Download report</a></>}
+            {shown && <> · last run {formatRun(shown.created_at)}</>}
           </p>
         )}
         {shown && rows && !preprocessing && (() => {

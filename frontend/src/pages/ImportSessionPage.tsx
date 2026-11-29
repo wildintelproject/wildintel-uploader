@@ -1,13 +1,20 @@
 import { inTheApp } from '../researchProjects'
-import ReportPanel from '../components/ReportPanel'
 import TimezoneCombobox from '../components/TimezoneCombobox'
 import DeploymentResults from '../components/DeploymentResults'
 import SessionResults from '../components/SessionResults'
+import PreparationResults from '../components/PreparationResults'
+import type { OpenCheck } from '../components/ResultCard'
 import { Fragment, memo, useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import WizardStep from '../components/WizardStep'
 import ClosedVisitsTable from '../components/ClosedVisitsTable'
-import { formatLocal, formatVisitWhen } from '../dateFormat'
+import { formatDay, formatLocal, formatVisitWhen } from '../dateFormat'
+import SearchSelect from '../components/SearchSelect'
+import type { SearchOption } from '../components/SearchSelect'
+import { ICON_PATHS } from '../components/IconButton'
+import { Glyph } from '../components/ViewSwitch'
+import { OpenCell, TABLE, TableCard } from '../components/DashboardParts'
+import { downloadFullReport } from '../fullReport'
 import { api } from '../api'
 import { describeImageCheckProgress } from '../imageCheckProgress'
 import type { ImageCheckProgress } from '../api'
@@ -29,6 +36,8 @@ import type {
   ClosedVisit, DeploymentCheck, DeploymentCheckResult, DeploymentFields, GuessedDetails, ImageCheck, ImportEvent, LocalLocation, LocalResearchProject,
   PreprocessingOptions, PreviousDeployment, SdCard, SessionScan, SessionScanDeployment, StatisticsParams, UploadTarget, ValidationResult,
 } from '../types'
+import { DownloadIcon, PreprocessStepsTable, RunAgainIcon, WrittenMetadata, isoPeriod } from './ImportDeploymentPage'
+import type { PreprocessRow } from './ImportDeploymentPage'
 import {
   ALL_DEPLOYMENT_CHECKS, DEFAULT_CHECK_SETTINGS, DEPLOYMENT_CHECK_DISPLAY, DEPLOYMENT_CHECK_OPTIONS, DeploymentCheckReport, Field,
   FormCard, IMAGE_CHECK_DESCRIPTIONS, IMAGE_CHECK_OPTIONS, SmallSpinner, StepHeading, StrictnessTable,
@@ -38,6 +47,7 @@ import {
 } from './ImportDeploymentPage'
 import type { PreprocessStep, Strictness, WizardSettings } from './ImportDeploymentPage'
 import { PAGE_CLASS } from '../components/PageBar'
+
 
 type StepKey = 'origin' | 'images' | 'dates' | 'checks' | 'prepare'
 
@@ -64,6 +74,8 @@ interface Entry {
 interface Outcome<T> { result?: T; error?: string }
 
 interface ImportRun { events: ImportEvent[]; done: boolean; error?: string; destDir?: string }
+/** The preparation of a deployment: its images copied, renamed, resized and tagged into its folder in the collection — not sealed yet. */
+interface PrepareRun extends ImportRun { collectionDir?: string; processed?: number; skipped?: number; reportId?: string | null }
 
 const EMPTY_LOCATION_DRAFT = { location_id: '', name: '', timezone: 'UTC', ignore_dst: 'no', latitude: '', longitude: '' }
 
@@ -219,6 +231,13 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   const [checking, setChecking] = useState(false)
   const [runs, setRuns] = useState<Record<string, ImportRun>>({})
   const [importing, setImporting] = useState(false)
+  // The deployments prepared — before they are saved —, whether they are being prepared, and whether their results were looked at.
+  const [prepared, setPrepared] = useState<Record<string, PrepareRun>>({})
+  // What was saved, open or not, and whether the path of the collection was copied.
+  const [savedOpen, setSavedOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [preparing, setPreparing] = useState(false)
+  const [reviewing, setReviewing] = useState(false)
   const [collectionPath, setCollectionPath] = useState<string | null>(null)
   const [openFolderError, setOpenFolderError] = useState<string | null>(null)
 
@@ -238,6 +257,19 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   const singleVisit = pickedList.length === 1
   const visitOf = (name: string): ClosedVisit | undefined => pickedList.find((c) => visitKey(c) === folderVisit[name])
   const projectSdCards = sdCards.filter((c) => (c.research_project ?? '').toLowerCase() === projectId.toLowerCase())
+  const sdOptions: SearchOption[] = projectSdCards.map((c) => ({ value: c.label, title: c.label, subtitle: [c.capacity, c.brand].filter(Boolean).join(' · ') || undefined }))
+  /** The visit a folder is suggested: the one to the location its name says, of those no other folder has. */
+  const suggestedVisit = (name: string): ClosedVisit | undefined => {
+    const free = pickedList.filter((c) => !Object.entries(folderVisit).some(([other, k]) => other !== name && k === visitKey(c)))
+    const location = matchLocation(name, free.map((c) => ({ location_id: c.visit.location_id }) as LocalLocation))
+    return location ? free.find((c) => c.visit.location_id === location.location_id) : undefined
+  }
+  /** A visit as the select of a folder offers it: the deployment it makes, when its card was collected, and the card — or that it is the one suggested. */
+  const visitOption = (c: ClosedVisit, suggested: boolean): SearchOption => ({
+    value: visitKey(c), title: `${c.visit.session}-${c.visit.location_id}`,
+    subtitle: `Card collected · ${formatDay(c.end.date)} (${formatDay(c.visit.date)} → ${formatDay(c.end.date)})`,
+    tag: suggested ? 'Suggested' : c.visit.sd ?? undefined, search: `${c.visit.location_id} ${c.visit.date} ${c.end.date} ${formatVisitWhen(c.visit)}`,
+  })
   // The deployments' details are asked for once the research project is picked and the details sub-step is open.
   // With visits, each folder's location is the visit's: nothing is asked of where they were taken, and the step starts at the dates.
   useEffect(() => {
@@ -500,7 +532,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
       if (logged) { setRevision(String(logged)); setRevisionFromLog(result.timestamp_log!.name) }
       else if (revisionFromLog) { setRevision(''); setRevisionFromLog(null) }
       setIncluded(new Set(result.deployments.filter((d) => d.image_count > 0).map((d) => d.name)))
-      guessRequested.current.clear(); sourcePicked.current.clear(); setDateSources({}); setGuessed({}); setGuessingLeft(0); setPreviousFound({}); setDrafts({}); setValidations({}); setChecks({}); setRuns({})
+      guessRequested.current.clear(); sourcePicked.current.clear(); setDateSources({}); setGuessed({}); setGuessingLeft(0); setPreviousFound({}); setDrafts({}); setValidations({}); setChecks({}); setRuns({}); setPrepared({}); setReviewing(false)
     } catch (e) {
       setScanError(e instanceof Error ? e.message : 'Could not scan the folder.')
     } finally {
@@ -710,7 +742,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   function datePanel(d: SessionScanDeployment, entry: Entry, start: string | null, end: string | null, dateSource: DateSource | undefined) {
     const cv = visitOf(d.name)
     return (
-      <div aria-label={`Dates of ${d.name}`} role="group" className="mx-5 mb-4">
+      <div aria-label={`Dates of ${d.name}`} role="group">
         <h5 className="sr-only">{fieldsOf(d.name).deployment_id || d.name}</h5>
         <RecordingPeriod visits={cv ? { left: cv.visit.session, collected: cv.end.session } : null} fromVisits={dateSource === 'visit'} start={start} end={end} timezone={entry.timezone}
                          onEdit={() => pickSource(d, 'manual')} onRestore={() => pickSource(d, 'visit')}
@@ -848,10 +880,44 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   const preSettings = checkSettings.PREPROCESSING
   const effectiveSteps = new Set([...preprocessSteps].filter((k) => k !== 'metadata' || exiftool !== false))
   const pending = chosen.filter((d) => !runs[d.name]?.done)
+  // To prepare: the ones not prepared yet — or all of them, prepared again —, of those not saved.
+  const toPrepare = (again: boolean) => pending.filter((d) => again || !prepared[d.name]?.done)
+  const preparedOnes = pending.filter((d) => prepared[d.name]?.done)
 
+  /** Prepares the images of the deployments into their folders in the revision's collection, one after another — not sealed: that is saving. */
+  async function handlePrepare(again = false) {
+    setPreparing(true); setReviewing(false); setOpenFolderError(null)
+    for (const d of toPrepare(again)) {
+      const name = d.name
+      setPrepared((r) => ({ ...r, [name]: { events: [], done: false } }))
+      const onEvent = (event: ImportEvent) => setPrepared((r) => ({
+        ...r, [name]: { ...r[name], events: [...r[name].events, event],
+          ...(event.type === 'done' ? { done: true, processed: event.processed, skipped: event.skipped, reportId: event.report_id ?? null } : {}) },
+      }))
+      try {
+        const deployment = fieldsOf(name)
+        // Asked again each time: the first deployment creates the revision's collection, the next ones find it.
+        const planned = await api.collectionPath(projectId, deployment.deployment_id)
+        setCollectionPath(planned.path)
+        setPrepared((r) => ({ ...r, [name]: { ...r[name], collectionDir: planned.path } }))
+        const options: PreprocessingOptions = {
+          rename: effectiveSteps.has('rename'), resize: effectiveSteps.has('resize'), resize_width: preSettings.resize_width,
+          metadata: effectiveSteps.has('metadata'), owner: preSettings.owner, publisher: preSettings.publisher,
+          coverage: preSettings.coverage, license_url: preSettings.license_url, research_project: project?.name ?? '',
+          convert_to_utc: preSettings.convert_to_utc,
+        }
+        await api.preprocess(d.path, planned.path, planned.exists ? null : planned.collection, deployment, options, onEvent)
+      } catch (e) {
+        setPrepared((r) => ({ ...r, [name]: { ...r[name], error: e instanceof Error ? e.message : 'The preparation failed.' } }))
+      }
+    }
+    setPreparing(false)
+  }
+
+  /** Saves the deployments prepared: each is consolidated — its metadata written — and sealed, and the visit it is of is closed by it. */
   async function handleImport() {
     setImporting(true); setOpenFolderError(null)
-    for (const d of pending) {
+    for (const d of preparedOnes) {
       const name = d.name
       setRuns((r) => ({ ...r, [name]: { events: [], done: false } }))
       const onEvent = (event: ImportEvent) => setRuns((r) => ({
@@ -859,21 +925,12 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
       }))
       try {
         const deployment = fieldsOf(name)
-        // Asked again each time: the first deployment creates the revision's collection, the next ones find it.
-        const planned = await api.collectionPath(projectId, deployment.deployment_id)
-        setCollectionPath(planned.path)
-        const options: PreprocessingOptions = {
-          rename: effectiveSteps.has('rename'), resize: effectiveSteps.has('resize'), resize_width: preSettings.resize_width,
-          metadata: effectiveSteps.has('metadata'), owner: preSettings.owner, publisher: preSettings.publisher,
-          coverage: preSettings.coverage, license_url: preSettings.license_url, research_project: project?.name ?? '',
-          convert_to_utc: preSettings.convert_to_utc,
-        }
-        await api.importLocal(d.path, planned.path, planned.exists ? null : planned.collection, deployment, options, onEvent)
+        await api.consolidate(d.path, prepared[name].collectionDir!, deployment, onEvent)
         // The visit this deployment is of is closed by it: it is not offered again.
         const linked = visitOf(name)
         if (linked) api.linkVisit(projectId, linked.visit, deployment.deployment_id).catch(() => {})
       } catch (e) {
-        setRuns((r) => ({ ...r, [name]: { ...r[name], error: e instanceof Error ? e.message : 'The import failed.' } }))
+        setRuns((r) => ({ ...r, [name]: { ...r[name], error: e instanceof Error ? e.message : 'The save failed.' } }))
       }
     }
     setImporting(false)
@@ -885,7 +942,6 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   }
 
   const allDone = chosen.length > 0 && pending.length === 0
-  const failures = chosen.filter((d) => runs[d.name]?.error && !runs[d.name]?.done).length
 
   const visible = chosen.filter((d) => d.name.toLowerCase().includes(filter.trim().toLowerCase()) && (!onlyIncomplete || problemsOf(d.name) > 0))
   function selectDeployment(name: string) { setActiveName((current) => (current === name ? '' : name)); setAddingLocation(false); setFillMessage((m) => (m?.scope === 'one' ? null : m)) }
@@ -1097,7 +1153,8 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
           <WizardStep n={1} title={singleVisit ? 'Folder with the images' : 'Revision folder'} status={imagesStatus(1)} canEdit={!validating} onEdit={() => setImagesOpen(1)}
                       description={singleVisit ? 'The folder with the images of the visit\u2019s deployment, on this computer.' : 'A folder with one subfolder per deployment, on this computer.'}
                       summary={scan && <>{sessionName}<br />{plural(candidates.length, 'deployment', 'deployments')} · {plural(candidates.reduce((n, d) => n + d.image_count, 0), 'image', 'images')}</>}>
-            <Notice kind="warning" className="mb-4">Copy the images from the cameras&rsquo; SD cards to a local folder first — don&rsquo;t point this at a card itself.</Notice>
+            {/* only one visit's folder could be a card: one of several visits has a subfolder for each */}
+            {singleVisit && <Notice kind="warning" className="mb-4">Copy the images from the camera&rsquo;s SD card to a local folder first — don&rsquo;t point this at the card itself.</Notice>}
             <label className={labelClass} htmlFor="session-dir">Folder path</label>
             <div className="flex gap-2">
               <input id="session-dir" className={`${inputClass} flex-1`} placeholder="/home/me/Pictures/R0003" value={sessionDir}
@@ -1123,10 +1180,9 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
                     <p role="status" className="text-zinc-600 dark:text-zinc-300"><strong>{plural(scan.deployments[0].image_count, 'image', 'images')}</strong> found in <span className="font-mono">{scan.deployments[0].name}</span>, for the visit <span className="font-mono">{visitLabel(pickedList[0])}</span>.</p>
                     <div className="max-w-sm">
                       <label className={labelClass} htmlFor="single-sd">SD card of the images</label>
-                      <select id="single-sd" aria-label={`SD card of ${scan.deployments[0].name}`} className={inputClass} value={folderSd[scan.deployments[0].name] ?? ''} onChange={(e) => setFolderSd((cur) => ({ ...cur, [scan.deployments[0].name]: e.target.value }))}>
-                        <option value="">None said</option>
-                        {projectSdCards.map((c) => <option key={c.label} value={c.label}>{[c.label, [c.brand, c.capacity].filter(Boolean).join(' ')].filter(Boolean).join(' — ')}</option>)}
-                      </select>
+                      <SearchSelect id="single-sd" ariaLabel={`SD card of ${scan.deployments[0].name}`} options={sdOptions} value={folderSd[scan.deployments[0].name] ?? ''}
+                                    onChange={(v) => setFolderSd((cur) => ({ ...cur, [scan.deployments[0].name]: v }))} placeholder="Optional · SD card…" filterPlaceholder="Filter SD card…"
+                                    clearLabel={`Clear the SD card of ${scan.deployments[0].name}`} />
                     </div>
                   </div>
                 ) : (
@@ -1163,7 +1219,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
                       <th scope="col" className="px-3 py-2 text-center">Import</th>
                       <th scope="col" className="px-3 py-2 text-left">Subfolder</th>
                       <th scope="col" className="px-3 py-2 text-right">Images</th>
-                      <th scope="col" className="px-3 py-2 text-left">Dates</th>
+                      {(visitsMode || scan.timestamp_log) && <th scope="col" className="px-3 py-2 text-left">Dates</th>}
                       {visitsMode && <th scope="col" className="px-3 py-2 text-left">Visit</th>}
                       {visitsMode && <th scope="col" className="px-3 py-2 text-left">SD card</th>}
                       {scan.timestamp_log && <th scope="col" className="px-3 py-2 text-left">In the timestamp log</th>}
@@ -1181,26 +1237,37 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
                           {d.warnings.map((w, i) => <p key={i} className="text-xs font-sans text-amber-600 dark:text-amber-400"><Mark kind="warning" />{w}</p>)}
                         </td>
                         <td className="px-3 py-2 text-right">{d.image_count}</td>
-                        <td className="px-3 py-2 text-zinc-600 dark:text-zinc-400">{d.from_timestamp_log ? `${d.start_date ? formatLocal(d.start_date) : '?'} → ${d.end_date ? formatLocal(d.end_date) : '?'}` : <span title="Read from the images when the details are asked for">—</span>}</td>
+                        {(visitsMode || scan.timestamp_log) && (
+                          <td className="px-3 py-2 text-zinc-600 dark:text-zinc-400" aria-label={`Dates of the folder ${d.name}`}>
+                            {visitsMode && visitOf(d.name)
+                              ? <span title="From the visit that put the card in the camera to the one that collected it">{formatVisitWhen(visitOf(d.name)!.visit)} → {formatVisitWhen(visitOf(d.name)!.end)}</span>
+                              : d.from_timestamp_log
+                                ? `${d.start_date ? formatLocal(d.start_date) : '?'} → ${d.end_date ? formatLocal(d.end_date) : '?'}`
+                                : <span title="Read from the images when the details are asked for">—</span>}
+                          </td>
+                        )}
                         {visitsMode && (
                           <td className="px-3 py-2">
                             {included.has(d.name) && (
-                              <select aria-label={`Visit of ${d.name}`} className={inputClass} value={folderVisit[d.name] ?? ''} onChange={(e) => linkFolder(d.name, e.target.value)}>
-                                <option value="">Choose a visit</option>
-                                {pickedList.filter((c) => !Object.entries(folderVisit).some(([other, k]) => other !== d.name && k === visitKey(c))).map((c) => (
-                                  <option key={visitKey(c)} value={visitKey(c)}>{`${c.visit.location_id} · ${c.visit.session} · ${formatVisitWhen(c.visit)}`}</option>
-                                ))}
-                              </select>
+                              (() => {
+                                const suggestion = suggestedVisit(d.name)
+                                const offered = pickedList.filter((c) => !Object.entries(folderVisit).some(([other, k]) => other !== d.name && k === visitKey(c)))
+                                  .map((c) => visitOption(c, suggestion !== undefined && visitKey(c) === visitKey(suggestion)))
+                                return (
+                                  <SearchSelect id={`visit-of-${d.name}`} ariaLabel={`Visit of ${d.name}`} value={folderVisit[d.name] ?? ''} onChange={(v) => linkFolder(d.name, v)}
+                                                options={offered} suggested={suggestion ? visitOption(suggestion, true) : null} invalid={!folderVisit[d.name]}
+                                                placeholder={`Select visit (e.g. ${d.name})…`} filterPlaceholder="Type visit id, location or date…" clearLabel={`Clear the visit of ${d.name}`} />
+                                )
+                              })()
                             )}
                           </td>
                         )}
                         {visitsMode && (
                           <td className="px-3 py-2">
                             {included.has(d.name) && (
-                              <select aria-label={`SD card of ${d.name}`} className={inputClass} value={folderSd[d.name] ?? ''} onChange={(e) => setFolderSd((cur) => ({ ...cur, [d.name]: e.target.value }))}>
-                                <option value="">None said</option>
-                                {projectSdCards.map((c) => <option key={c.label} value={c.label}>{[c.label, [c.brand, c.capacity].filter(Boolean).join(' ')].filter(Boolean).join(' — ')}</option>)}
-                              </select>
+                              <SearchSelect id={`sd-of-${d.name}`} ariaLabel={`SD card of ${d.name}`} options={sdOptions} value={folderSd[d.name] ?? ''}
+                                            onChange={(v) => setFolderSd((cur) => ({ ...cur, [d.name]: v }))} placeholder="Optional · SD card…" filterPlaceholder="Filter SD card…"
+                                            clearLabel={`Clear the SD card of ${d.name}`} />
                             )}
                           </td>
                         )}
@@ -1262,14 +1329,26 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
                       description="How each check went, in each folder."
                       summary={ran && (left.length === 0 ? 'Checks run — every folder goes on' : `${plural(chosen.length, 'folder goes', 'folders go')} on, ${left.length} left out`)}
                       badge={validating ? describeImageCheckProgress(checkProgress) : undefined} expanded={imagesOpen === 3}
-                      action={ran && imagesOpen === 3 ? (
-                        <button type="button" className={`${btnOutline} flex items-center gap-2`} disabled={validating || runnableImageChecks.length === 0} onClick={handleValidate}>
-                          {validating ? <SmallSpinner /> : null}{validating ? 'Checking…' : 'Run again'}
-                        </button>
-                      ) : undefined}>
+                      action={ran && imagesOpen === 3 ? (() => {
+                        const reported = (scan?.deployments ?? []).filter((d) => validations[d.name]?.result?.report_id).map((d) => ({ name: d.name, reportId: validations[d.name].result!.report_id! }))
+                        return (
+                          <div className="flex gap-2">
+                            {reported.length > 0 && (
+                              <button type="button" className={`${btnOutline} flex items-center gap-2`} disabled={validating}
+                                      onClick={() => void downloadFullReport(reported, 'folder', `${sessionName || 'folders'}_checks.csv`)}>
+                                <DownloadIcon />Download full report
+                              </button>
+                            )}
+                            <button type="button" className={`${btnOutline} flex items-center gap-2`} disabled={validating || runnableImageChecks.length === 0} onClick={handleValidate}>
+                              {validating ? <SmallSpinner /> : <RunAgainIcon />}{validating ? 'Checking…' : 'Run again'}
+                            </button>
+                          </div>
+                        )
+                      })() : undefined}>
             {ran && (
               <SessionResults
                 running={validating} checks={runnableImageChecks} onLeaveOut={(names) => setIncluded((set) => new Set([...set].filter((n) => !names.includes(n))))}
+                onInclude={(name, v) => setIncluded((set) => (set.has(name) === v ? set : toggled(set, name)))}
                 folders={(scan?.deployments ?? []).filter((d) => validations[d.name]).map((d) => ({
                   name: d.name, images: d.image_count, reportId: validations[d.name].result?.report_id ?? null, error: validations[d.name].error,
                   included: included.has(d.name) && freeOfErrors(d.name),
@@ -1282,11 +1361,12 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
                       {left.length > 0
                         ? <>{plural(left.length, 'folder fails', 'folders fail')} a check set to Must pass, or could not be checked, so {left.length === 1 ? 'it is' : 'they are'} left out: <span className="font-mono">{left.map((d) => d.name).join(', ')}</span>.</>
                         : requiredImageChecks.size === 0 ? 'None is set to Must pass, so you can continue.' : 'The ones set to Must pass passed, so you can continue.'}</> }}
-                byCheck={
+                byCheck={(open) => (
                   <StrictnessTable options={shownImageChecks} enabled={imageChecks} required={requiredImageChecks} running={validating} results
                                    unit={{ one: 'folder', many: 'folders' }} describe={(c) => IMAGE_CHECK_DESCRIPTIONS[c]}
+                                   opened={open.opened as ImageCheck | null} onOpen={open.onOpen} detail={open.detail}
                                    outcome={(c) => (candidates.some((d) => imageCheckPassed(c, validations[d.name]?.result ?? null) !== null) ? { failed: failedIn(c), images: null } : undefined)} />
-                } />
+                )} />
             )}
           </WizardStep>
         </div>
@@ -1529,7 +1609,27 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
             <div className="mb-3 h-2 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden" role="progressbar" aria-label="Deployments complete" aria-valuemin={0} aria-valuemax={chosen.length} aria-valuenow={completed}>
               <div className="h-full bg-emerald-500 transition-all" style={{ width: `${chosen.length ? (completed / chosen.length) * 100 : 0}%` }} />
             </div>
-            <ul className="-mx-5 divide-y divide-zinc-200 dark:divide-zinc-700 border-y border-zinc-200 dark:border-zinc-700">
+            {(() => {
+              // the time zone the dates are told in, in the heads of the columns when every deployment has the same one
+              const zones = [...new Set(visible.map((d) => drafts[d.name]?.timezone ?? ''))]
+              const zone = zones.length === 1 && zones[0] ? ` (${zones[0]})` : ''
+              const th = `${TABLE.th} whitespace-nowrap`
+              return (
+            <TableCard label="Dates of the deployments">
+            <div className="overflow-x-auto">
+            <table className={TABLE.table}>
+              <thead className={TABLE.head}>
+                <tr>
+                  <th scope="col" className="w-10"><span className="sr-only">Open</span></th>
+                  <th scope="col" className={th}>Deployment</th>
+                  <th scope="col" className={th}>Start{zone}</th>
+                  <th scope="col" className={th}>End{zone}</th>
+                  <th scope="col" className={th}>Duration</th>
+                  <th scope="col" className={th}>Source</th>
+                  <th scope="col" className={`${th} !text-right`}>Status</th>
+                </tr>
+              </thead>
+              <tbody className={TABLE.body}>
               {visible.map((d) => {
                 const entry = drafts[d.name]
                 const fields = entry?.fields
@@ -1539,41 +1639,57 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
                 const open = d.name === activeName && Boolean(entry)
                 const reading = !d.from_timestamp_log && guessingLeft > 0 && !(d.name in guessed)
                 const dateSource = dateSources[d.name]
+                const cv = visitOf(d.name)
                 const source = !start || !dateSource ? null
-                  : dateSource === 'log' ? `From ${scan?.timestamp_log?.name ?? 'the collection’s csv'}`
+                  : dateSource === 'log' ? `Log ${scan?.timestamp_log?.name ?? ''}`.trim()
                   : dateSource === 'exif' ? 'From the images'
-                  : dateSource === 'visit' ? 'From the visits'
+                  : dateSource === 'visit' ? (cv ? `Visits ${cv.visit.session} → ${cv.end.session}` : 'From the visits')
                   : 'Entered by hand'
                 const datesOk = Boolean(start && end && !errors.start_date && !errors.end_date)
                 const clash = existingFolder(d.name) ? 'Already exists' : duplicated(d.name) ? 'Duplicate id' : null
                 const label = clash ?? (datesOk ? 'Ready' : start ? 'To fix' : 'Dates needed')
-                const shown = (iso: string) => formatLocal(iso, entry?.timezone)
+                const shown = (iso: string) => formatLocal(iso, zone ? null : entry?.timezone)
+                const minutes = start && end ? Math.round((Date.parse(end) - Date.parse(start)) / 60000) : null
+                const duration = minutes !== null && minutes >= 0
+                  ? [[Math.floor(minutes / 1440), 'd'], [Math.floor((minutes % 1440) / 60), 'h'], [minutes % 60, 'm']].filter(([n], i, all) => n || (i === all.length - 1 && minutes === 0)).map(([n, u]) => `${n}${u}`).join(' ')
+                  : null
+                const id = fields?.deployment_id
                 return (
-                  <li key={d.name}>
-                    <button type="button" aria-expanded={open} aria-label={`${open ? 'Close' : 'Open'} ${d.name}`} onClick={() => selectDeployment(d.name)}
-                            className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-zinc-100/60 dark:hover:bg-zinc-800/50">
-                      <span className="flex-1 min-w-0">
-                        <span className="block font-mono font-semibold text-sm text-zinc-900 dark:text-zinc-100">{d.name}</span>
-                        <span className="block text-xs text-zinc-500 dark:text-zinc-400">
-                          {start ? `${shown(start)} → ${end ? shown(end) : '…'}` : 'No dates yet'}
-                          {source && <> · {source}</>}
-                        </span>
-                      </span>
+                  <Fragment key={d.name}>
+                  <tr className={TABLE.row(open)}>
+                    <OpenCell open={open} label={`${open ? 'Close' : 'Open'} ${d.name}`} onToggle={() => selectDeployment(d.name)} available={Boolean(entry)} />
+                    <td className={TABLE.cell}>
+                      <span className="block font-mono font-semibold text-zinc-900 dark:text-zinc-100">{d.name}</span>
+                      {id && id !== d.name && <span className="block font-mono text-xs text-zinc-500 dark:text-zinc-400">{id}</span>}
+                    </td>
+                    <td className={`${TABLE.cell} font-mono text-xs text-zinc-700 dark:text-zinc-300`}>{start ? shown(start) : <span className="text-zinc-400">—</span>}</td>
+                    <td className={`${TABLE.cell} font-mono text-xs text-zinc-700 dark:text-zinc-300`}>{end ? shown(end) : <span className="text-zinc-400">—</span>}</td>
+                    <td className={`${TABLE.cell} font-semibold text-zinc-900 dark:text-zinc-100 whitespace-nowrap`}>{duration ?? <span className="font-normal text-zinc-400">—</span>}</td>
+                    <td className={TABLE.cell}>
+                      {source ? <span className="rounded-full border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-2.5 py-0.5 font-mono text-xs text-zinc-700 dark:text-zinc-300 whitespace-nowrap">{source}</span>
+                              : <span className="text-xs text-zinc-400">No dates yet</span>}
+                    </td>
+                    <td className={`${TABLE.cell} text-right`}>
                       {reading ? (
                         <span className="text-xs text-zinc-500 dark:text-zinc-400">Reading the images…</span>
                       ) : (
-                        <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${label === 'Ready' ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300' : 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300'}`}>{label}</span>
+                        <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${label === 'Ready' ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/50 dark:bg-emerald-500/10 dark:text-emerald-300' : 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/50 dark:bg-amber-500/10 dark:text-amber-300'}`}>{label}</span>
                       )}
-                      <svg aria-hidden="true" viewBox="0 0 24 24" className={`h-4 w-4 shrink-0 fill-none stroke-current text-zinc-500 transition-transform ${open ? 'rotate-180' : ''}`} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
-                    </button>
-                    {open && fields && entry && (
-                      datePanel(d, entry, start, end, dateSource)
-                    )}
-                  </li>
+                    </td>
+                  </tr>
+                  {open && fields && entry && (
+                    <tr><td colSpan={7} className="bg-zinc-200/70 dark:bg-black px-6 py-5 sm:pl-16">{datePanel(d, entry, start, end, dateSource)}</td></tr>
+                  )}
+                  </Fragment>
                 )
               })}
-              {visible.length === 0 && <li className="px-5 py-3 text-sm text-zinc-500 dark:text-zinc-400">No deployment matches.</li>}
-            </ul>
+              {visible.length === 0 && <tr><td colSpan={7} className="px-5 py-3 text-sm text-zinc-500 dark:text-zinc-400">No deployment matches.</td></tr>}
+              </tbody>
+            </table>
+            </div>
+            </TableCard>
+              )
+            })()}
           </FormCard>
           <div className="flex justify-between items-center mt-4">
             <button type="button" className={btnOutline} onClick={() => (visitsMode ? setStep((s) => s - 1) : setOriginOpen(1))}><span aria-hidden="true">← </span>Back</button>
@@ -1603,30 +1719,44 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
           <div className="mb-3 h-2 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden" role="progressbar" aria-label="Deployments with details" aria-valuemin={0} aria-valuemax={chosen.length} aria-valuenow={withDetails}>
             <div className="h-full bg-emerald-500 transition-all" style={{ width: `${chosen.length ? (withDetails / chosen.length) * 100 : 0}%` }} />
           </div>
-          <div className="-mx-5 divide-y divide-zinc-200 dark:divide-zinc-700 border-y border-zinc-200 dark:border-zinc-700">
+          <TableCard label="Details of the deployments">
+          <div className="overflow-x-auto">
+          <table className={TABLE.table}>
+            <thead className={TABLE.head}>
+              <tr>
+                <th scope="col" className="w-10"><span className="sr-only">Open</span></th>
+                <th scope="col" className={TABLE.th}>Deployment</th>
+                <th scope="col" className={TABLE.th}>Camera</th>
+                <th scope="col" className={TABLE.th}>Habitat</th>
+                <th scope="col" className={`${TABLE.th} !text-right`}>Details</th>
+              </tr>
+            </thead>
+            <tbody className={TABLE.body}>
             {shownMore.map((d) => {
               const entry = drafts[d.name]
               const fields = entry?.fields
               const open = d.name === moreName && Boolean(entry)
               const filled = moreFilledOf(d.name)
+              const id = entry ? fieldsOf(d.name).deployment_id : null
+              const camera = [fields?.camera_model, fields?.camera_id].filter(Boolean).join(' · ')
               return (
-                <div key={d.name}>
-                  <button type="button" aria-expanded={open} aria-label={`${open ? 'Close' : 'Open'} the details of ${d.name}`} onClick={() => selectMore(d.name)}
-                          className="flex w-full items-center gap-3 px-5 py-3 text-left hover:bg-zinc-100/60 dark:hover:bg-zinc-800/50">
-                    <span className="flex-1 min-w-0">
-                      <span className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono font-semibold text-sm text-zinc-900 dark:text-zinc-100">{d.name}</span>
-                        {entry && fieldsOf(d.name).deployment_id && <span className="rounded border border-zinc-300 dark:border-zinc-700 px-1.5 py-0.5 font-mono text-xs text-zinc-600 dark:text-zinc-300">{fieldsOf(d.name).deployment_id}</span>}
-                      </span>
-                      <span className="block text-xs text-zinc-500 dark:text-zinc-400">
-                        {filled > 0 ? [fields?.camera_model, fields?.camera_id, fields?.habitat].filter(Boolean).join(' · ') || `${filled} ${filled === 1 ? 'detail' : 'details'} filled in` : 'No camera or site details yet — optional'}
-                      </span>
-                    </span>
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${filled > 0 ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300'}`}>{filled} filled</span>
-                    <svg aria-hidden="true" viewBox="0 0 24 24" className={`h-4 w-4 shrink-0 fill-none stroke-current text-zinc-500 transition-transform ${open ? 'rotate-180' : ''}`} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
-                  </button>
+                <Fragment key={d.name}>
+                  <tr className={TABLE.row(open)}>
+                    <OpenCell open={open} label={`${open ? 'Close' : 'Open'} the details of ${d.name}`} onToggle={() => selectMore(d.name)} available={Boolean(entry)} />
+                    <td className={TABLE.cell}>
+                      <span className="block font-mono font-semibold text-zinc-900 dark:text-zinc-100">{d.name}</span>
+                      {id && id !== d.name && <span className="block font-mono text-xs text-zinc-500 dark:text-zinc-400">{id}</span>}
+                    </td>
+                    <td className={`${TABLE.cell} text-zinc-700 dark:text-zinc-300`}>{camera || <span className="text-zinc-400">—</span>}</td>
+                    <td className={`${TABLE.cell} text-zinc-700 dark:text-zinc-300`}>{fields?.habitat || <span className="text-zinc-400">—</span>}</td>
+                    <td className={`${TABLE.cell} text-right`}>
+                      <span title={filled > 0 ? undefined : 'No camera or site details yet — optional'}
+                            className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${filled > 0 ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/50 dark:bg-emerald-500/10 dark:text-emerald-300' : 'border-zinc-300 bg-zinc-100 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'}`}>{filled} filled</span>
+                    </td>
+                  </tr>
                   {open && fields && entry && (
-                    <div aria-label={`Details of ${d.name}`} role="group" className="mx-5 mb-4 rounded-lg bg-zinc-100 dark:bg-zinc-800 p-4">
+                    <tr><td colSpan={5} className="bg-zinc-200/70 dark:bg-black px-6 py-5 sm:pl-16">
+                    <div aria-label={`Details of ${d.name}`} role="group" className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5">
                       <h5 className="sr-only">{fieldsOf(d.name).deployment_id || d.name}</h5>
                       {(visitOf(d.name) || previousFound[`${projectId}|${fieldsOf(d.name).deployment_id}`]) && (() => {
                         const cv = visitOf(d.name) && visitApplies(visitOf(d.name)!.visit) ? visitOf(d.name)! : null
@@ -1661,12 +1791,16 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
                         </DetailsFromContext.Provider>
                       </LockedDetailsContext.Provider>
                     </div>
+                    </td></tr>
                   )}
-                </div>
+                </Fragment>
               )
             })}
-            {shownMore.length === 0 && <p className="px-5 py-3 text-sm text-zinc-500 dark:text-zinc-400">No deployment matches.</p>}
+            {shownMore.length === 0 && <tr><td colSpan={5} className="px-5 py-3 text-sm text-zinc-500 dark:text-zinc-400">No deployment matches.</td></tr>}
+            </tbody>
+          </table>
           </div>
+          </TableCard>
           </FormCard>
             )
           })()}
@@ -1682,9 +1816,10 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
         const problems = shownDeploymentChecks.filter((o) => deploymentChecks.has(o.value) && failedIn(o.value) > 0)
         const blocking = problems.filter((o) => requiredDeploymentChecks.has(o.value))
         const withProblems = chosen.filter((d) => checks[d.name]?.error || runnableDeploymentChecks.some((c) => deploymentCheckPassed(c, checks[d.name]?.result ?? null) === false))
-        const byCheckTable = (
+        const byCheckTable = (open: OpenCheck) => (
           <StrictnessTable
             options={shownDeploymentChecks.map((o) => ({ value: o.value, label: DEPLOYMENT_CHECK_DISPLAY[o.value].label }))}
+            opened={open.opened as DeploymentCheck | null} onOpen={open.onOpen} detail={open.detail}
             enabled={deploymentChecks} required={requiredDeploymentChecks} running={checking} results unit={{ one: 'deployment', many: 'deployments' }}
             describe={(c) => DEPLOYMENT_CHECK_DISPLAY[c].description('the one you chose for each deployment').replace(/\.$/, '')}
             outcome={(c) => (chosen.some((d) => deploymentCheckPassed(c, checks[d.name]?.result ?? null) !== null) ? { failed: failedIn(c), images: null } : undefined)} />
@@ -1731,11 +1866,22 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
                       description={ran && !checking ? `${deploymentsCount} · checked ${plural(Object.keys(checks).length, 'deployment', 'deployments')}.` : 'How each check went.'}
                       summary={ran && (requiredDeploymentChecksOk ? 'Checks run — you can continue' : 'A check set to Must pass failed')}
                       badge={checking ? 'Checking…' : undefined}
-                      action={ran && checksOpen === 2 ? (
-                        <button type="button" className={`${btnOutline} flex items-center gap-2`} disabled={checking || runnableDeploymentChecks.length === 0} onClick={() => void handleCheck()}>
-                          {checking ? <SmallSpinner /> : null}{checking ? 'Checking…' : 'Run again'}
-                        </button>
-                      ) : undefined}>
+                      action={ran && checksOpen === 2 ? (() => {
+                        const reported = chosen.filter((d) => checks[d.name]?.result?.report_id).map((d) => ({ name: fieldsOf(d.name).deployment_id, reportId: checks[d.name].result!.report_id! }))
+                        return (
+                          <div className="flex gap-2">
+                            {reported.length > 0 && (
+                              <button type="button" className={`${btnOutline} flex items-center gap-2`} disabled={checking}
+                                      onClick={() => void downloadFullReport(reported, 'deployment', `${sessionName || 'deployments'}_deployment_checks.csv`)}>
+                                <DownloadIcon />Download full report
+                              </button>
+                            )}
+                            <button type="button" className={`${btnOutline} flex items-center gap-2`} disabled={checking || runnableDeploymentChecks.length === 0} onClick={() => void handleCheck()}>
+                              {checking ? <SmallSpinner /> : <RunAgainIcon />}{checking ? 'Checking…' : 'Run again'}
+                            </button>
+                          </div>
+                        )
+                      })() : undefined}>
             {ran && !checking && (
               <DeploymentResults
                 deployments={chosen.filter((d) => checks[d.name]).map((d) => {
@@ -1750,24 +1896,46 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
                 banner={outcomeBannerOf(problems.length, blocking.length, requiredDeploymentChecks.size, plural(withProblems.length, 'deployment', 'deployments'))}
                 byCheck={byCheckTable} />
             )}
-            {(!ran || checking) && byCheckTable}
+            {(!ran || checking) && byCheckTable({ opened: null, onOpen: () => {}, detail: () => null })}
           </WizardStep>
         </div>
         )
       })()}
 
-      {/* ── Step: prepare the images and save the deployments ── */}
+      {/* ── Step: prepare the images and save the deployments — as Import deployment does for one: prepared, looked at, then saved and sealed ── */}
       {stepKey === 'prepare' && (() => {
-        const rows: { key: string; label: string; always?: boolean; step?: PreprocessStep; text: ReactNode; disabledReason?: string }[] = [
+        const rows: PreprocessRow[] = [
           { key: 'copy', label: 'Copy into the collection', always: true, text: <>Copies the images of each deployment into its own folder in the revision&rsquo;s collection. Anything that isn&rsquo;t an image is copied as it is.</> },
           { key: 'dates', label: 'Read the capture dates', always: true, text: <>Read from each image as the clock of the camera in the timezone of its location, ignoring summer time where the location says so{preSettings.convert_to_utc ? ', converted to UTC' : ''}; in a location in UTC, as they are. They give the day in the name of each image and its date in the metadata. The dates in the images are never changed.</> },
           { key: 'rename', label: 'Rename the images', step: 'rename', text: <><span className="font-mono">{'<deployment>__<YYYYMMDD>_<n>.<EXT>'}</span> in upper case.</> },
-          { key: 'resize', label: 'Resize the images', step: 'resize', text: <>Images wider than <strong>{preSettings.resize_width} px</strong> are resized to that width, keeping their proportions.</> },
-          { key: 'metadata', label: 'Add metadata', step: 'metadata', text: <>Authorship, rights and license, written into each image as XMP — owner <span className="font-mono">{preSettings.owner || 'Unknown'}</span>, publisher <span className="font-mono">{preSettings.publisher || 'Unknown'}</span>.</>, disabledReason: exiftool === false ? 'ExifTool is not installed, and writing the metadata needs it.' : undefined },
+          { key: 'resize', label: 'Resize the images', step: 'resize', text: <>Images wider than <strong>{preSettings.resize_width} px</strong> are resized to that width, keeping their proportions, EXIF and colour profile.</> },
+          { key: 'metadata', label: 'Add metadata', step: 'metadata', text: <>Authorship, rights and license, written into each image as XMP.</>, disabledReason: exiftool === false ? 'ExifTool is not installed, and writing the metadata needs it.' : undefined },
         ]
-        const started = importing || Object.keys(runs).length > 0
-        const active = (r: (typeof rows)[number]) => r.always || (r.step !== undefined && effectiveSteps.has(r.step))
+        const active = (r: PreprocessRow) => Boolean(r.always || (r.step !== undefined && effectiveSteps.has(r.step)))
+        const saving = importing
+        const started = preparing || Object.keys(prepared).length > 0
+        const preparedCount = chosen.filter((d) => prepared[d.name]?.done).length
+        const prepareFailures = chosen.filter((d) => prepared[d.name]?.error && !prepared[d.name]?.done).length
+        const allPrepared = chosen.length > 0 && preparedCount === chosen.length
+        const savedCount = chosen.filter((d) => runs[d.name]?.done).length
+        const saveFailures = chosen.filter((d) => runs[d.name]?.error && !runs[d.name]?.done).length
+        const anySaved = savedCount > 0
         const status1 = started ? 'done' : 'open'
+        const status2 = preparing ? 'running' : !started ? 'locked' : reviewing || anySaved ? 'done' : 'open'
+        const status3 = saving ? 'running' : allDone ? 'done' : reviewing ? 'open' : 'locked'
+        const did = [effectiveSteps.has('rename') && 'renamed', effectiveSteps.has('resize') && 'resized', effectiveSteps.has('metadata') && 'tagged'].filter(Boolean) as string[]
+        const percent = (n: number) => (chosen.length === 0 ? 0 : Math.round((n / chosen.length) * 100))
+        const progress = (label: string, n: number, what: string) => (
+          <div className="mb-4">
+            <div className="flex items-baseline justify-between text-sm">
+              <span className="font-semibold text-zinc-900 dark:text-zinc-100">{n} of {plural(chosen.length, 'deployment', 'deployments')} {what}</span>
+              <span className="text-zinc-500 dark:text-zinc-400">{percent(n)}%</span>
+            </div>
+            <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent(n)} className="mt-2 h-2 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden">
+              <div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${percent(n)}%` }} />
+            </div>
+          </div>
+        )
         return (
           <div>
             {progressChips('details')}
@@ -1778,98 +1946,204 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
             </p>
             <div className="border-t border-zinc-200 dark:border-zinc-700" />
 
-            <WizardStep n={1} title="Processing steps" status={status1} canEdit={false} onEdit={() => {}}
-                        description={`Choose what to do to the images of every deployment as they are imported. Your originals are never touched. ${describePreprocessing(effectiveSteps)}.`}
-                        summary={describePreprocessing(effectiveSteps)}>
-              <div className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-700 mb-4">
-                <table className="w-full text-sm">
-                  <thead className="bg-zinc-50 dark:bg-zinc-800">
-                    <tr className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                      <th scope="col" className="px-4 py-2.5 text-left">Step</th>
-                      <th scope="col" className="px-4 py-2.5 text-center">Include</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-zinc-200 dark:divide-zinc-700">
-                    {rows.map((r) => (
-                      <tr key={r.key}>
-                        <td className="px-4 py-3 text-zinc-800 dark:text-zinc-200">
-                          <span className="font-medium">{r.label}</span>
-                          <span className="block text-xs text-zinc-500 dark:text-zinc-400">{r.text}</span>
-                          {r.disabledReason && <span className="block text-xs text-red-600 dark:text-red-400">{r.disabledReason}</span>}
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          {r.always
-                            ? <span className="text-xs px-2 py-0.5 rounded bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300">Always</span>
-                            : <input type="checkbox" aria-label={r.label} checked={active(r)} disabled={Boolean(r.disabledReason)}
-                                     onChange={() => { preprocessTouched.current = true; setPreprocessSteps((s) => toggled(s, r.step!)) }} />}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            <WizardStep n={1} title="Processing steps" status={status1} canEdit={!preparing && !saving && !anySaved} onEdit={() => { setPrepared({}); setReviewing(false) }}
+                        description="Choose what to do to the images of every deployment. They're copied, renamed, resized and tagged into each deployment's folder in the revision's collection. Your originals are never touched, and nothing is final until you save."
+                        summary={`${rows.filter(active).length} steps chosen — ${describePreprocessing(effectiveSteps)}`}>
+              <PreprocessStepsTable rows={rows} active={active} disabled={preparing || saving}
+                                    onToggle={(stepKey) => { preprocessTouched.current = true; setPreprocessSteps((s) => toggled(s, stepKey)) }} />
+              {effectiveSteps.has('metadata') && (
+                <WrittenMetadata settings={preSettings} projectName={project?.name ?? ''} coverage="the location of each deployment" onOpenSettings={onOpenSettings && (() => onOpenSettings())} />
+              )}
               <p className="text-xs text-zinc-500 dark:text-zinc-400">Each optional step can be switched off for this run; its values come from Settings › Processing.</p>
               <div className="flex justify-end mt-4">
-                <button type="button" className={`${btnPrimary} flex items-center gap-2`} disabled={importing || pending.length === 0} onClick={handleImport}>
+                <button type="button" className={`${btnPrimary} flex items-center gap-2`} disabled={preparing || saving || pending.length === 0} onClick={() => void handlePrepare()}>
                   <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current"><path d="M6 4l14 8-14 8z" /></svg>
-                  {`Import ${pending.length} deployment${pending.length === 1 ? '' : 's'}`}
+                  {`Prepare ${plural(pending.length, 'deployment', 'deployments')}`}
                 </button>
               </div>
             </WizardStep>
 
-            <WizardStep n={2} title="Processing results" status={allDone ? 'done' : importing ? 'running' : started ? 'open' : 'locked'} canEdit={false} onEdit={() => {}} expanded={allDone}
-                        badge={importing ? 'Importing…' : undefined}
-                        description="How each deployment went: its images are copied, renamed, resized and tagged into its folder in the revision’s collection."
-                        action={!importing && failures > 0 ? <button type="button" className={`${btnPrimary} flex items-center gap-2`} onClick={handleImport}>{`Import the ${pending.length} left`}</button> : undefined}>
+            <WizardStep n={2} title="Processing results" status={status2} canEdit={reviewing && !saving && !anySaved} onEdit={() => setReviewing(false)} expanded={started && !reviewing && !anySaved}
+                        badge={preparing ? 'Preparing…' : undefined}
+                        summary={started ? `${preparedCount} of ${plural(chosen.length, 'deployment', 'deployments')} prepared` : undefined}
+                        description="How each deployment went, and which images, if any, had to be skipped."
+                        action={!preparing && started ? (
+                          <div className="flex gap-2">
+                            {(() => {
+                              const reported = chosen.filter((d) => prepared[d.name]?.reportId).map((d) => ({ name: fieldsOf(d.name).deployment_id, reportId: prepared[d.name].reportId! }))
+                              return reported.length > 0 && (
+                                <button type="button" className={`${btnOutline} flex items-center gap-2`}
+                                        onClick={() => void downloadFullReport(reported, 'deployment', `${revisionName || 'deployments'}_preparation.csv`)}>
+                                  <DownloadIcon />Download full report
+                                </button>
+                              )
+                            })()}
+                            {!saving && !anySaved && prepareFailures > 0 && <button type="button" className={`${btnOutline} flex items-center gap-2`} onClick={() => void handlePrepare()}><RunAgainIcon />{`Prepare the ${prepareFailures} left`}</button>}
+                            {!saving && !anySaved && <button type="button" className={`${btnOutline} flex items-center gap-2`} onClick={() => void handlePrepare(true)}><RunAgainIcon />Prepare again</button>}
+                          </div>
+                        ) : undefined}>
+              {progress('Deployments prepared', preparedCount, 'prepared')}
               <div className="mb-4">
-                <div className="flex items-baseline justify-between text-sm">
-                  <span className="font-semibold text-zinc-900 dark:text-zinc-100">{chosen.filter((d) => runs[d.name]?.done).length} of {plural(chosen.length, 'deployment', 'deployments')} imported</span>
-                  <span className="text-zinc-500 dark:text-zinc-400">{chosen.length === 0 ? 0 : Math.round((chosen.filter((d) => runs[d.name]?.done).length / chosen.length) * 100)}%</span>
-                </div>
-                <div role="progressbar" aria-label="Deployments imported" aria-valuemin={0} aria-valuemax={100}
-                     aria-valuenow={chosen.length === 0 ? 0 : Math.round((chosen.filter((d) => runs[d.name]?.done).length / chosen.length) * 100)}
-                     className="mt-2 h-2 rounded-full bg-zinc-200 dark:bg-zinc-700 overflow-hidden">
-                  <div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${chosen.length === 0 ? 0 : (chosen.filter((d) => runs[d.name]?.done).length / chosen.length) * 100}%` }} />
-                </div>
+                <PreparationResults did={did.join(', ').replace(/, ([^,]*)$/, ' and $1')}
+                                    deployments={chosen.map((d) => ({ name: fieldsOf(d.name).deployment_id, images: d.image_count, run: prepared[d.name] }))} />
               </div>
-              <ul className="space-y-2 mb-4">
-                {chosen.map((d) => {
-                  const run = runs[d.name]
-                  const id = fieldsOf(d.name).deployment_id
-                  return (
-                    <li key={d.name} className="rounded border border-zinc-200 dark:border-zinc-700 px-3 py-2 text-sm" aria-label={`Import of ${id}`}>
-                      <span className="font-mono">{id}</span>{' '}
-                      {!run && <span className="text-zinc-500 dark:text-zinc-400">— waiting</span>}
-                      {run && !run.done && !run.error && <span className="text-zinc-500 dark:text-zinc-400">— importing…
-                        {(() => { const last = [...run.events].reverse().find((e) => e.type === 'copy'); return last && last.type === 'copy' ? ` ${last.index}/${last.total}` : '' })()}</span>}
-                      {run?.done && <span className="text-emerald-600 dark:text-emerald-400"><Mark kind="success" />imported — <span className="font-mono">{run.destDir}</span></span>}
-                      {run?.error && !run.done && <span className="text-red-600 dark:text-red-400"><Mark kind="warning" />{run.error}</span>}
-                      {(() => { const done = run?.events.find((e) => e.type === 'done'); return done && done.type === 'done' && done.report_id ? <ReportPanel reportId={done.report_id} /> : null })()}
-                      {run?.events.filter((e) => e.type === 'skipped').map((e, i) => (
-                        <p key={i} className="text-xs text-amber-600 dark:text-amber-400"><Mark kind="warning" />Skipped {e.type === 'skipped' ? `${e.name}: ${e.detail}` : ''}</p>
-                      ))}
-                    </li>
-                  )
-                })}
-              </ul>
+              {!preparing && started && !reviewing && (
+                <div className="flex items-center justify-end gap-3">
+                  {!allPrepared && preparedCount > 0 && <p className="text-xs text-amber-600 dark:text-amber-400">{plural(chosen.length - preparedCount, 'deployment is', 'deployments are')} not prepared: only the {preparedCount} prepared will be saved.</p>}
+                  <button type="button" aria-label="Continue to review and save" className={btnPrimary} disabled={preparedCount === 0} onClick={() => setReviewing(true)}>Continue<span aria-hidden="true"> →</span></button>
+                </div>
+              )}
             </WizardStep>
 
-            <WizardStep n={3} title="Save to your collection" status={allDone ? 'done' : 'locked'} canEdit={false} onEdit={() => {}} expanded={allDone}
-                        description="Available once the images are prepared.">
-              <p className="text-sm text-zinc-500 dark:text-zinc-400 mb-4">
-                The {deploymentsCount} go into revision {revisionName}&rsquo;s collection of <span className="font-mono">{projectId}</span>. Each deployment is consolidated: its
-                metadata is written and it is <strong>sealed</strong>, so it can&rsquo;t be modified afterwards — and it can then be uploaded.
-              </p>
-              {allDone && (
-                <div className="flex items-center gap-3 flex-wrap">
-                  <p className="text-sm text-emerald-600 dark:text-emerald-400"><Mark kind="success" />Imported — {chosen.length} deployment(s).</p>
-                  {collectionPath && <button type="button" className={btnOutline} onClick={handleOpenFolder}>Open folder</button>}
-                  {onUpload && projectId && revisionValid && (
-                    <button type="button" className={btnPrimary} onClick={() => onUpload({ researchProjectId: projectId, collection: revisionName })}>
-                      Upload to TRAPPER
+            <WizardStep n={3} title="Review and save" status={status3} canEdit={false} onEdit={() => {}} expanded={reviewing || anySaved} badge={saving ? 'Saving…' : undefined}
+                        description={allDone ? 'What was saved, and what to do with it.' : 'Available once the images are prepared.'}>
+              {!allDone && (
+                <>
+                  <p className="text-base text-zinc-600 dark:text-zinc-300 mb-4">
+                    Everything is ready. This saves {plural(preparedOnes.length, 'deployment', 'deployments')} in your local collection{revisionName ? <> <strong className="font-mono">{revisionName}</strong></> : ''} of <span className="font-mono">{projectId}</span>.
+                  </p>
+                  <div className="mb-4"><TableCard label="What is going to be saved"><div className="overflow-x-auto">
+                    <table className={TABLE.table}>
+                      <thead className={TABLE.head}>
+                        <tr>
+                          <th scope="col" className={TABLE.th}>Deployment</th>
+                          <th scope="col" className={TABLE.th}>Location</th>
+                          <th scope="col" className={TABLE.th}>Period</th>
+                          <th scope="col" className={TABLE.th}>Images</th>
+                          <th scope="col" className={`${TABLE.th} !text-right`}>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className={TABLE.body}>
+                        {chosen.filter((d) => prepared[d.name]?.done).map((d) => {
+                          const f = fieldsOf(d.name)
+                          const run = runs[d.name]
+                          const tz = drafts[d.name]?.timezone ?? ''
+                          const cv = visitOf(d.name)
+                          return (
+                            <tr key={d.name} className={TABLE.row(false)}>
+                              <td className={`${TABLE.cell} font-mono font-semibold text-zinc-900 dark:text-zinc-100`}>{f.deployment_id}</td>
+                              <td className={`${TABLE.cell} text-zinc-700 dark:text-zinc-300`}>{[f.location_id, f.location_name].filter(Boolean).join(', ')}</td>
+                              <td className={`${TABLE.cell} font-mono text-xs text-zinc-700 dark:text-zinc-300`}>
+                                {isoPeriod(f.start_date, f.end_date, tz)}
+                                {cv && <span className="block font-sans text-zinc-500 dark:text-zinc-400">Visits {cv.visit.session} → {cv.end.session}</span>}
+                              </td>
+                              <td className={`${TABLE.cell} text-zinc-700 dark:text-zinc-300`}>{plural(prepared[d.name].processed ?? 0, 'image', 'images')}{prepared[d.name].skipped ? ` · ${prepared[d.name].skipped} skipped` : ''}</td>
+                              <td className={`${TABLE.cell} text-right`}>
+                                {run?.done ? <span className="rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:border-emerald-500/50 dark:bg-emerald-500/10 dark:text-emerald-300">Saved</span>
+                                  : run?.error ? <span className="text-xs text-red-600 dark:text-red-400" title={run.error}>Not saved: {run.error}</span>
+                                  : run ? <span className="text-xs text-zinc-500 dark:text-zinc-400">Saving…</span>
+                                  : <span className="rounded-full border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-2.5 py-0.5 text-xs font-semibold text-zinc-600 dark:text-zinc-300">Prepared</span>}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div></TableCard></div>
+                  {revisionName && <p className="mb-4 text-xs text-zinc-500 dark:text-zinc-400">The collection <span className="font-mono">{revisionName}</span> has all the deployments whose SD cards were put in the revision <span className="font-mono">{revisionName}</span>.</p>}
+                  {(saving || anySaved) && progress('Deployments saved', savedCount, 'saved')}
+                  <div role="note" className="mb-4 flex items-start gap-4 rounded-2xl border border-amber-300 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 px-6 py-5 text-amber-900 dark:text-amber-200">
+                    <span className="mt-0.5 text-amber-500"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6 fill-none stroke-current" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg></span>
+                    <div>
+                      <p className="text-lg font-semibold">Saving seals the deployments</p>
+                      <p className="text-base leading-relaxed">Do you want to save {plural(preparedOnes.length, 'deployment', 'deployments')}{projectId ? <> in <strong>{projectId}</strong></> : null}?</p>
+                      <p className="text-base leading-relaxed">Their metadata is written and they can&rsquo;t be modified afterwards. WildINTEL Uploader notices if an image or its details change. Once saved, they can be uploaded.</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <button type="button" className={`${btnOutline} flex items-center gap-2 !h-14 !px-6 text-lg`} disabled={saving || anySaved} onClick={() => setReviewing(false)}>
+                      <span aria-hidden="true">←</span>Back
                     </button>
-                  )}
-                  {openFolderError && <p className="text-sm text-red-600 dark:text-red-400">{openFolderError}</p>}
+                    <button type="button" className={`${btnPrimary} flex items-center gap-2 !h-14 !px-6 text-lg`} disabled={saving || preparing || preparedOnes.length === 0} onClick={() => void handleImport()}>
+                      {saving ? <SmallSpinner /> : null}{saving ? 'Saving…' : saveFailures > 0 ? `Save the ${preparedOnes.length} left` : `Save ${plural(preparedOnes.length, 'deployment', 'deployments')} to my collection`}
+                    </button>
+                  </div>
+                </>
+              )}
+              {allDone && (
+                <div className="space-y-4">
+                  <div role="status" className="rounded-xl border border-emerald-300 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 px-6 py-4 text-emerald-900 dark:text-emerald-100">
+                    <p className="text-lg font-semibold">Deployments saved to collection{revisionName ? <> <strong className="font-mono">{revisionName}</strong></> : ''}</p>
+                    <p className="text-sm text-emerald-800/90 dark:text-emerald-200/80">
+                      {plural(chosen.length, 'deployment is', 'deployments are')} now in your local collection.
+                      {chosen.some((d) => runs[d.name]?.events.some((e) => e.type === 'done' && e.sealed === false)) && ' Some could not be sealed — see their reports.'}
+                    </p>
+                  </div>
+
+                  <section aria-label="What was saved" className="rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50/60 dark:bg-zinc-800/30 p-5">
+                    <button type="button" aria-expanded={savedOpen} onClick={() => setSavedOpen((o) => !o)}
+                            className={`flex w-full items-center gap-2 text-left text-sm font-bold uppercase tracking-wide text-zinc-800 dark:text-zinc-100 ${savedOpen ? 'border-b border-zinc-200 dark:border-zinc-700 pb-3 mb-4' : ''}`}>
+                      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-emerald-400" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>
+                      What was saved
+                      <svg aria-hidden="true" viewBox="0 0 24 24" className={`ml-auto h-4 w-4 fill-none stroke-current transition-transform ${savedOpen ? '' : '-rotate-90'}`} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+                    </button>
+                    {savedOpen && (
+                      <>
+                        <ul className="space-y-3">
+                          {chosen.map((d) => {
+                            const f = fieldsOf(d.name)
+                            const run = prepared[d.name]
+                            const cv = visitOf(d.name)
+                            return (
+                              <li key={d.name}>
+                                <p className="text-base text-zinc-900 dark:text-zinc-100"><span className="font-mono font-semibold">{f.deployment_id}</span> · {plural(run?.processed ?? d.image_count, 'image', 'images')}{did.length ? ` · ${did.join(', ').replace(/, ([^,]*)$/, ' and $1')}` : ''}{run?.skipped ? ` · ${run.skipped} skipped` : ''}</p>
+                                {cv && (
+                                  <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                                    Obtained from the SD card{(folderSd[d.name] || cv.visit.sd) ? <> <strong>{folderSd[d.name] || cv.visit.sd}</strong></> : ''} that was put in the camera during the visit <strong>{cv.visit.session}</strong> at <strong>{cv.visit.location_id}</strong> (<strong>{formatVisitWhen(cv.visit)}</strong>) and collected during the visit <strong>{cv.end.session}</strong> (<strong>{formatVisitWhen(cv.end)}</strong>).
+                                  </p>
+                                )}
+                              </li>
+                            )
+                          })}
+                        </ul>
+                        <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">Metadata written and sealed. WildINTEL Uploader will notice if an image or its details change.</p>
+                        {revisionName && (
+                          <>
+                            <p className="mt-4 text-xs text-zinc-500 dark:text-zinc-400">Collection</p>
+                            <p className="text-sm text-zinc-800 dark:text-zinc-200"><strong className="font-mono">{revisionName}</strong>, which has all the deployments whose SD cards were put in the revision <span className="font-mono">{revisionName}</span>.</p>
+                          </>
+                        )}
+                        {collectionPath && (
+                          <div className="mt-4 flex flex-wrap gap-2">
+                            <button type="button" className={`${btnOutline} inline-flex items-center gap-2`} onClick={handleOpenFolder}>
+                              <Glyph className="h-4 w-4"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></Glyph>Open folder
+                            </button>
+                            <button type="button" className={`${btnOutline} inline-flex items-center gap-2`} onClick={() => { void navigator.clipboard?.writeText(collectionPath)?.then(() => setCopied(true), () => {}) }}>
+                              <Glyph className="h-4 w-4"><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></Glyph>{copied ? 'Copied' : 'Copy path'}
+                            </button>
+                          </div>
+                        )}
+                        {openFolderError && <p className="text-sm text-red-600 dark:text-red-400 mt-2">{openFolderError}</p>}
+                      </>
+                    )}
+                  </section>
+
+                  <div role="group" aria-label="What next">
+                    <section aria-label="Upload" className="rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50/60 dark:bg-zinc-800/30 p-5">
+                      <h6 className="flex items-center justify-between gap-2 border-b border-zinc-200 dark:border-zinc-700 pb-3 mb-4 text-sm font-bold uppercase tracking-wide text-zinc-800 dark:text-zinc-100">
+                        <span className="flex items-center gap-2">
+                          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-sky-400" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{ICON_PATHS.upload}</svg>
+                          Upload
+                        </span>
+                        <span className="rounded-full px-2.5 py-1 text-xs font-semibold normal-case tracking-normal bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300">Not uploaded yet</span>
+                      </h6>
+                      <p className="mb-4 text-sm text-zinc-600 dark:text-zinc-300">Send these deployments to TRAPPER now, or do it later from the deployments menu.</p>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        {onUpload && projectId && revisionValid && (
+                          <button type="button" className={`${btnPrimary} inline-flex items-center justify-center gap-2 !h-14 text-base`}
+                                  onClick={() => onUpload({ researchProjectId: projectId, collection: revisionName })}>
+                            <Glyph className="h-5 w-5">{ICON_PATHS.upload}</Glyph>Upload to TRAPPER
+                          </button>
+                        )}
+                      </div>
+                    </section>
+                    {onBack && (
+                      <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-zinc-500 dark:text-zinc-400">
+                        <span>Or go back to</span>
+                        <button type="button" className="text-zinc-800 dark:text-zinc-200 hover:text-blue-600 dark:hover:text-blue-400" onClick={onBack}><span aria-hidden="true">← </span>Menu</button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </WizardStep>
@@ -1882,12 +2156,12 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
         {stepKey === 'origin' ? (
           <div />  // its own Back and Continue are in the step
         ) : stepKey === 'dates' ? (
-          originOpen === 3 && !importing ? <button type="button" className={btnOutline} onClick={() => setOriginOpen(2)}><span aria-hidden="true">← </span>Back</button> : <div />  // the other two have their own
+          originOpen === 3 && !importing && !preparing ? <button type="button" className={btnOutline} onClick={() => setOriginOpen(2)}><span aria-hidden="true">← </span>Back</button> : <div />  // the other two have their own
         ) : stepKey === 'images' && imagesOpen === 2 ? (
           <div />  // its own Back is in the step
         ) : stepKey === 'images' && imagesOpen === 3 ? (
           <button type="button" className={btnOutline} disabled={validating} onClick={() => setImagesOpen(2)}><span aria-hidden="true">← </span>Back</button>
-        ) : step > 0 && !importing ? (
+        ) : step > 0 && !importing && !preparing ? (
           <button type="button" className={btnOutline} onClick={() => setStep((s) => s - 1)} disabled={allDone}><span aria-hidden="true">← </span>Back</button>
         ) : <div />}
 

@@ -158,8 +158,8 @@ export default function CoordinatesMap({ name, points, legend, missing = 0, noun
     return { placed, labels, around, width, height, dx, dy, cx, cy, x, y, tiles, latTicks, lonTicks, decimals, viewHeight: VIEW.top + height + VIEW.bottom }
   }, [fit, points, camera])
 
-  // the card of the site pointed at; when none is, the one that was chosen
-  const cardOf = plot?.placed.find((s) => s.p.key === hover) ?? plot?.placed.find((s) => s.p.key === chosen)
+  // the card of the site chosen — fixed: pointing at another one does not change it —; when none is, the one pointed at
+  const cardOf = chosen ? plot?.placed.find((s) => s.p.key === chosen) : plot?.placed.find((s) => s.p.key === hover)
   const picked = points.find((p) => p.key === chosen)
   const counts = (key: string) => points.filter((p) => p.legend === key).length
   const noTiles = background && plot !== null && plot.tiles.length > 0 && loaded.size === 0 && plot.tiles.every((t) => failed.has(t.url))
@@ -242,12 +242,17 @@ export default function CoordinatesMap({ name, points, legend, missing = 0, noun
             )}
             {plot.placed.map((s) => {
               const label = plot.labels.get(s.p.key)
-              const on = hover === s.p.key, isChosen = chosen === s.p.key
+              const isChosen = chosen === s.p.key
+              // while one is chosen, its card stays and the others cannot be chosen: it is closed first (its ✕, or the point again)
+              const locked = chosen !== null && !isChosen
+              const on = !locked && hover === s.p.key
+              const toggle = () => { if (!locked) setChosen(isChosen ? null : s.p.key) }
               return (
-                <g key={s.p.key} data-point role="button" tabIndex={0} aria-pressed={isChosen} aria-label={`${s.p.label}${s.p.lines?.[0] ? `: ${s.p.lines[0][1]}` : ''}${s.p.badge ? ` · ${s.p.badge}` : ''}. ${isChosen ? 'Chosen' : 'Choose it'}`}
-                   className="cursor-pointer outline-none [&:focus-visible>circle:nth-child(2)]:stroke-blue-500"
-                   onMouseEnter={() => show(s.p.key)} onMouseLeave={scheduleLeave} onFocus={() => show(s.p.key)} onBlur={scheduleLeave}
-                   onClick={() => setChosen(isChosen ? null : s.p.key)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setChosen(isChosen ? null : s.p.key) } }}>
+                <g key={s.p.key} data-point role="button" tabIndex={locked ? -1 : 0} aria-pressed={isChosen} aria-disabled={locked || undefined}
+                   aria-label={`${s.p.label}${s.p.lines?.[0] ? `: ${s.p.lines[0][1]}` : ''}${s.p.badge ? ` · ${s.p.badge}` : ''}. ${isChosen ? 'Chosen' : locked ? 'Close the details of the one chosen to choose it' : 'Choose it'}`}
+                   className={`outline-none [&:focus-visible>circle:nth-child(2)]:stroke-blue-500 ${locked ? 'cursor-default opacity-60' : 'cursor-pointer'}`}
+                   onMouseEnter={() => { if (!locked) show(s.p.key) }} onMouseLeave={scheduleLeave} onFocus={() => { if (!locked) show(s.p.key) }} onBlur={scheduleLeave}
+                   onClick={toggle} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle() } }}>
                   <circle cx={s.x} cy={s.y} r="20" fill="transparent" />
                   <circle cx={s.x} cy={s.y} r={on || isChosen ? 11 : 9} strokeWidth={isChosen ? 4 : 2.5} className={`${s.p.fill} ${isChosen ? 'stroke-blue-500' : 'stroke-white dark:stroke-zinc-900'} transition-all duration-150`} />
                   {s.p.badge && (

@@ -1,5 +1,5 @@
 import { inTheApp, listWorking } from '../researchProjects'
-import { TABLE, TableCard } from '../components/DashboardParts'
+import { OpenCell, TABLE, TableCard } from '../components/DashboardParts'
 import TimeLeftBar, { type BatchTiming } from '../components/TimeLeftBar'
 import CheckResultsTable from '../components/CheckResultsTable'
 import ValidationDashboard, { formatRun } from '../components/ValidationDashboard'
@@ -40,7 +40,7 @@ import type { EpicollectEntry } from '../epicollectImport'
 import { RESEARCH_PROJECT_LIMITS, shownProjectErrors, validateResearchProject } from '../researchProjectValidation'
 import { isUtcZone, shownErrors, stampTimezone, validateDeployment } from '../deploymentValidation'
 import type {
-  Report, AppSettings, CameraGroup, CollectionPath, CheckLevel, PreprocessingOptions, ResizeSummary, SimilarityMethod, StatisticCheck, StatisticsParams, DeploymentCheck, DeploymentCheckResult, DeploymentFields,
+  Report, AppSettings, CameraGroup, CollectionPath, CheckLevel, PreprocessingOptions, PreprocessingSettings, ResizeSummary, SimilarityMethod, StatisticCheck, StatisticsParams, DeploymentCheck, DeploymentCheckResult, DeploymentFields,
   FeatureType, GuessedDetails, ImageCheck, ImportEvent, LocalLocation, LocalResearchProject, PreviousDeployment, ResearchProject, ScanResult,
   SessionSummary, UploadTarget, ValidationResult,
 } from '../types'
@@ -398,6 +398,99 @@ export const STRICTNESS_CHOICES: { value: Strictness; label: string }[] = [
   { value: 'skip', label: 'Skip' }, { value: 'warn', label: 'Warn' }, { value: 'must', label: 'Must pass' },
 ]
 
+/** The icons of the buttons of the results — here and in an import of a revision: to download, and to run again. */
+export const DownloadIcon = () => <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" /></svg>
+export const RunAgainIcon = () => <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" /></svg>
+
+/** A step of the preparation of the images: always done, or one that can be switched off for this run (its `step`). */
+export interface PreprocessRow { key: string; label: string; always?: boolean; step?: PreprocessStep; text: ReactNode; disabledReason?: string }
+
+/** The steps the images go through as they are prepared, each with whether it is done — here and in an import of a revision. */
+export function PreprocessStepsTable({ rows, active, onToggle, disabled = false }: {
+  rows: PreprocessRow[]
+  active: (row: PreprocessRow) => boolean
+  onToggle: (step: PreprocessStep) => void
+  /** While the images are being prepared: nothing can be switched. */
+  disabled?: boolean
+}) {
+  return (
+    <div className="mb-4"><TableCard label="Processing steps"><div className="overflow-x-auto">
+      <table className={TABLE.table}>
+        <thead className={TABLE.head}>
+          <tr>
+            <th scope="col" className={TABLE.th}>Step</th>
+            <th scope="col" className={`${TABLE.th} !text-center w-28`}>Include</th>
+          </tr>
+        </thead>
+        <tbody className={TABLE.body}>
+          {rows.map((r) => (
+            <tr key={r.key} className={TABLE.row(false)}>
+              <td className={`${TABLE.cell} text-zinc-800 dark:text-zinc-200`}>
+                <span className="font-semibold">{r.label}</span>
+                <span className="block text-xs font-normal text-zinc-500 dark:text-zinc-400">{r.text}</span>
+                {r.disabledReason && <span className="block text-xs font-normal text-red-600 dark:text-red-400">{r.disabledReason}</span>}
+              </td>
+              <td className={`${TABLE.cell} text-center`}>
+                {r.always
+                  ? <span className="rounded-full border border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-2.5 py-0.5 text-xs font-semibold text-zinc-600 dark:text-zinc-300">Always</span>
+                  : <input type="checkbox" className="h-4 w-4" aria-label={r.label} checked={active(r)} disabled={Boolean(r.disabledReason) || disabled} onChange={() => onToggle(r.step!)} />}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div></TableCard></div>
+  )
+}
+
+/** What the step Add metadata writes into each image, from the settings — and which of its fields are not set there yet. */
+export function WrittenMetadata({ settings, projectName, coverage, onOpenSettings }: {
+  settings: PreprocessingSettings
+  projectName: string
+  /** Where the images were taken, when the settings do not say a coverage. */
+  coverage: string
+  onOpenSettings?: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const missing = [!settings.owner && 'Owner', !settings.publisher && 'Publisher'].filter(Boolean) as string[]
+  return (
+    <div className="rounded-lg border border-zinc-200 dark:border-zinc-700 mb-4">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left">
+        <span>
+          <span className="block text-sm font-semibold text-zinc-900 dark:text-zinc-100">What gets written into each image</span>
+          {missing.length > 0 && (
+            <span className="block text-xs text-amber-600 dark:text-amber-400">
+              {missing.length} {missing.length === 1 ? 'field isn’t' : 'fields aren’t'} set in Settings yet: {missing.join(' and ')}
+            </span>
+          )}
+        </span>
+        <svg aria-hidden="true" viewBox="0 0 24 24" className={`h-4 w-4 shrink-0 fill-none stroke-current text-zinc-500 transition-transform ${open ? 'rotate-180' : ''}`} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+      {open && (
+        <div className="px-4 pb-4">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
+            <dt className="text-zinc-500 dark:text-zinc-400">Creator</dt>
+            <dd className="font-mono">{`CT (<camera make and model> ${projectName || 'Unknown'})`}</dd>
+            <dt className="text-zinc-500 dark:text-zinc-400">Owner</dt>
+            <dd className="font-mono">{settings.owner || 'Unknown'}{!settings.owner && <span className="ml-2 text-amber-600 dark:text-amber-400 font-sans">not set in Settings</span>}</dd>
+            <dt className="text-zinc-500 dark:text-zinc-400">Publisher</dt>
+            <dd className="font-mono">{settings.publisher || 'Unknown'}{!settings.publisher && <span className="ml-2 text-amber-600 dark:text-amber-400 font-sans">not set in Settings</span>}</dd>
+            <dt className="text-zinc-500 dark:text-zinc-400">Rights</dt>
+            <dd className="font-mono">{`© ${settings.owner || 'Unknown'}, ${new Date().getFullYear()}. All rights reserved.`}</dd>
+            <dt className="text-zinc-500 dark:text-zinc-400">License</dt>
+            <dd className="font-mono break-all">{settings.license_url}</dd>
+            <dt className="text-zinc-500 dark:text-zinc-400">Coverage</dt>
+            <dd className="font-mono">{settings.coverage || coverage}</dd>
+            <dt className="text-zinc-500 dark:text-zinc-400">Identifiers</dt>
+            <dd>The hash of each original and of the image kept, so each can be traced back.</dd>
+          </dl>
+          {onOpenSettings && <button type="button" className={`${btnOutline} mt-3`} onClick={() => onOpenSettings()}>Open Settings</button>}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** The colour of each: blue for skipping — neutral, not a problem —, yellow for warning, red for what blocks. */
 const STRICTNESS_ACTIVE: Record<Strictness, string> = {
   skip: 'bg-blue-600 text-white', warn: 'bg-yellow-500 text-yellow-950', must: 'bg-red-600 text-white',
@@ -414,7 +507,7 @@ export function strictnessOf(enabled: boolean, required: boolean): Strictness {
 
 /** The checks as a table of one row each, with how strict each is (skip, warn, must pass) and how it ended — the failed ones open
  * the images that failed them. */
-export function StrictnessTable<T extends string>({ options, enabled, required, running, states, results = false, unit, describe, outcome, opened, onOpen, note, onChoose }: {
+export function StrictnessTable<T extends string>({ options, enabled, required, running, states, results = false, unit, describe, outcome, opened, onOpen, note, detail, onChoose }: {
   options: { value: T; label: string }[]; enabled: Set<T>; required: Set<T>
   /** Whether the checks are being run now. */
   running: boolean
@@ -431,6 +524,8 @@ export function StrictnessTable<T extends string>({ options, enabled, required, 
   onOpen?: (value: T) => void
   /** What to say under a check that failed — its row gets a line of its own. */
   note?: (value: T) => ReactNode
+  /** What a failed check opens to, under its row: where it failed and why. */
+  detail?: (value: T) => ReactNode
   onChoose?: (value: T, strictness: Strictness) => void
 }) {
   const th = `${TABLE.th} sticky top-0 bg-zinc-100 dark:bg-zinc-900`
@@ -439,6 +534,7 @@ export function StrictnessTable<T extends string>({ options, enabled, required, 
       <table className={TABLE.table}>
         <thead className={TABLE.head}>
           <tr>
+            {results && onOpen && <th scope="col" className={`${th} w-10`}><span className="sr-only">Open</span></th>}
             {results && <th scope="col" className={`${th} w-12`}><span className="sr-only">Status</span></th>}
             <th scope="col" className={`${th} text-left`}>Check</th>
             <th scope="col" className={`${th} text-center`}>How strict</th>
@@ -455,6 +551,8 @@ export function StrictnessTable<T extends string>({ options, enabled, required, 
             return (
               <Fragment key={opt.value}>
               <tr className={TABLE.row(false)}>
+                {results && onOpen && <OpenCell open={opened === opt.value} available={failed} onToggle={() => onOpen(opt.value)}
+                                                label={`${opened === opt.value ? 'Close' : 'Open'} the failures of ${opt.label}`} />}
                 {results && <td className="pl-4 py-3 text-center align-middle"><CheckStatusIcon status={status} required={current === 'must'} label={opt.label} /></td>}
                 <td className="px-4 py-3 text-zinc-800 dark:text-zinc-200">
                   <span className="font-medium">{opt.label}</span>
@@ -477,19 +575,20 @@ export function StrictnessTable<T extends string>({ options, enabled, required, 
                 </td>
                 {results && <td className="px-4 py-3 text-right">
                   {!runs ? <span className="text-xs text-zinc-400 dark:text-zinc-500">Skipped</span> : result && (
-                    <button type="button" disabled={!failed || !onOpen} aria-expanded={failed ? opened === opt.value : undefined}
-                            aria-label={failed ? `${opened === opt.value ? 'Close' : 'Open'} the failures of ${opt.label}` : undefined}
-                            className="inline-flex flex-col items-end gap-0.5 enabled:hover:opacity-80" onClick={() => onOpen?.(opt.value)}>
+                    <span className="inline-flex flex-col items-end gap-0.5">
                       <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${failed ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300' : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'}`}>
                         {failed ? 'Failed' : 'Passed'}
                       </span>
                       {failed && <span className="text-xs text-zinc-500 dark:text-zinc-400">{unit ? `${result.failed.toLocaleString('en-US')} ${result.failed === 1 ? unit.one : unit.many}` : result.images === null ? 'Whole folder' : `${result.failed.toLocaleString('en-US')} ${result.failed === 1 ? 'image' : 'images'}`}</span>}
-                    </button>
+                    </span>
                   )}
                 </td>}
               </tr>
               {failed && note?.(opt.value) && (
-                <tr>{results && <td />}<td colSpan={3} className="px-4 pb-3 -mt-1 text-xs text-zinc-600 dark:text-zinc-400">{note(opt.value)}</td></tr>
+                <tr>{results && onOpen && <td />}{results && <td />}<td colSpan={3} className="px-4 pb-3 -mt-1 text-xs text-zinc-600 dark:text-zinc-400">{note(opt.value)}</td></tr>
+              )}
+              {failed && detail && opened === opt.value && (
+                <tr><td colSpan={results ? (onOpen ? 5 : 4) : 2} className="bg-zinc-200/70 dark:bg-black px-6 py-5 sm:pl-16">{detail(opt.value)}</td></tr>
               )}
               </Fragment>
             )
@@ -1888,7 +1987,6 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
   // The origin screen is two steps: where, and when. The one open, and the furthest reached.
   const [originOpen, setOriginOpen] = useState(1)
   const [originReached, setOriginReached] = useState(1)
-  const [moreMetadataOpen, setMoreMetadataOpen] = useState(false)
   function openImagesStep(n: number) { setImagesOpen(n); setImagesReached((r) => Math.max(r, n)) }
 
   useEffect(() => {
@@ -2896,14 +2994,17 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
 
           <WizardStep n={3} title="Results" status={imagesStatus(3)} canEdit={!validating} onEdit={() => setImagesOpen(3)}
                       description={imagesReport && !validating
-                        ? <>Last run {formatRun(imagesReport.created_at)} · <a className="font-medium text-blue-600 dark:text-blue-400 hover:underline" href={api.reportUrl(imagesReport.id, 'csv')} download>Download report</a></>
+                        ? <>How each check went, and the images that failed them.<br />Last run {formatRun(imagesReport.created_at)}</>
                         : 'How each check went, and the images that failed them.'}
                       summary={validation && (requiredImageChecksOk ? 'Checks run — you can continue' : 'A check set to Must pass failed')}
                       badge={validating ? describeImageCheckProgress(checkProgress) : undefined} expanded={imagesOpen === 3}
                       action={validation && imagesOpen === 3 ? (
-                        <button type="button" className={`${btnOutline} flex items-center gap-2`} disabled={validating || runnableImageChecks.length === 0} onClick={handleValidate}>
-                          {validating ? <SmallSpinner /> : null}{validating ? 'Checking…' : 'Run again'}
-                        </button>
+                        <div className="flex gap-2">
+                          {imagesReport && !validating && <a className={`${btnOutline} flex items-center gap-2`} href={api.reportUrl(imagesReport.id, 'csv')} download><DownloadIcon />Download report</a>}
+                          <button type="button" className={`${btnOutline} flex items-center gap-2`} disabled={validating || runnableImageChecks.length === 0} onClick={handleValidate}>
+                            {validating ? <SmallSpinner /> : <RunAgainIcon />}{validating ? 'Checking…' : 'Run again'}
+                          </button>
+                        </div>
                       ) : undefined}>
             <ValidationDashboard
               variant="steps" rows required={new Set([...requiredImageChecks].filter((c) => imageChecks.has(c)))} onReport={setImagesReport} runLabel="Run again" runningLabel="Checking…" title={folderName} subtitle={imageCount}
@@ -3273,14 +3374,17 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
           <WizardStep n={2} title="Check results" status={checkingDeployment ? 'running' : deploymentCheckError ? 'error' : deploymentCheck ? (checksOpen === 2 ? 'open' : 'done') : 'locked'}
                       canEdit={!checkingDeployment} onEdit={() => setChecksOpen(2)} expanded={checksOpen === 2}
                       description={deploymentCheckReport && !checkingDeployment
-                        ? <>{imageCount} · last run {formatRun(deploymentCheckReport.created_at)} · <a className="font-medium text-blue-600 dark:text-blue-400 hover:underline" href={api.reportUrl(deploymentCheckReport.id, 'csv')} download>Download report</a></>
+                        ? <>How each check went.<br />{imageCount} · last run {formatRun(deploymentCheckReport.created_at)}</>
                         : 'How each check went.'}
                       summary={deploymentCheck && (requiredDeploymentChecksOk ? 'Checks run — you can continue' : 'A check set to Must pass failed')}
                       badge={checkingDeployment ? 'Checking…' : undefined}
                       action={deploymentCheck && checksOpen === 2 ? (
-                        <button type="button" className={`${btnOutline} flex items-center gap-2`} disabled={checkingDeployment || runnableDeploymentChecks.length === 0} onClick={() => void handleCheckDeployment()}>
-                          {checkingDeployment ? <SmallSpinner /> : null}{checkingDeployment ? 'Checking…' : 'Run again'}
-                        </button>
+                        <div className="flex gap-2">
+                          {deploymentCheckReport && !checkingDeployment && <a className={`${btnOutline} flex items-center gap-2`} href={api.reportUrl(deploymentCheckReport.id, 'csv')} download><DownloadIcon />Download report</a>}
+                          <button type="button" className={`${btnOutline} flex items-center gap-2`} disabled={checkingDeployment || runnableDeploymentChecks.length === 0} onClick={() => void handleCheckDeployment()}>
+                            {checkingDeployment ? <SmallSpinner /> : <RunAgainIcon />}{checkingDeployment ? 'Checking…' : 'Run again'}
+                          </button>
+                        </div>
                       ) : undefined}>
             {shownDeploymentChecks.length > 0 && (
               <ValidationDashboard
@@ -3343,7 +3447,7 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
 
       {/* ── Step: prepare the images and save the deployment ── */}
       {stepKey === 'prepare' && (() => {
-        const rows: { key: string; label: string; always?: boolean; step?: PreprocessStep; text: ReactNode; disabledReason?: string }[] = [
+        const rows: PreprocessRow[] = [
           { key: 'copy', label: 'Copy into the collection', always: true, text: <>Copies every image into the deployment&rsquo;s folder. Anything that isn&rsquo;t an image is copied as it is.</> },
           { key: 'dates', label: 'Read the capture dates', always: true, text: timezone && isUtcZone(timezone)
             ? <>The cameras keep UTC: the dates are read as they are. They give the day in the name of each image and its date in the metadata. The dates in the images are never changed. An image with no date of its own uses its file&rsquo;s date.</>
@@ -3354,7 +3458,6 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
         ]
         const doneRun = preprocessed?.type === 'done'
         const active = (r: (typeof rows)[number]) => r.always || (r.step !== undefined && effectivePreprocessSteps.has(r.step))
-        const missingMetadata = [!preSettings.owner && 'Owner', !preSettings.publisher && 'Publisher'].filter(Boolean) as string[]
         // The images go through copy, dates, rename and resize in one pass, then the metadata is written: the pass's steps share its progress out between them.
         const activeRows = rows.filter(active)
         const passRows = activeRows.filter((r) => r.key !== 'metadata')
@@ -3383,68 +3486,10 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
             <WizardStep n={1} title="Processing steps" status={destDir ? 'locked' : prepStarted ? 'done' : 'open'} canEdit={!preprocessing} onEdit={handleEditPreprocessSteps}
                         summary={`${activeRows.length} ${activeRows.length === 1 ? 'step' : 'steps'} chosen`}
                         description={destDir ? 'Locked: the deployment is saved and sealed.' : "Choose what to do to the images. They're copied, renamed, resized and tagged into the deployment's folder. Your originals are never touched, and nothing is final until you save."}>
-              <div className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-700 mb-4">
-                <table className="w-full text-sm">
-                  <thead className="bg-zinc-50 dark:bg-zinc-800">
-                    <tr className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
-                      <th scope="col" className="px-4 py-2.5 text-left">Step</th>
-                      <th scope="col" className="px-4 py-2.5 text-center">Include</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-zinc-200 dark:divide-zinc-700">
-                    {rows.map((r) => (
-                      <tr key={r.key}>
-                        <td className="px-4 py-3 text-zinc-800 dark:text-zinc-200">
-                          <span className="font-medium">{r.label}</span>
-                          <span className="block text-xs text-zinc-500 dark:text-zinc-400">{r.text}</span>
-                          {r.disabledReason && <span className="block text-xs text-red-600 dark:text-red-400">{r.disabledReason}</span>}
-                        </td>
-                        <td className="px-4 py-3 text-center">
-                          {r.always
-                            ? <span className="text-xs px-2 py-0.5 rounded bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300">Always</span>
-                            : <input type="checkbox" aria-label={r.label} checked={active(r)} disabled={Boolean(r.disabledReason) || preprocessing}
-                                     onChange={() => togglePreprocessStep(r.step!)} />}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <PreprocessStepsTable rows={rows} active={active} disabled={preprocessing} onToggle={togglePreprocessStep} />
               {effectivePreprocessSteps.has('metadata') && (
-                <div className="rounded-lg border border-zinc-200 dark:border-zinc-700 mb-4">
-                  <button type="button" aria-expanded={moreMetadataOpen} onClick={() => setMoreMetadataOpen((o) => !o)} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left">
-                    <span>
-                      <span className="block text-sm font-semibold text-zinc-900 dark:text-zinc-100">What gets written into each image</span>
-                      {missingMetadata.length > 0 && (
-                        <span className="block text-xs text-amber-600 dark:text-amber-400">
-                          {missingMetadata.length} {missingMetadata.length === 1 ? 'field isn’t' : 'fields aren’t'} set in Settings yet: {missingMetadata.join(' and ')}
-                        </span>
-                      )}
-                    </span>
-                    <svg aria-hidden="true" viewBox="0 0 24 24" className={`h-4 w-4 shrink-0 fill-none stroke-current text-zinc-500 transition-transform ${moreMetadataOpen ? 'rotate-180' : ''}`} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
-                  </button>
-                  {moreMetadataOpen && (
-                    <div className="px-4 pb-4">
-                      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
-                  <dt className="text-zinc-500 dark:text-zinc-400">Creator</dt>
-                  <dd className="font-mono">{`CT (<camera make and model> ${selectedProject?.name || 'Unknown'})`}</dd>
-                  <dt className="text-zinc-500 dark:text-zinc-400">Owner</dt>
-                  <dd className="font-mono">{preSettings.owner || 'Unknown'}{!preSettings.owner && <span className="ml-2 text-amber-600 dark:text-amber-400 font-sans">not set in Settings</span>}</dd>
-                  <dt className="text-zinc-500 dark:text-zinc-400">Publisher</dt>
-                  <dd className="font-mono">{preSettings.publisher || 'Unknown'}{!preSettings.publisher && <span className="ml-2 text-amber-600 dark:text-amber-400 font-sans">not set in Settings</span>}</dd>
-                  <dt className="text-zinc-500 dark:text-zinc-400">Rights</dt>
-                  <dd className="font-mono">{`© ${preSettings.owner || 'Unknown'}, ${new Date().getFullYear()}. All rights reserved.`}</dd>
-                  <dt className="text-zinc-500 dark:text-zinc-400">License</dt>
-                  <dd className="font-mono break-all">{preSettings.license_url}</dd>
-                  <dt className="text-zinc-500 dark:text-zinc-400">Coverage</dt>
-                  <dd className="font-mono">{preSettings.coverage || deployment.location_name || deployment.location_id || 'the deployment’s location'}</dd>
-                  <dt className="text-zinc-500 dark:text-zinc-400">Identifiers</dt>
-                  <dd>The hash of each original and of the image kept, so each can be traced back.</dd>
-                </dl>
-                {onOpenSettings && <button type="button" className={`${btnOutline} mt-3`} onClick={() => onOpenSettings()}>Open Settings</button>}
-                    </div>
-                  )}
-                </div>
+                <WrittenMetadata settings={preSettings} projectName={selectedProject?.name ?? ''} onOpenSettings={onOpenSettings && (() => onOpenSettings())}
+                                 coverage={deployment.location_name || deployment.location_id || 'the deployment’s location'} />
               )}
               {plannedCollectionError && <p className="text-sm text-red-600 dark:text-red-400 mb-4">{plannedCollectionError}</p>}
               <div className="flex justify-end">
@@ -3453,7 +3498,12 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
             </WizardStep>
 
             <WizardStep n={2} title="Processing results" status={destDir ? 'locked' : preprocessing ? 'running' : preprocessError ? 'error' : doneRun ? 'done' : 'locked'} canEdit={resultsDone && !importing && !destDir} onEdit={() => setResultsDone(false)} expanded={doneRun && !resultsDone} badge={preprocessing ? 'Preparing…' : undefined}
-                        action={!preprocessing && !destDir && !resultsDone && (doneRun || preprocessError) ? <button type="button" className={btnOutline} disabled={importing} onClick={handlePreprocess}>Prepare again</button> : undefined}
+                        action={!preprocessing && !destDir && !resultsDone && (doneRun || preprocessError) ? (
+                          <div className="flex gap-2">
+                            {preprocessed?.type === 'done' && preprocessed.report_id && <a className={`${btnOutline} flex items-center gap-2`} href={api.reportUrl(preprocessed.report_id, 'csv')} download><DownloadIcon />Download report</a>}
+                            <button type="button" className={`${btnOutline} flex items-center gap-2`} disabled={importing} onClick={handlePreprocess}><RunAgainIcon />Prepare again</button>
+                          </div>
+                        ) : undefined}
                         summary={preprocessed?.type === 'done' ? `${(preprocessed.processed ?? 0).toLocaleString('en-US')} ${preprocessed.processed === 1 ? 'image' : 'images'} prepared${preprocessed.skipped ? `, ${preprocessed.skipped} skipped` : ''}` : undefined}
                         description={destDir ? 'Locked: the deployment is saved and sealed.' : 'How each step went, and which images, if any, had to be skipped.'}>
               {preprocessing && (
