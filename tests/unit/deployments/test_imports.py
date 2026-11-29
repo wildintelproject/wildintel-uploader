@@ -179,16 +179,16 @@ def test_every_folder_of_the_session_says_whether_it_is_in_the_timestamp_log(tmp
     assert missing["timestamp_log"]["matched"] == 1  # the table says which are not in it: no warning for that
 
 
-def test_a_session_without_a_timestamp_log_is_warned_about(tmp_path: Path):
+def test_a_session_without_a_timestamp_log_says_nothing_of_it(tmp_path: Path):
     session = tmp_path / "R0033"
     _make_jpeg(session / "DONA_01" / "a.jpg", taken="2024:09:04 13:10:00")
 
     result = built.importing().scan_session(session)
 
     assert result["timestamp_log"] is None
-    assert any("No timestamp log (R0033_FileTimestampLog.csv) was found" in w for w in result["warnings"])
+    assert not any("FileTimestampLog" in w for w in result["warnings"])   # it is not needed (#213)
     _log(session / "R0033_FileTimestampLog.csv", "R0033-DONA_01" + ROW)
-    assert not any("No timestamp log" in w for w in built.importing().scan_session(session)["warnings"])  # found now
+    assert built.importing().scan_session(session)["timestamp_log"]["name"] == "R0033_FileTimestampLog.csv"  # read when there is one
 
 
 def test_scan_session_gives_no_revision_when_the_ids_disagree_or_have_none(tmp_path: Path):

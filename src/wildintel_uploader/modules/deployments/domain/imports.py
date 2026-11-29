@@ -148,8 +148,9 @@ def is_timestamp_log(name: str) -> bool:
 
 
 def timestamp_log_of(folder_name: str, names: list[str]) -> tuple[str | None, list[str]]:
-    """The <collection>_FileTimestampLog.csv wildintel-tools expects beside a collection's deployments, among the names of the folder's files: the
-    one named after the folder, else the only one there. None — with a warning saying why — otherwise."""
+    """The <collection>_FileTimestampLog.csv an older folder — or wildintel-tools — has beside a collection's deployments, among the names of the
+    folder's files: the one named after the folder, else the only one there. None otherwise: with no log, nothing is said — it is not needed (#213);
+    with several and none named after the folder, a warning says none was used."""
     named = f"{folder_name}{TIMESTAMP_LOG_SUFFIX}"
     if named in names:
         return named, []
@@ -158,7 +159,7 @@ def timestamp_log_of(folder_name: str, names: list[str]) -> tuple[str | None, li
         return found[0], []
     if found:
         return None, [f"There are {len(found)} FileTimestampLog files ({', '.join(found)}) and none is named after the folder — none was used."]
-    return None, [f"No timestamp log ({named}) was found in the collection folder, so the dates can't be recovered from it."]
+    return None, []
 
 
 def timestamp_log_name(collection: str) -> str:

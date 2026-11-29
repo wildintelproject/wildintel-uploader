@@ -13,8 +13,7 @@ def test_the_timestamp_log_is_the_one_named_after_the_folder_else_the_only_one()
     assert rules.timestamp_log_of("R0033", ["old_FileTimestampLog.csv", "notes.txt"]) == ("old_FileTimestampLog.csv", [])
     name, warnings = rules.timestamp_log_of("R0033", ["a_FileTimestampLog.csv", "b_FileTimestampLog.csv"])
     assert name is None and "none is named after the folder" in warnings[0]
-    name, warnings = rules.timestamp_log_of("R0033", [])
-    assert name is None and "No timestamp log (R0033_FileTimestampLog.csv)" in warnings[0]
+    assert rules.timestamp_log_of("R0033", []) == (None, [])   # not needed (#213): nothing to say
 
 
 def test_the_log_gives_its_period_to_the_subfolders_it_names():
