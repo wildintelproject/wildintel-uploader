@@ -6,6 +6,7 @@ import type { Report } from '../types'
 import CheckFailures from './CheckFailures'
 import { StatusIcon } from './Notice'
 import { SmallSpinner, btnOutline, btnPrimary } from '../pages/ImportDeploymentPage'
+import { DownloadIcon, RunAgainIcon } from './ActionIcons'
 import { Icon, StateCard } from './Dashboard'
 import { MetricsSection, ProgressCard } from './DashboardParts'
 import { NO_FILTERS } from './CheckResultsTable'
@@ -105,13 +106,16 @@ export default function ValidationDashboard({ title, subtitle, reportId, running
               <h5 className="text-base font-semibold font-mono text-zinc-900 dark:text-zinc-100 break-all">{title}</h5>
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
                 {subtitle}
-                {report && <> · last run {formatRun(report.created_at)} · <a className="font-medium text-blue-600 dark:text-blue-400 hover:underline" href={api.reportUrl(report.id, 'csv')} download>Download report</a></>}
+                {report && <> · last run {formatRun(report.created_at)}</>}
               </p>
             </div>
           </div>
-          <button type="button" className={`${report ? btnOutline : btnPrimary} flex items-center gap-2`} disabled={running || !canRun} onClick={onRun}>
-            {running ? <SmallSpinner /> : <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current"><path d="M6 4l14 8-14 8z" /></svg>}{running ? runningLabel : runLabel}
-          </button>
+          <div className="flex gap-2">
+            {report && <a className={`${btnOutline} flex items-center gap-2`} href={api.reportUrl(report.id, 'csv')} download><DownloadIcon />Download report</a>}
+            <button type="button" className={`${report ? btnOutline : btnPrimary} flex items-center gap-2`} disabled={running || !canRun} onClick={onRun}>
+              {running ? <SmallSpinner /> : report ? <RunAgainIcon /> : <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-current"><path d="M6 4l14 8-14 8z" /></svg>}{running ? runningLabel : runLabel}
+            </button>
+          </div>
         </div>
 
         {shown && (

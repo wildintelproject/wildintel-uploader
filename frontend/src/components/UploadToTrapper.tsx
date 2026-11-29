@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { api } from '../api'
 import { formatRun } from './ValidationDashboard'
 import { Bar, Spinner, Tile, btnOutline, btnPrimary, count, formatBytes, formatDuration, panel } from './PrepareFiles'
+import { DownloadIcon } from './ActionIcons'
 
 /** One deployment of an upload, as the page has followed it. */
 export interface UploadItem {
@@ -165,9 +166,10 @@ export function UploadedToTrapper({ collection, researchProject, items, startedA
   const collectionUrl = sent.map((i) => i.collectionUrl).filter(Boolean).pop()
   return (
     <div>
-      <p className="text-sm text-zinc-500 dark:text-zinc-400 -mt-3 mb-4">
-        Last run {formatRun(new Date(finishedAt).toISOString())} · took {formatDuration(finishedAt - startedAt)} {reportId && <> · <a className="font-medium text-blue-600 dark:text-blue-400 hover:underline" href={api.reportUrl(reportId, 'csv')} download>Download report</a></>}
-      </p>
+      <div className="-mt-3 mb-4 flex items-center justify-between gap-3 flex-wrap">
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">Last run {formatRun(new Date(finishedAt).toISOString())} · took {formatDuration(finishedAt - startedAt)}</p>
+        {reportId && <a className={`${btnOutline} flex items-center gap-2`} href={api.reportUrl(reportId, 'csv')} download><DownloadIcon />Download report</a>}
+      </div>
       {failed.length === 0 ? (
         <div role="status" className="flex items-center gap-4 rounded-xl border border-emerald-300 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 px-5 py-4 mb-4">
           <span aria-hidden="true" className="flex w-9 h-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white"><BadgeIcon className="h-5 w-5" /></span>

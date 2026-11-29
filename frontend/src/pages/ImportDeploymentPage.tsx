@@ -19,6 +19,7 @@ import LinkButton from '../components/LinkButton'
 import SdCardsTable from '../components/SdCardsTable'
 import { Glyph } from '../components/ViewSwitch'
 import { ICON_PATHS } from '../components/IconButton'
+import { DownloadIcon, RunAgainIcon } from '../components/ActionIcons'
 import { MENU_ICONS, PageHeader } from '../components/TaskCard'
 import { useDefaultResearchProject } from '../components/DefaultResearchProject'
 import type { TrapperCredentials } from '../api'
@@ -398,9 +399,6 @@ export const STRICTNESS_CHOICES: { value: Strictness; label: string }[] = [
   { value: 'skip', label: 'Skip' }, { value: 'warn', label: 'Warn' }, { value: 'must', label: 'Must pass' },
 ]
 
-/** The icons of the buttons of the results — here and in an import of a revision: to download, and to run again. */
-export const DownloadIcon = () => <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" /></svg>
-export const RunAgainIcon = () => <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" /></svg>
 
 /** A step of the preparation of the images: always done, or one that can be switched off for this run (its `step`). */
 export interface PreprocessRow { key: string; label: string; always?: boolean; step?: PreprocessStep; text: ReactNode; disabledReason?: string }

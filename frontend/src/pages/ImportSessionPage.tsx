@@ -36,7 +36,8 @@ import type {
   ClosedVisit, DeploymentCheck, DeploymentCheckResult, DeploymentFields, GuessedDetails, ImageCheck, ImportEvent, LocalLocation, LocalResearchProject,
   PreprocessingOptions, PreviousDeployment, SdCard, SessionScan, SessionScanDeployment, StatisticsParams, UploadTarget, ValidationResult,
 } from '../types'
-import { DownloadIcon, PreprocessStepsTable, RunAgainIcon, WrittenMetadata, isoPeriod } from './ImportDeploymentPage'
+import { PreprocessStepsTable, WrittenMetadata, isoPeriod } from './ImportDeploymentPage'
+import { DownloadIcon, RunAgainIcon } from '../components/ActionIcons'
 import type { PreprocessRow } from './ImportDeploymentPage'
 import {
   ALL_DEPLOYMENT_CHECKS, DEFAULT_CHECK_SETTINGS, DEPLOYMENT_CHECK_DISPLAY, DEPLOYMENT_CHECK_OPTIONS, DeploymentCheckReport, Field,
