@@ -201,6 +201,10 @@ def closed(visits: list[Visit]) -> list[ClosedVisit]:
     told."""
     by_location: dict[str, list[Visit]] = {}
     for visit in visits:
+        # a visit that could not be made (Not revised) left the camera and its card as they were: the card is collected by the next one made, as the
+        # deployments say it (a card put in in R0040 and collected in R0042, R0041 not visited, is R0041-…)
+        if visit_rules.is_not_revised(visit):
+            continue
         by_location.setdefault(str(visit.get("location_id", "")).lower(), []).append(visit)
     out: list[ClosedVisit] = []
     for group in by_location.values():
