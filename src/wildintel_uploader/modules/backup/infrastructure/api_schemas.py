@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from wildintel_uploader.shared.answers import Answer
+from wildintel_uploader.shared.answers import ExactAnswer
 
 from pydantic import BaseModel, Field
 
@@ -88,7 +88,35 @@ class RestoreRequest(BaseModel):
 # ── what the routes answer (#248) ──
 
 
-class ProjectInfoAnswer(Answer):
+class DeploymentInfo(ExactAnswer):
+    """A deployment that can go in a backup, with the files it has.
+
+    Attributes:
+        id: Its id.
+        files: How many files its folder holds.
+        bytes: Their size.
+        images: How many of them are images.
+        image_bytes: The size of the images.
+    """
+    id: str
+    files: int
+    bytes: int
+    images: int
+    image_bytes: int
+
+
+class CollectionInfo(ExactAnswer):
+    """A collection of a research project, with its deployments.
+
+    Attributes:
+        name: Its name.
+        deployments: Its deployments that can go in a backup.
+    """
+    name: str
+    deployments: list[DeploymentInfo]
+
+
+class ProjectInfoAnswer(ExactAnswer):
     """What ``POST /api/backup/project-info`` answers: what a research project has that can go in a backup.
 
     Attributes:
@@ -103,32 +131,56 @@ class ProjectInfoAnswer(Answer):
 
         {"research_project_id": "DONA", "locations": 12, "cameras": 15, "sd_cards": 30, "visits": 240, "collections": [{"name": "R0003", …}]}
     """
-    research_project_id: str | None = None
-    locations: int | None = None
-    cameras: int | None = None
-    sd_cards: int | None = None
-    visits: int | None = None
-    collections: list[Any] | None = None
+    research_project_id: str
+    locations: int
+    cameras: int
+    sd_cards: int
+    visits: int
+    collections: list[CollectionInfo]
 
 
-class ReadAnswer(Answer):
+class VisitsHere(ExactAnswer):
+    """How many of the visits of a backup are already here.
+
+    Attributes:
+        in_backup: How many the backup has.
+        already: How many of them are here.
+    """
+    in_backup: int
+    already: int
+
+
+class BackupHere(ExactAnswer):
+    """What of a backup is already here.
+
+    Attributes:
+        project: Whether the research project is.
+        deployments: Whether each deployment of the backup is, by its id.
+        visits: How many of its visits are.
+    """
+    project: bool
+    deployments: dict[str, bool]
+    visits: VisitsHere
+
+
+class ReadAnswer(ExactAnswer):
     """What ``POST /api/backup/read`` answers: what a backup holds, and what of it is already here.
 
     Attributes:
-        manifest: Its manifest.
+        manifest: Its manifest, as the backup holds it (a backup of an older version has less in it).
         here: Whether the research project and each deployment are here, and how many of its visits.
-        has_images: Whether each deployment went with its images.
+        has_images: Whether each deployment went with its images, by its id.
 
     Example::
 
         {"manifest": {…}, "here": {"project": true, "deployments": {"R0003-DONA_01": false}, "visits": {…}}, "has_images": {"R0003-DONA_01": true}}
     """
-    manifest: dict[str, Any] | None = None
-    here: dict[str, Any] | None = None
-    has_images: dict[str, Any] | None = None
+    manifest: dict[str, Any]
+    here: BackupHere
+    has_images: dict[str, bool]
 
 
-class PickedFile(Answer):
+class PickedFile(ExactAnswer):
     """A file chosen with the file picker of the computer.
 
     Attributes:
@@ -138,4 +190,4 @@ class PickedFile(Answer):
 
         {"path": "/backups/wildintel-backup_DONA_20261201-090000.zip"}
     """
-    path: str | None = None
+    path: str | None

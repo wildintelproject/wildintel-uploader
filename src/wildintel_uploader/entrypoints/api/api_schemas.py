@@ -1,47 +1,45 @@
 """What the routes of the app itself answer — its health and version, and the folders and tools of the desktop (#248): they belong to no module."""
 from __future__ import annotations
 
-from typing import Any
 
-from pydantic import Field
 
-from wildintel_uploader.shared.answers import Answer
+from wildintel_uploader.shared.answers import ExactAnswer
 
 
 # ── what the routes answer (#248) ──
 
 
-class ExiftoolAnswer(Answer):
+class ExiftoolAnswer(ExactAnswer):
     """What GET /api/deployment-import/exiftool answers."""
-    available: bool | None = None
-    path: str | None = None
+    available: bool
+    path: str | None
 
 
-class BrowseFolderAnswer(Answer):
-    """What POST /api/deployment-import/browse-folder answers."""
-    path: str | None = None
+class BrowseFolderAnswer(ExactAnswer):
+    """What POST /api/deployment-import/browse-folder answers: the folder picked, or none if the person cancelled."""
+    path: str | None
 
 
-class OpenFolderAnswer(Answer):
+class OpenFolderAnswer(ExactAnswer):
     """What POST /api/deployment-import/open-folder answers."""
-    opened: str | None = None
+    opened: str
 
 
-class HealthAnswer(Answer):
+class HealthAnswer(ExactAnswer):
     """What GET /api/health answers."""
-    status: str | None = None
+    status: str
 
 
-class CheckForUpdateAnswer(Answer):
+class CheckForUpdateAnswer(ExactAnswer):
     """What GET /api/version/check answers."""
-    current: str | None = None
-    latest: str | None = None
-    update_available: bool | None = None
-    release_url: str | None = None
-    download_url: str | None = None
-    error: str | None = None
+    current: str
+    latest: str | None
+    update_available: bool
+    release_url: str | None
+    download_url: str | None
+    error: str | None
 
 
-class VersionAnswer(Answer):
+class VersionAnswer(ExactAnswer):
     """What GET /api/version answers: ``current``, the version of the app."""
     current: str

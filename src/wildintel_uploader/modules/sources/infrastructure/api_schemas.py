@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from wildintel_uploader.shared.answers import Answer
+from wildintel_uploader.shared.answers import ExactAnswer
 
 from pydantic import BaseModel
 
@@ -51,39 +51,86 @@ class BatchEntriesRequest(BaseModel):
     revision: int | None = None
 
 
-# ── what the routes answer (#248) ──
+# ── what the routes answer (#248, #251) ──
 
 
-class FormAnswer(Answer):
-    """What ``GET /api/epicollect/form`` answers: the form of the project.
+class ProjectName(ExactAnswer):
+    """An Epicollect5 project.
 
     Attributes:
-        project: ``{"name", "slug"}``.
-        inputs: Its inputs: ``{"ref", "label", "type", "form", "group", "branch", "options"}``.
+        name: Its name.
+        slug: Its slug.
     """
-    project: dict[str, Any] | None = None
-    inputs: list[Any] | None = None
+    name: str
+    slug: str
 
 
-class EntriesAnswer(Answer):
+class FormInput(ExactAnswer):
+    """An input of a form of the project.
+
+    Attributes:
+        ref: Its reference in Epicollect5.
+        label: Its question.
+        type: Its kind: ``text``, ``dropdown``, ``date``…
+        form: The form it is in.
+        group: The group it is in, or None.
+        branch: The branch it is in, or None.
+        options: Its possible answers, when it has them.
+    """
+    ref: str
+    label: str
+    type: str
+    form: str
+    group: str | None
+    branch: str | None
+    options: list[str]
+
+
+class FormAnswer(ExactAnswer):
+    """What ``GET /api/epicollect/form`` answers: the inputs of the project's forms.
+
+    Attributes:
+        project: The project.
+        inputs: Its inputs.
+    """
+    project: ProjectName
+    inputs: list[FormInput]
+
+
+class Entry(ExactAnswer):
+    """An entry of the project, as the fields of a deployment.
+
+    Attributes:
+        uuid: Its id in Epicollect5.
+        title: Its title.
+        created_at: When it was made, as Epicollect5 says.
+        fields: What it says, by the names of the fields of a deployment (the ones the mapping of the settings maps).
+    """
+    uuid: str | None
+    title: str
+    created_at: str
+    fields: dict[str, Any]
+
+
+class EntriesAnswer(ExactAnswer):
     """What ``POST /api/epicollect/entries`` answers.
 
     Attributes:
-        results: The entries, newest first: ``{"uuid", "title", "created_at", "fields"}``.
+        results: The entries of the location, newest first.
     """
-    results: list[Any] | None = None
+    results: list[Entry]
 
 
-class EntriesBatchAnswer(Answer):
+class EntriesBatchAnswer(ExactAnswer):
     """What ``POST /api/epicollect/entries/batch`` answers.
 
     Attributes:
-        results: The entries of each location, by location in lower case.
+        results: The newest entry of each location, by the location as it was sent; none for one that has none.
     """
-    results: dict[str, Any] | None = None
+    results: dict[str, Entry | None]
 
 
-class TestConnectionAnswer(Answer):
+class TestConnectionAnswer(ExactAnswer):
     """What ``POST /api/epicollect/test-connection`` answers.
 
     Attributes:
@@ -93,8 +140,8 @@ class TestConnectionAnswer(Answer):
         forms: How many forms it has.
         inputs: How many inputs.
     """
-    ok: bool | None = None
-    project: str | None = None
-    slug: str | None = None
-    forms: int | None = None
-    inputs: int | None = None
+    ok: bool
+    project: str
+    slug: str
+    forms: int
+    inputs: int
