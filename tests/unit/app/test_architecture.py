@@ -233,10 +233,10 @@ def test_no_file_reaches_for_a_private_name_of_another_module(path: Path):
 
 
 # What of the shared kernel the domain and the use cases may lean on: plain Python, with no file, no process, no library — the ids of the records,
-# how their names are compared, the dates they keep of themselves, and the errors the kernel tells of. The rest of `shared` (storage, desktop, camtrap, parallel, logs, version) is for
+# how their names are compared, the dates they keep of themselves, how a failed save of a list is undone, and the errors the kernel tells of. The rest of `shared` (storage, desktop, camtrap, parallel, logs, version) is for
 # the adapters and the entry points.
 SHARED_KERNEL = {"wildintel_uploader.shared", "wildintel_uploader.shared.ids", "wildintel_uploader.shared.identity", "wildintel_uploader.shared.audit",
-                 "wildintel_uploader.shared.errors", "wildintel_uploader.shared.deployment_record"}
+                 "wildintel_uploader.shared.errors", "wildintel_uploader.shared.deployment_record", "wildintel_uploader.shared.three_way"}
 
 
 @pytest.mark.parametrize("path", _files("domain") + _files("application"), ids=lambda p: str(p.relative_to(SRC / "modules")))

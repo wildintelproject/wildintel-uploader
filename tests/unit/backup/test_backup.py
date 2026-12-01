@@ -2,6 +2,7 @@
 import json
 import shutil
 import zipfile
+import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -425,3 +426,56 @@ def test_a_restoration_that_fails_half_way_leaves_the_records_and_the_files_as_t
 
     _restore(source, done["path"], replace=False)                 # with room again, it is restored whole
     assert (deployment / "IMG_0002.JPG").read_bytes() == b"jpeg-22"
+
+
+def test_a_restoration_with_replace_that_fails_half_way_puts_back_the_files_it_had_replaced(tmp_path: Path):
+    """#257: the files that were there and are replaced are kept aside until the restoration is over, so a failure leaves them as they were."""
+    from wildintel_uploader.modules.backup.infrastructure.folders import CollectionsFolder
+
+    source, dest = tmp_path / "source", tmp_path / "out"
+    source.mkdir(), dest.mkdir()
+    pdir = _project(source)
+    done = _make(source, dest, images=True)
+    deployment = pdir / "R0001" / "R0001-DONA_01"
+    for image in sorted(deployment.glob("IMG_*.JPG")):
+        image.write_bytes(b"changed since the backup")             # the deployment is here, and is not what the backup has
+    files = _files_of(pdir)
+    real_write, written, failed = CollectionsFolder.write, [], []
+
+    def fails_at_the_third(self, project, relative, data):
+        if len(written) == 2 and not failed:
+            failed.append(relative)                                 # once: the disk has room again to put back what was kept
+            raise OSError("The disk is full.")
+        written.append(relative)
+        real_write(self, project, relative, data)
+
+    with patch.object(CollectionsFolder, "write", fails_at_the_third), pytest.raises(BackupError, match="The disk is full") as stopped:
+        _restore(source, done["path"], replace=True)
+
+    assert failed and len(written) == 2 + 3                        # two files were replaced before the third failed; the three that were kept were written back…
+    assert _files_of(pdir) == files                                # …and are as they were: nothing was lost
+    assert "put back" not in str(stopped.value)                    # and there is nothing to say of files not put back
+    assert not list(Path(tempfile.gettempdir()).glob("wildintel-uploader-restore-*"))   # the shelf is thrown away
+
+
+def test_what_cannot_be_put_back_is_told(tmp_path: Path):
+    from wildintel_uploader.modules.backup.infrastructure.folders import CollectionsFolder
+
+    source, dest = tmp_path / "source", tmp_path / "out"
+    source.mkdir(), dest.mkdir()
+    pdir = _project(source)
+    done = _make(source, dest, images=True)
+    for image in sorted((pdir / "R0001" / "R0001-DONA_01").glob("IMG_*.JPG")):
+        image.write_bytes(b"changed since the backup")
+    real_write, calls = CollectionsFolder.write, []
+
+    def disk_fails_from_the_third(self, project, relative, data):
+        calls.append(relative)
+        if len(calls) >= 3:
+            raise OSError("The disk is full.")                      # the third write fails, and so does every one that puts back
+        real_write(self, project, relative, data)
+
+    with patch.object(CollectionsFolder, "write", disk_fails_from_the_third), pytest.raises(BackupError) as stopped:
+        _restore(source, done["path"], replace=True)
+
+    assert "could not be put back" in str(stopped.value) and "Restore it again" in str(stopped.value)   # the person is told, not only the log

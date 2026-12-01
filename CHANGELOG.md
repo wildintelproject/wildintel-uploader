@@ -7,6 +7,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Fixed
+- **A restoration of a backup with "replace" that fails half way puts back the files it had replaced** (#257): each is kept aside until the restoration is
+  over. And, when a save of the catalog fails and the catalog is put back, a person another save added meanwhile is no longer lost: only what the failed
+  save changed in the people is undone. What could not be put back is now told to the person, not only written in the log.
+
 ### Changed
 - **The schemas of the answers of the API say exactly what the routes answer** (#251), for every module: the keys always answered are required, their kinds
   are exact, nested objects are schemas of their own, and a key a schema does not say is refused. The OpenAPI says all of it.

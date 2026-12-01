@@ -13,6 +13,7 @@ from wildintel_uploader.modules.backup.domain import archive as rules
 from wildintel_uploader.modules.backup.domain.ports import (
     AppSettings, Archives, BackupError, BackupGone, BackupService, Choice, Entry, ProjectFolders, ProjectRecords,
 )
+from wildintel_uploader.shared import three_way
 
 logger = logging.getLogger(__name__)
 
@@ -43,11 +44,13 @@ def _first_then(events: Iterator[dict], what: str, empty: dict | None = None) ->
     def told() -> Iterator[dict]:
         try:
             yield from events
-        except BackupError:
+        except BackupError as exc:
+            if notes := getattr(exc, "__notes__", None):   # what could not be undone is told to the person too, not only to the log
+                exc.args = (" ".join([str(exc), *notes]),)
             raise
         except Exception as exc:  # noqa: BLE001
             logger.warning("%s failed: %s", what, exc, exc_info=True)
-            raise BackupError(f"{what} failed: {exc}") from exc
+            raise BackupError(" ".join([f"{what} failed: {exc}", *getattr(exc, "__notes__", [])])) from exc
     stream = told()
     first: dict | None
     try:
@@ -240,7 +243,7 @@ class BackupUseCases(BackupService):
 
     # ── restoring ──
 
-    def _checkpoint(self, project: str | None, *, trappers: bool) -> Callable[[], None]:
+    def _checkpoint(self, project: str | None, *, trappers: bool, wrote: dict) -> Callable[[], None]:
         """What a restoration may change, as it is now, and how to put it back exactly (ProjectRecords.checkpoint).
 
         The records of the research project — itself, its locations, cameras, SD cards, roles, history and visits — when it is restored into, and the
@@ -250,6 +253,8 @@ class BackupUseCases(BackupService):
         Args:
             project: The research project restored into, or None.
             trappers: Whether the people may change.
+            wrote: Where the restoration puts the people it wrote (``wrote["people"]``): only what it changed in them is undone, not what another save did
+                meanwhile (#257).
 
         Returns:
             A function that puts it all back.
@@ -262,8 +267,8 @@ class BackupUseCases(BackupService):
 
         def put_back() -> None:
             undo_project()
-            if people is not None:
-                records.keep_trappers(people)
+            if people is not None and wrote.get("people") is not None:
+                records.keep_trappers(three_way.undo(people, wrote["people"], records.trappers(), rules.trapper_key))
         return put_back
 
 
@@ -336,8 +341,10 @@ class BackupUseCases(BackupService):
                 folders.check_inside(project, [relative for _, relative in files])   # every file goes inside the research project, or none is written
 
             # then it is written — and if a write fails, or the restoration is stopped, what was written is undone (see _checkpoint)
-            put_back = self._checkpoint(project if wants_project else None, trappers=choice.settings)
+            wrote: dict = {}   # the people this restoration writes, to undo only those
+            put_back = self._checkpoint(project if wants_project else None, trappers=choice.settings, wrote=wrote)
             new_files: list[str] = []
+            shelf = folders.shelf()   # the files this replaces, kept aside until it is over (#257)
             try:
                 if wants_project and choice.project_files:
                     yield {"type": "step", "message": f"Restoring the data of {project}…"}
@@ -375,7 +382,9 @@ class BackupUseCases(BackupService):
                 if files:
                     yield {"type": "step", "message": f"Restoring {len(summary['deployments']['restored'])} deployment(s)…"}
                     for index, (name, relative) in enumerate(files, start=1):
-                        if not folders.holds(project, relative):
+                        if folders.holds(project, relative):
+                            shelf.keep(project, relative)
+                        else:
                             new_files.append(relative)
                         folders.write(project, relative, archive.read(name))
                         summary["files"] += 1
@@ -388,6 +397,7 @@ class BackupUseCases(BackupService):
                     if isinstance(fieldwork, dict) and fieldwork.get("trappers"):   # the people, kept beside the projects
                         kept, added, replaced, skipped = rules.merge(records.trappers(), rules.people_of(from_backup), rules.trapper_key, replace=replace)
                         records.keep_trappers(kept)
+                        wrote["people"] = kept
                         summary["trappers"] = {"added": added, "replaced": replaced, "kept": skipped}
                     self._settings.save(merged_settings)
                     summary["settings"] = True
@@ -401,7 +411,10 @@ class BackupUseCases(BackupService):
                     put_back()
                 except Exception as failed:  # noqa: BLE001
                     exc.add_note(f"What was restored could not all be put back: {failed}")
-                if replace and summary["files"] > len(new_files):
-                    exc.add_note("Files that were there were replaced before it stopped: restore it again to have them all as the backup has them.")
+                if failed_back := shelf.put_back():
+                    exc.add_note(f"Files that were there were replaced before it stopped and could not be put back: {', '.join(failed_back)}. "
+                                 "Restore it again to have them all as the backup has them.")
                 raise
+            finally:
+                shelf.discard()
         yield {"type": "done", "summary": summary, "manifest": manifest}
