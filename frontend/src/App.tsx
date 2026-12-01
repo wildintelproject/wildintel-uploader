@@ -18,12 +18,14 @@ import StatisticsPage from './pages/StatisticsPage'
 import DeploymentStatusPage from './pages/DeploymentStatusPage'
 import type { VisitFocus } from './pages/VisitBookPage'
 import WelcomePage from './pages/WelcomePage'
-import { api } from './api'
+import { ACCESS_REFUSED, api } from './api'
 import type { ClosedVisitTarget, DeploymentsView, FieldDeployment, SessionSummary, Task, UploadsView, UploadTarget } from './types'
 
 export default function App() {
   const [currentVersion, setCurrentVersion] = useState<string | null>(null)
   const [backendDown, setBackendDown] = useState(false)
+  // The API refused the page: it was not opened by the app, or by an app started before (#193).
+  const [accessRefused, setAccessRefused] = useState(false)
   // Shown once the welcome screen is dismissed — the menu of tasks, unless
   // a session is offered for resuming first (see showResumeScreen below).
   const [menuShown, setMenuShown] = useState(false)
@@ -78,6 +80,12 @@ export default function App() {
     ping()
     const interval = setInterval(ping, 10_000)
     return () => { cancelled = true; clearInterval(interval) }
+  }, [])
+
+  useEffect(() => {
+    const refused = () => setAccessRefused(true)
+    window.addEventListener(ACCESS_REFUSED, refused)
+    return () => window.removeEventListener(ACCESS_REFUSED, refused)
   }, [])
 
   useEffect(() => {
@@ -191,6 +199,11 @@ export default function App() {
       {backendDown && (
         <div className="bg-red-50 dark:bg-red-950 border-b border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-sm text-center py-2">
           Backend not reachable — is the server running?
+        </div>
+      )}
+      {accessRefused && !backendDown && (
+        <div role="alert" className="bg-amber-50 dark:bg-amber-950 border-b border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-sm text-center py-2 px-4">
+          This page was not opened by the app. Close it and open the app again, or open the address the app printed when it started.
         </div>
       )}
       <main className="flex-1">

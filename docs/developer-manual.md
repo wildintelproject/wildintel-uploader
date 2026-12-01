@@ -113,6 +113,14 @@ every WildINTEL app runs side by side); the log level `WILDINTEL_UPLOADER_WEB_LO
 wins over the settings page's. Both can also go in `src/wildintel_uploader/web/.env` or
 `~/.config/wildintel_uploader_web/.env` (see `web/server_settings.py`).
 
+**Who may use the API** (`web/access.py`, #193). The server listens on `127.0.0.1` only, and answers only requests whose `Host` is a name of
+this computer (`WILDINTEL_UPLOADER_WEB_ALLOWED_HOSTS`: `127.0.0.1`, `localhost`, `[::1]`, whatever the port) — what stops a page of another
+site made to resolve to `127.0.0.1` (DNS rebinding). The packaged app (`web/app_entry.py`) also makes a token each time it starts and opens the
+browser at `/?token=…`: that first load gets an `HttpOnly`, `SameSite=Strict` cookie and goes on to the address without it, and from then on
+every `/api/…` but `/api/health` asks for the cookie (401 without it; the page then says it was not opened by the app). A cookie, not a header:
+the images and the downloads are links the page does not fetch itself. `wucli` in development starts the server with no token, and the Vite
+proxy says `Host: localhost:8769`, so neither needs anything; the tests add `testserver`, TestClient's name (`tests/conftest.py`).
+
 !!! note "Two kinds of settings"
     `web/server_settings.py` is the **server's** (port, log level, CORS — environment variables).
     `entrypoints/config.py` reads the **app's** own `settings.toml` (TRAPPER account, the data folder,
