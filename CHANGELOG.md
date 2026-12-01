@@ -14,6 +14,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   to open the app again.
 
 ### Fixed
+- **What the preprocessing does without is said in the log** (#195): the chroma subsampling of a JPEG that can't be read (the image is saved
+  with Pillow's own, as before), a folder that can't be hidden on Windows, and the dimensions of a file that is not an image, in the import
+  and in the repair — at DEBUG, with the file and why.
 - **The folders of an import of visits** (*Import a revision*): the visit and the SD card of each folder are picked from a list with a box
   to filter it — each visit with the deployment it makes and when its card was collected, each card with its capacity and brand —, and a folder
   without a visit has the one its name says suggested, applied with one click;

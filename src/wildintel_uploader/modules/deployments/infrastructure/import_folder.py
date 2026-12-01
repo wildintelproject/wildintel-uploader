@@ -2,6 +2,7 @@
 the size and the pixels of an image, and collection.json, deployment.json and images.json written as the deployments keep them."""
 from __future__ import annotations
 
+import logging
 import shutil
 from collections.abc import Callable
 from pathlib import Path
@@ -11,6 +12,8 @@ from PIL import Image
 from wildintel_uploader.modules.deployments.domain.models import DeploymentImportError
 from wildintel_uploader.modules.deployments.domain.ports import ImportFolder
 from wildintel_uploader.modules.deployments.infrastructure import collections as layout
+
+logger = logging.getLogger(__name__)
 
 
 class ImportFolderOnDisk(ImportFolder):
@@ -87,7 +90,8 @@ class ImportFolderOnDisk(ImportFolder):
         try:
             with Image.open(path) as img:
                 return img.width, img.height
-        except Exception:  # noqa: BLE001 — not an image Pillow can open
+        except Exception as exc:  # noqa: BLE001 — not an image Pillow can open: no dimensions, and the log says why (#195)
+            logger.debug("No dimensions read from %s: %s", path, exc)
             return None, None
 
     def write_collection(self, collection: Path, name: str | None) -> None:

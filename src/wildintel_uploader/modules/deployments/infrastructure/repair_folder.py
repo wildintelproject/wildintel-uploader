@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import subprocess
 from collections.abc import Callable
 from datetime import datetime
@@ -18,6 +19,8 @@ from wildintel_uploader.modules.deployments.infrastructure.sealed_folder import 
 from wildintel_uploader.modules.fileinfo.domain.ports import FileInfoMetadata
 from wildintel_uploader.modules.preprocessing.domain.models import PREPROCESSING_LOG_FILE
 from wildintel_uploader.shared import parallel
+
+logger = logging.getLogger(__name__)
 
 _XMP_BATCH = 200
 
@@ -141,7 +144,8 @@ class RepairFolderOnDisk(RepairFolder):
             from PIL import Image
             with Image.open(path) as img:
                 return img.width, img.height
-        except Exception:
+        except Exception as exc:  # noqa: BLE001 — not an image Pillow can open: no dimensions, and the log says why (#195)
+            logger.debug("No dimensions read from %s: %s", path, exc)
             return None, None
 
     def sha1s(self, images: list[Path]) -> list[str]:
