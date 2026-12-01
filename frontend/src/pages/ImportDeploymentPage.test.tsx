@@ -4,9 +4,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event'
 import { api } from '../api'
 import AvailableFixes from '../components/AvailableFixes'
-import ImportDeploymentPage, { CameraComparison, deploymentFixes, stoppedEarlyText, DEFAULT_CHECK_SETTINGS, resizeSummaryText, startingChecks } from './ImportDeploymentPage'
+import ImportDeploymentPage, { CameraComparison, deploymentFixes, stoppedEarlyText, DEFAULT_CHECK_SETTINGS, resizeSummaryText, revisionOfVisit, startingChecks } from './ImportDeploymentPage'
 import { EMPTY_RESEARCH_PROJECT } from '../types'
-import type { DeploymentCheckResult, LocalLocation, LocalResearchProject, Report } from '../types'
+import type { ClosedVisit, DeploymentCheckResult, LocalLocation, LocalResearchProject, Report } from '../types'
 import { APP_SETTINGS, DETAILED_SESSION, SESSION } from '../test/fixtures'
 
 vi.mock('../api', () => ({
@@ -2894,5 +2894,19 @@ describe('stoppedEarlyText', () => {
       .toBe('The camera stopped on 12 Oct 2026, 08:00, 9 days before the card was collected: the visit says the card was full. That is not a problem of the dates.')
     expect(stoppedEarlyText({ path: 'a.jpg', date: '2026-10-21T03:00:00', collected: '2026-10-21T09:00:00', days: 0.25, reason: null }))
       .toMatch(/, 6 hours before the card was collected\. That is not a problem/)
+  })
+})
+
+
+describe('revisionOfVisit', () => {
+  const closed = (left: string, collected: string, collection?: string) =>
+    ({ visit: { session: left }, end: { session: collected }, ...(collection ? { collection } : {}) }) as unknown as ClosedVisit
+
+  it('takes the collection the server names, also across a revision not visited (#263)', () => {
+    expect(revisionOfVisit(closed('R0040', 'R0042', 'R0041'))).toBe(41)
+  })
+
+  it('works it out from the sessions for one put together here, with no collection', () => {
+    expect(revisionOfVisit(closed('R0012', 'R0013'))).toBe(12)
   })
 })

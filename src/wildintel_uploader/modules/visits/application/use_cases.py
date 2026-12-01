@@ -401,7 +401,8 @@ class VisitsUseCases(VisitsService):
 
         def zoned(visit: Visit) -> ZonedVisit:
             return cast(ZonedVisit, {**visit, "timezone": zones.get(str(visit.get("location_id", "")).lower())})
-        return [{"visit": zoned(c["visit"]), "end": zoned(c["end"]), "details": visit_deployments.merged_details(c["visit"], c["end"])} for c in closed]
+        return [{"visit": zoned(c["visit"]), "end": zoned(c["end"]), "deployment_id": c["deployment_id"], "collection": c["collection"],
+                 "details": visit_deployments.merged_details(c["visit"], c["end"])} for c in closed]
 
     def link(self, project: str, location_id: str, date: str, time: str, deployment_id: str) -> Visit:
         linked = self._visits.link(project, location_id, date, time, deployment_id)

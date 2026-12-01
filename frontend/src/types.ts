@@ -840,6 +840,10 @@ export interface StoredVisit extends Omit<DeploymentFields, 'deployment_id' | 'l
 export interface ClosedVisit {
   visit: StoredVisit
   end: StoredVisit
+  /** The deployment the two visits make (R0041-DONA_01) and its collection (R0041), as the server names it — the same rule as the deployments of the visits (#263).
+   * Absent only on one put together here, from a deployment and its visits. */
+  deployment_id?: string
+  collection?: string
   /** What the two visits say of the deployment, mixed as the FieldworkLog mixes them (Setup: … | Retrieval: …): what its form starts from. */
   details?: Partial<DeploymentFields>
 }
