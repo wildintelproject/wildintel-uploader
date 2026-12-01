@@ -78,7 +78,7 @@ def test_the_openapi_of_the_app_is_made_and_says_what_each_route_answers():
 
 
 # The modules whose schemas say exactly what their routes answer (#251): the rest still pass on what they do not say (shared.answers.Answer).
-EXACT = {"health", "desktop", "backup", "timefix", "reports", "sources", "prevalidation", "postvalidation", "uploaders", "settings"}
+EXACT = {"health", "desktop", "backup", "timefix", "reports", "sources", "prevalidation", "postvalidation", "uploaders", "settings", "visits"}
 
 
 def test_the_routes_of_the_exact_modules_answer_with_exact_schemas():
