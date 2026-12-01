@@ -199,7 +199,8 @@ class UploadersUseCases(UploadersService):
             except Exception as exc:  # noqa: BLE001 — written down, and told
                 detail = self._trapper.describe(exc)
                 keep(detail)
-                raise UploaderError(detail) from exc
+                # its kind kept — a 401 of TRAPPER stays NotAuthorized —, with the words told (#273)
+                raise type(self._trapper.failure(exc))(detail) from exc
         return told()
 
     def upload_report(self, collection: str, project: str, items: list[dict], started_at: str, finished_at: str) -> str | None:

@@ -1,0 +1,131 @@
+"""#273: every error of the web API is a problem detail (RFC 9457) — application/problem+json, with type, title, status, detail and instance —:
+what a module refuses takes the kind of its error and the status the router gives it, a request that does not match its schema says which
+fields, what fails unforeseen is a 500, and the errors at the end of a stream carry their problem. Every kind is told in the documentation."""
+import doctest
+import json
+import re
+from pathlib import Path
+
+import pytest
+from fastapi import FastAPI, HTTPException
+from fastapi.testclient import TestClient
+from pydantic import BaseModel
+
+from wildintel_uploader.entrypoints.api import problems, streaming
+from wildintel_uploader.modules.visits.domain.models import VisitLocked, VisitMissing
+
+DOCS = Path(__file__).resolve().parents[3] / "docs" / "errors.md"
+
+
+class Body(BaseModel):
+    name: str
+    count: int
+
+
+def _app() -> FastAPI:
+    app = FastAPI(responses=problems.RESPONSES)
+    problems.install(app)
+
+    @app.get("/locked")
+    def locked() -> dict:
+        try:
+            raise VisitLocked("R0003 of DONA_01 closed a deployment that is saved.")
+        except VisitLocked as exc:
+            raise HTTPException(409, exc.message) from exc
+
+    @app.get("/field")
+    def field() -> dict:
+        raise HTTPException(422, {"field": "acronym", "message": "It needs 3 to 10 letters."})
+
+    @app.get("/plain")
+    def plain() -> dict:
+        raise HTTPException(404, "Not a folder: /x")
+
+    @app.post("/body")
+    def body(b: Body) -> dict:
+        return {}
+
+    @app.get("/boom")
+    def boom() -> dict:
+        raise RuntimeError("unforeseen")
+
+    @app.get("/stream")
+    def stream():
+        def events():
+            yield {"type": "progress"}
+            raise VisitMissing("No such visit.")
+        return streaming.from_events(events(), "The stream failed")
+
+    return app
+
+
+def _client() -> TestClient:
+    return TestClient(_app(), raise_server_exceptions=False)
+
+
+def test_what_a_module_refuses_is_a_problem_of_its_kind_with_the_status_the_router_gives():
+    answer = _client().get("/locked")
+    assert answer.status_code == 409 and answer.headers["content-type"] == "application/problem+json"
+    assert answer.json() == {"type": "https://wildintelproject.github.io/wildintel-uploader/latest/errors/#visit-locked",
+                             "title": "The visit can't be changed now", "status": 409,
+                             "detail": "R0003 of DONA_01 closed a deployment that is saved.", "instance": "/locked"}
+
+
+def test_the_field_a_record_refuses_is_a_member_of_its_own():
+    answer = _client().get("/field").json()
+    assert (answer["status"], answer["detail"], answer["field"]) == (422, "It needs 3 to 10 letters.", "acronym")
+
+
+def test_an_error_with_no_kind_is_about_blank_titled_as_its_status():
+    assert _client().get("/plain").json() == {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "Not a folder: /x",
+                                              "instance": "/plain"}
+
+
+def test_a_request_that_does_not_match_its_schema_says_which_fields():
+    answer = _client().post("/body", json={"name": "x", "count": "many"})
+    found = answer.json()
+    assert answer.status_code == 422 and found["type"].endswith("#invalid-request")
+    assert found["detail"].startswith("count: ") and [e["loc"] for e in found["errors"]] == [["body", "count"]]
+
+
+def test_what_fails_unforeseen_is_a_500_with_no_traceback():
+    answer = _client().get("/boom")
+    assert answer.status_code == 500 and answer.json()["type"].endswith("#server-error") and "unforeseen" not in answer.text
+
+
+def test_an_address_that_is_not_there_is_a_problem_too():
+    assert _client().get("/nowhere").json()["title"] == "Not Found"
+
+
+def test_the_error_at_the_end_of_a_stream_carries_its_problem_and_its_words():
+    lines = [json.loads(line) for line in _client().get("/stream").text.splitlines()]
+    assert lines[-1]["type"] == "error" and lines[-1]["detail"] == "No such visit."
+    assert lines[-1]["problem"] == {"type": "https://wildintelproject.github.io/wildintel-uploader/latest/errors/#visit-missing",
+                                    "title": "No such visit", "detail": "No such visit."}
+
+
+def test_the_errors_of_the_app_are_problems():
+    from wildintel_uploader.web.main import app
+    answer = TestClient(app).get("/api/catalog/projects/NOPE")
+    assert answer.status_code == 404 and answer.headers["content-type"] == "application/problem+json"
+    assert answer.json()["type"].endswith("#unknown-project")
+
+
+def test_the_openapi_says_the_errors_are_problems():
+    from wildintel_uploader.web.main import app
+    api = app.openapi()
+    assert "Problem" in api["components"]["schemas"]
+    every = [op["responses"] for ops in api["paths"].values() for op in ops.values()]
+    assert every and all({"4XX", "5XX"} <= set(responses) for responses in every)
+
+
+def test_every_kind_is_told_in_the_documentation():
+    told = set(re.findall(r'^### `([a-z0-9-]+)`', DOCS.read_text(encoding="utf-8"), re.M))
+    kinds = {k.slug for k in problems.KINDS.values()} | {k.slug for k in problems.OWN_KINDS}
+    assert kinds - told == set(), "kinds not in docs/errors.md"
+    assert told - kinds == set(), "docs/errors.md tells kinds that are not"
+
+
+def test_the_examples_hold():
+    result = doctest.testmod(problems)
+    assert result.attempted > 0 and result.failed == 0

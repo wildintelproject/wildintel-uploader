@@ -19,6 +19,7 @@ from wildintel_uploader.entrypoints.api import deployments as deployments_entryp
 from wildintel_uploader.entrypoints.api import desktop as desktop_entrypoint
 from wildintel_uploader.entrypoints.api import postvalidation as postvalidation_entrypoint
 from wildintel_uploader.entrypoints.api import prevalidation as prevalidation_entrypoint
+from wildintel_uploader.entrypoints.api import problems
 from wildintel_uploader.entrypoints.api import reports as reports_entrypoint
 from wildintel_uploader.entrypoints.api import settings as settings_entrypoint
 from wildintel_uploader.entrypoints.api import settings_page
@@ -32,7 +33,9 @@ from wildintel_uploader.web.server_settings import configure_logging, settings
 
 configure_logging()
 
-app = FastAPI(title=f"{APP_TITLE} API")
+app = FastAPI(title=f"{APP_TITLE} API", responses=problems.RESPONSES)
+# Every error as a problem detail (RFC 9457, #273): see entrypoints/api/problems.py.
+problems.install(app)
 # The modules, given to the routers that ask for them as FromDishka[...] (see entrypoints/wiring).
 setup_dishka(wiring.make_app_container(), app)
 

@@ -93,6 +93,7 @@ nav:
       - Web app: user-manual-web.md
       - Command line: user-manual-cli.md
   - Developer Manual: developer-manual.md
+  - API errors: errors.md
   - Features: features.md
   - Changelog: changelog.md
   - About: about.md

@@ -7,7 +7,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
-Nothing yet.
+### Changed
+- **The errors of the web API are problem details** (#273, [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)): every error is answered as
+  `application/problem+json`, with its kind (`type`, an entry of the new page *API errors* of the documentation), a `title`, the `status`,
+  the `detail` the app shows — the same words as before — and the address asked. The field of a record of the catalog that can't be is now
+  a member of its own (`field`) instead of a `detail` that was shown as JSON; a request that does not match its schema says which fields
+  (`errors`); what fails unforeseen is a 500 that says to look at the log; the error at the end of a stream carries its problem; and a
+  401 of TRAPPER in the middle of an upload keeps its kind.
 
 ## Releases
 

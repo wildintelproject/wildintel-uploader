@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterator
 
 from fastapi.responses import StreamingResponse
 
+from wildintel_uploader.entrypoints.api import problems
 from wildintel_uploader.shared.logs import debugging
 
 logger = logging.getLogger(__name__)
@@ -26,7 +27,7 @@ def from_work(work: Callable[[Callable[[dict], None]], dict], failure: str) -> S
         failure: What the log says when it fails.
 
     Returns:
-        The events, as NDJSON; one that fails ends with ``{"type": "error", "detail"}``.
+        The events, as NDJSON; one that fails ends with ``{"type": "error", "detail", "problem"}`` — the problem of the error (see problems.of_error).
     """
     events: queue.Queue = queue.Queue()
 
@@ -35,7 +36,7 @@ def from_work(work: Callable[[Callable[[dict], None]], dict], failure: str) -> S
             events.put({"type": "done", "result": work(events.put)})
         except Exception as exc:  # noqa: BLE001 — told to the page, which is waiting for the end
             logger.warning("%s: %s", failure, exc, exc_info=debugging())
-            events.put({"type": "error", "detail": str(exc)})
+            events.put({"type": "error", "detail": str(exc), "problem": problems.of_error(exc, str(exc))})
 
     def lines() -> Iterator[str]:
         threading.Thread(target=run, daemon=True).start()
@@ -97,5 +98,6 @@ def from_events(events: Iterator[dict], failure: str, detail: Callable[[Exceptio
                 yield json.dumps(event) + "\n"
         except Exception as exc:  # noqa: BLE001
             logger.warning("%s: %s", failure, exc, exc_info=debugging())
-            yield json.dumps({"type": "error", "detail": detail(exc)}) + "\n"
+            words = detail(exc)
+            yield json.dumps({"type": "error", "detail": words, "problem": problems.of_error(exc, words)}) + "\n"
     return StreamingResponse(lines(), media_type="application/x-ndjson")

@@ -39,6 +39,9 @@ class Trapper:
     def describe(self, exc):
         return str(exc)
 
+    def failure(self, exc):
+        return as_uploader_error(exc)
+
 
 class Kept:
     def __init__(self, root: Path) -> None:

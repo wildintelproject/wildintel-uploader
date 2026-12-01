@@ -607,10 +607,27 @@ bodies are JSON, and every `POST` that talks to TRAPPER takes optional `url`, `u
 | sync | `POST /sync/collection-names` | The classification project's collections starting with `R`. |
 | | `…/collections` | **Streams** the sync. |
 
-Errors: `HTTPException` with a plain `detail`. The SDK's exceptions are mapped to the errors of modules.uploaders
-(`infrastructure/trapper.py`, `as_uploader_error`), each with its status (`domain/models.py`): bad credentials → 401 (`NotAuthorized`),
-forbidden → 403 (`Forbidden`), not found → 404 (`NotThere`), connection or timeout → 502/504 (`Unreachable`, `TimedOut`); the routes turn
-them into the HTTP answer. The command line has its own `describe()` with the same wording.
+**Errors** (#273). Every error is a **problem detail** ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)), `application/problem+json`
+with `type`, `title`, `status`, `detail` and `instance` — what each kind means is in [API errors](errors.md). `entrypoints/api/problems.py`
+does it, with the handlers it installs in the app (`problems.install`):
+
+- **What a module refuses.** A router raises an `HTTPException` *from* the error of its module, with the status it gives it (`_http`,
+  `_refused`…). The handler takes the kind from that error — `KINDS`, by its class: the nearest of its classes there —, and the status and
+  the words from the exception. A `detail` given as `{"message", …}` becomes the `detail` and members of its own (`field`, `setting`). An
+  error of no kind of its own is `about:blank`, titled as its status.
+- **A new error** of a module gets its `Kind` in `KINDS` and its entry in `docs/errors.md` (`test_problems.py` fails until it has both).
+- **FastAPI's own errors**: a request that does not match its schema is `invalid-request`, its fields in `errors`; what fails unforeseen is a
+  500 `server-error`, its traceback in the log, not in the answer.
+- **The streams** end a failure with `{"type": "error", "detail", "problem"}` (`streaming.py`, `problems.of_error`): the problem has no
+  `status`, the answer was a 200 already.
+- **`web/access.py`** answers its 400 and its 401 as problems too (`wrong-host`, `not-opened-by-the-app`).
+- **The OpenAPI** says it of every route (`problems.RESPONSES`: `4XX`, `422`, `5XX` as `Problem`).
+- **The frontend** throws an `ApiError` (`api.ts`): its message is the `detail` — what the page shows —, and it keeps `status`, the `problem`
+  and its `kind` (`'visit-locked'`), for a page that needs to tell one error from another.
+
+The SDK's exceptions are mapped to the errors of modules.uploaders (`infrastructure/trapper.py`, `as_uploader_error`), each with its status
+(`domain/models.py`): bad credentials → 401 (`NotAuthorized`), forbidden → 403 (`Forbidden`), not found → 404 (`NotThere`), connection or
+timeout → 502/504 (`Unreachable`, `TimedOut`). The command line has its own `describe()` with the same wording.
 
 ## 7. Adding a check
 

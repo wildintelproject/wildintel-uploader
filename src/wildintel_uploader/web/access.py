@@ -18,8 +18,10 @@ from collections.abc import Callable, Iterable
 
 from starlette.datastructures import Headers
 from starlette.requests import Request
-from starlette.responses import JSONResponse, PlainTextResponse, RedirectResponse
+from starlette.responses import RedirectResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
+
+from wildintel_uploader.entrypoints.api import problems
 
 # what is answered without the cookie: whether the server is up
 OPEN_PATHS = frozenset({"/api/health"})
@@ -110,7 +112,7 @@ class LocalAccess:
             await self.app(scope, receive, send)
             return
         if host_of(Headers(scope=scope).get("host", "")) not in self.allowed_hosts:
-            await PlainTextResponse("Invalid host header", status_code=400)(scope, receive, send)
+            await problems.answer(problems.problem(400, kind=problems.WRONG_HOST, detail="Invalid host header.", instance=scope.get("path")))(scope, receive, send)
             return
         token = self.token()
         if token is None or scope["type"] != "http":
@@ -128,7 +130,7 @@ class LocalAccess:
             return
         path = scope["path"]
         if path.startswith("/api/") and path not in OPEN_PATHS and not secrets.compare_digest(request.cookies.get(name, ""), token):
-            await JSONResponse({"detail": NOT_OPENED_BY_THE_APP}, status_code=401)(scope, receive, send)
+            await problems.answer(problems.problem(401, kind=problems.NOT_OPENED_BY_THE_APP, detail=NOT_OPENED_BY_THE_APP, instance=path))(scope, receive, send)
             return
         await self.app(scope, receive, send)
 
