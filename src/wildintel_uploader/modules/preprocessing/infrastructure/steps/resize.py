@@ -3,6 +3,7 @@ the resized image is what is kept —; one no wider than that, or when resizing 
 kept, and a JPEG is saved at the quality it already had."""
 from __future__ import annotations
 
+import logging
 import shutil
 from collections.abc import Callable
 from pathlib import Path
@@ -12,6 +13,8 @@ from PIL import Image, JpegImagePlugin
 from wildintel_uploader.modules.preprocessing.domain.models import ImageWork
 from wildintel_uploader.modules.preprocessing.domain.steps import ImageStep, Job
 from wildintel_uploader.modules.preprocessing.infrastructure.images import dimensions
+
+logger = logging.getLogger(__name__)
 
 _JPEG_QUALITY = 90  # only when the original's own JPEG settings can't be read
 
@@ -34,8 +37,8 @@ def _jpeg_settings(img: Image.Image) -> dict:
         sampling = JpegImagePlugin.get_sampling(img)
         if sampling != -1:
             settings["subsampling"] = sampling
-    except Exception:  # noqa: BLE001
-        pass
+    except (IndexError, AttributeError, TypeError) as exc:   # an unusual number of layers: Pillow's own subsampling, and the log says why (#195)
+        logger.debug("No chroma subsampling read from %s: %s", getattr(img, "filename", "the image"), exc)
     return settings
 
 

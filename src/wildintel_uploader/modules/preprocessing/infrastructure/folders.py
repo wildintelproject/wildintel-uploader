@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import shutil
 import time
@@ -18,6 +19,8 @@ from wildintel_uploader.modules.preprocessing.domain.ports import DeploymentFold
 from wildintel_uploader.modules.preprocessing.infrastructure.images import dimensions
 from wildintel_uploader.modules.reports.domain.ports import ReportsService
 from wildintel_uploader.shared.deployment_record import DeploymentRecord
+
+logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
 # On Windows a file that is open for a moment (the antivirus, the indexer, a viewer, ExifTool finishing) keeps a folder from being renamed: it is
@@ -73,8 +76,8 @@ def _hide(path: Path) -> None:
     try:
         import ctypes
         ctypes.windll.kernel32.SetFileAttributesW(str(path), 0x2)  # type: ignore[attr-defined]  # FILE_ATTRIBUTE_HIDDEN
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as exc:  # noqa: BLE001 — best effort, but said (#195)
+        logger.debug("Could not hide %s: %s", path, exc)
 
 
 def publish(work: Path, dest: Path) -> None:
