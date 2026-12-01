@@ -1,5 +1,5 @@
 """
-WildINTEL Uploader — CLI de gestión.
+Camtrap Flow — CLI de gestión.
 
 Se llama wucli (y no cli) porque wildintel-trapper-sdk, instalado en el mismo
 entorno, ya trae su propio módulo y comando "cli".
@@ -40,7 +40,9 @@ MKDOCS_CFG    = ROOT_DIR / "mkdocs.yml"
 SPEC_FILE     = ROOT_DIR / "wildintel-uploader.spec"
 VERSION_FILE  = PACKAGE_DIR / "_version.py"
 ICON          = ROOT_DIR / "docs" / "img" / "wildintel-uploader-icon.png"
-APP_NAME      = "wildintel-uploader"
+APP_NAME      = "wildintel-uploader"   # el paquete, el comando y el ejecutable: no cambian (#266)
+APP_TITLE     = "Camtrap Flow"         # el nombre que se ve (#266)
+PACKAGE_NAME  = "camtrap-flow"         # los ficheros de una release: camtrap-flow-<versión>-<sistema>
 FRONTEND_PORT = 5176
 # El clon local de wildintel-trapper-sdk (ver [tool.uv.sources] en
 # pyproject.toml) — vigilado también en modo dev, para que editarlo recargue
@@ -48,7 +50,7 @@ FRONTEND_PORT = 5176
 SDK_DIR       = ROOT_DIR.parent / "wildintel-trapper-sdk" / "src"
 
 console = Console()
-app     = typer.Typer(help="WildINTEL Uploader — herramienta de gestión.")
+app     = typer.Typer(help="Camtrap Flow — herramienta de gestión.")
 
 
 # ── Enums ─────────────────────────────────────────────────────────────────────
@@ -156,7 +158,7 @@ def backend_serve(
     effective_port = port or settings.port
     console.print(Panel(
         f"[bold]Modo:[/bold] {mode.value}   [bold]Puerto:[/bold] {effective_port}",
-        title="WildINTEL Uploader — backend",
+        title="Camtrap Flow — backend",
     ))
 
     if mode == ServeMode.debug:
@@ -183,7 +185,7 @@ def backend_test(
     keyword: str | None = typer.Option(None, "--keyword", "-k", help="Filtro de tests por nombre (-k de pytest)."),
 ) -> None:
     """Ejecuta los tests del backend con pytest."""
-    console.print(Panel("backend/tests/unit", title="WildINTEL Uploader — backend tests"))
+    console.print(Panel("backend/tests/unit", title="Camtrap Flow — backend tests"))
     cmd = [sys.executable, "-m", "pytest"]
     if verbose:
         cmd.append("-v")
@@ -203,7 +205,7 @@ def frontend_dev(
     port: int = typer.Option(FRONTEND_PORT, "--port", "-p", help="Puerto del servidor de desarrollo."),
 ) -> None:
     """Arranca el servidor de desarrollo Vite (hot-reload)."""
-    console.print(Panel(f"[bold]Frontend:[/bold] http://localhost:{port}", title="WildINTEL Uploader — frontend dev"))
+    console.print(Panel(f"[bold]Frontend:[/bold] http://localhost:{port}", title="Camtrap Flow — frontend dev"))
     _npm("run", "dev", "--", "--port", str(port))
 
 
@@ -220,14 +222,14 @@ def frontend_preview(
     port: int = typer.Option(4176, "--port", "-p", help="Puerto del servidor de preview."),
 ) -> None:
     """Sirve el build de producción localmente."""
-    console.print(Panel(f"[bold]Preview:[/bold] http://localhost:{port}", title="WildINTEL Uploader — frontend preview"))
+    console.print(Panel(f"[bold]Preview:[/bold] http://localhost:{port}", title="Camtrap Flow — frontend preview"))
     _npm("run", "preview", "--", "--port", str(port))
 
 
 @frontend_app.command("test")
 def frontend_test() -> None:
     """Ejecuta los tests del frontend (Vitest)."""
-    console.print(Panel("Ejecutando tests del frontend...", title="WildINTEL Uploader — frontend tests"))
+    console.print(Panel("Ejecutando tests del frontend...", title="Camtrap Flow — frontend tests"))
     _npm("run", "test")
 
 
@@ -255,7 +257,7 @@ def dev(
         f"  [bold]Frontend:[/bold] http://localhost:{frontend_port}\n"
         f"  [bold]API docs:[/bold] http://localhost:{effective_port}/docs\n\n"
         f"  Ctrl+C para detener ambos procesos.",
-        title="WildINTEL Uploader — dev",
+        title="Camtrap Flow — dev",
     ))
 
     backend_proc = subprocess.Popen(
@@ -339,18 +341,18 @@ def _build_appimage(version: str) -> None:
         (app_dir / "AppRun").write_text(f'#!/bin/sh\nexec "$(dirname "$0")/{APP_NAME}/{APP_NAME}" "$@"\n')
         (app_dir / "AppRun").chmod(0o755)
         (app_dir / f"{APP_NAME}.desktop").write_text(
-            f"[Desktop Entry]\nType=Application\nName=WildINTEL Uploader\n"
+            f"[Desktop Entry]\nType=Application\nName={APP_TITLE}\n"
             f"Exec={APP_NAME}\nIcon={APP_NAME}\nTerminal=true\nCategories=Science;\n"
         )
         shutil.copy(ICON, app_dir / f"{APP_NAME}.png")
-        out = DIST_DIR / f"{APP_NAME}-{version}-linux-x86_64.AppImage"
+        out = DIST_DIR / f"{PACKAGE_NAME}-{version}-linux-x86_64.AppImage"
         _run("appimagetool", str(app_dir), str(out), env={**os.environ, "ARCH": "x86_64"})
     _report(out)
 
 
 def _build_windows(version: str) -> None:
     built = _pyinstaller(version, onedir=False)
-    out = DIST_DIR / f"{APP_NAME}-{version}-windows-x64.exe"
+    out = DIST_DIR / f"{PACKAGE_NAME}-{version}-windows-x64.exe"
     shutil.copy(built, out)
     _report(out)
 
@@ -360,8 +362,8 @@ def _build_macos(version: str) -> None:
     built = _pyinstaller(version, onedir=False)
     with tempfile.TemporaryDirectory() as tmp:
         shutil.copy(built, Path(tmp) / APP_NAME)
-        out = DIST_DIR / f"{APP_NAME}-{version}-macos-arm64.dmg"
-        _run("hdiutil", "create", "-volname", f"WildINTEL Uploader {version}", "-srcfolder", tmp,
+        out = DIST_DIR / f"{PACKAGE_NAME}-{version}-macos-arm64.dmg"
+        _run("hdiutil", "create", "-volname", f"{APP_TITLE} {version}", "-srcfolder", tmp,
              "-ov", "-format", "UDZO", str(out))
     _report(out)
 
@@ -383,7 +385,7 @@ def package_build(
 
     v = _get_version(version)
     console.print(Panel(f"[bold]Versión:[/bold] {v}   [bold]Formato:[/bold] {target.value}",
-                        title="WildINTEL Uploader — package"))
+                        title="Camtrap Flow — package"))
     DIST_DIR.mkdir(parents=True, exist_ok=True)
     {PackageFormat.appimage: _build_appimage, PackageFormat.windows: _build_windows,
      PackageFormat.macos: _build_macos}[target](v)

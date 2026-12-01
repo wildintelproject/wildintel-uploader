@@ -1,5 +1,5 @@
 """
-WildINTEL Uploader — FastAPI backend entry point.
+Camtrap Flow — FastAPI backend entry point.
 
 Creates the app, registers middleware and routers, mounts the built frontend.
 """
@@ -26,12 +26,13 @@ from wildintel_uploader.entrypoints.api import sources as sources_entrypoint
 from wildintel_uploader.entrypoints.api import timefix as timefix_entrypoint
 from wildintel_uploader.entrypoints.api import uploaders as uploaders_entrypoint
 from wildintel_uploader.entrypoints.api import visits as visits_entrypoint
+from wildintel_uploader.shared.app_name import APP_TITLE
 from wildintel_uploader.web.access import LocalAccess
 from wildintel_uploader.web.server_settings import configure_logging, settings
 
 configure_logging()
 
-app = FastAPI(title="WildINTEL Uploader API")
+app = FastAPI(title=f"{APP_TITLE} API")
 # The modules, given to the routers that ask for them as FromDishka[...] (see entrypoints/wiring).
 setup_dishka(wiring.make_app_container(), app)
 

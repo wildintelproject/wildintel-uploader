@@ -20,6 +20,7 @@ import { isUtcZone, isValidTimezone } from '../deploymentValidation'
 import { EMPTY_RESEARCH_PROJECT } from '../types'
 import type { Location, LocationStatus, ResearchProject, ResearchProjectStatus } from '../types'
 import type { AppSettings, AppSettingsUpdate, CheckLevel, ConfigInfo, DeploymentCheck, ImageCheck, Camera, LocalLocation, LocalResearchProject, LogLevel, SdCard, SimilarityMethod, StoredVisit, Trapper, TrapperRole, TrapperRoleName, UpdateCheck } from '../types'
+import { APP_NAME, FORMER_NAME } from '../appName'
 
 const hintClass = 'text-xs text-zinc-500 dark:text-zinc-400'
 const btnPrimary = 'px-6 py-2.5 text-sm bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed'
@@ -476,7 +477,7 @@ function NumberBox({ label, value, limits, onChange, unit }: {
 const LOG_LEVELS: { value: LogLevel; label: string; hint: string }[] = [
   { value: 'ERROR', label: 'Errors only', hint: 'Only what goes wrong.' },
   { value: 'WARNING', label: 'Warnings', hint: 'Problems and things worth checking.' },
-  { value: 'INFO', label: 'Normal', hint: 'What WildINTEL Uploader does: each scan, check and import started and finished.' },
+  { value: 'INFO', label: 'Normal', hint: `What ${APP_NAME} does: each scan, check and import started and finished.` },
   { value: 'DEBUG', label: 'Everything', hint: 'For tracking a problem down. Makes the file bigger.' },
 ]
 
@@ -523,7 +524,7 @@ const iconBtn = 'w-10 h-10 shrink-0 flex items-center justify-center rounded-xl 
 
 /** One check as an entry of its own: its name and what it looks at, a switch to turn it on or off at once, and — only when
  * it has something to configure — a gear that opens its settings. An entry whose settings are wrong opens them by itself. */
-/** The EXIF fields expected on every image: the capture date, always — WildINTEL Uploader needs it —, and the ones added, each with a cross to take it out.
+/** The EXIF fields expected on every image: the capture date, always — Camtrap Flow needs it —, and the ones added, each with a cross to take it out.
  * A field is chosen from the list, or typed (it is completed as it is typed), and added with Add or Enter. */
 const DEFAULT_EXIF_FIELDS = ['Model']
 
@@ -543,7 +544,7 @@ function ExifFieldsEditor({ fields, onChange, disabled }: { fields: string[]; on
                 disabled={disabled || JSON.stringify(fields) === JSON.stringify(DEFAULT_EXIF_FIELDS)} onClick={() => onChange([...DEFAULT_EXIF_FIELDS])}>Reset to default</button>
       </div>
       <ul aria-label="EXIF fields expected" className="mt-1.5 flex flex-wrap gap-2">
-        <li className={`${chip} border-zinc-300 dark:border-zinc-600 bg-zinc-200/70 dark:bg-zinc-700/60 text-zinc-700 dark:text-zinc-200`} title="WildINTEL Uploader needs it: it is always expected">
+        <li className={`${chip} border-zinc-300 dark:border-zinc-600 bg-zinc-200/70 dark:bg-zinc-700/60 text-zinc-700 dark:text-zinc-200`} title={`${APP_NAME} needs it: it is always expected`}>
           <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-none stroke-current" strokeWidth="2" strokeLinecap="round"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
           {CAPTURE_DATE_TAG.label} <span className="font-mono text-xs text-zinc-500 dark:text-zinc-400">{CAPTURE_DATE_TAG.name}</span>
         </li>
@@ -1422,7 +1423,7 @@ const STATUS_LABELS: Record<string, string> = {
   pending: 'Pending', ready: 'Ready', active: 'Active', inactive: 'Inactive', archived: 'Archived', stolen: 'Stolen', lost: 'Lost', broken: 'Broken', planned: 'Planned', finished: 'Finished',
 }
 const STATUS_HINTS: Record<string, string> = {
-  pending: 'In WildINTEL Uploader, not started yet.', ready: 'Available.', active: 'In use.', inactive: 'Not going to the field.', archived: 'No longer used.', stolen: 'Taken away.', lost: 'Can not be found.', broken: 'Does not work.', planned: 'Not started yet.', finished: 'No more fieldwork.',
+  pending: `In ${APP_NAME}, not started yet.`, ready: 'Available.', active: 'In use.', inactive: 'Not going to the field.', archived: 'No longer used.', stolen: 'Taken away.', lost: 'Can not be found.', broken: 'Does not work.', planned: 'Not started yet.', finished: 'No more fieldwork.',
 }
 const statusOptions = (...values: string[]) => values.map((value) => ({ value, label: STATUS_LABELS[value], hint: STATUS_HINTS[value] }))
 /** The status of an item, then — for what can stop being used — the day it did and why. */
@@ -1437,7 +1438,7 @@ const statusFields = <T extends object>(values: string[], withDetails: boolean, 
 
 const GEAR_STATUSES = ['planned', 'ready', 'active', 'archived']
 const ARCHIVE_REASONS = [{ value: 'lost', label: 'Lost' }, { value: 'stolen', label: 'Stolen' }, { value: 'broken', label: 'Broken' }, { value: 'other', label: 'Other' }]
-const GEAR_HINTS = { planned: 'Only in Settings: it is not in WildINTEL Uploader yet.', ready: 'Available, not in the field yet. Offered when a visit is registered.', active: 'In use in the field. Offered when a visit is registered.', archived: 'Out of use for good: lost, stolen, broken… It never goes back to ready or active.' }
+const GEAR_HINTS = { planned: `Only in Settings: it is not in ${APP_NAME} yet.`, ready: 'Available, not in the field yet. Offered when a visit is registered.', active: 'In use in the field. Offered when a visit is registered.', archived: 'Out of use for good: lost, stolen, broken… It never goes back to ready or active.' }
 
 const numberRange = (min: number, max: number) => (v: string) => (v === '' || (Number.isFinite(Number(v)) && Number(v) >= min && Number(v) <= max) ? null : `A number from ${min} to ${max}.`)
 /** A number that has to be given: the coordinates of a location. */
@@ -1452,7 +1453,7 @@ const LOCATION_FIELDS: ItemField<LocationDraft>[] = [
   { key: 'coordinate_uncertainty', label: 'Coordinate uncertainty', placeholder: 'e.g. 100', unit: 'metres', hint: 'How far off the position could be.', validate: (v) => (v === '' || (/^\d+$/.test(v) && Number(v) >= 1) ? null : 'A whole number, 1 or more.') },
   { key: 'timezone', label: 'Time zone', required: true, placeholder: 'e.g. Europe/Madrid', section: 'Time', sectionIcon: <ClockIcon />, sectionHint: 'The time zone the location is in, and whether its cameras follow summer time. Every visit and deployment here is read with them.', kind: 'timezone', fixed: true, alsoSets: (v) => (isUtcZone(v) ? { ignore_dst: null } : {}), hint: "The location's own time zone, required. Every visit and deployment here is read in it, so it cannot be changed once the location is created.", validate: (v) => (!v ? 'Required.' : isValidTimezone(v) ? null : 'Not a known IANA time zone (e.g. Europe/Madrid).') },
   { key: 'ignore_dst', label: 'The cameras here ignore summer time', kind: 'bool', fixed: true, off: (l) => (isUtcZone(l.timezone ?? '') ? 'Summer time is not applied in UTC.' : null), hint: 'Turn it on if their clocks stay the same all year; off, they follow summer time. Like the time zone, it cannot be changed once the location is created.' },
-  ...statusFields<LocationDraft>(['planned', 'pending', 'ready', 'active', 'archived'], true, { planned: 'Only in Settings: it is not in WildINTEL Uploader yet.', pending: 'In WildINTEL Uploader, waiting to start: its first visit starts it. It is not waited for in the revisions before.', ready: 'It has started and has no camera yet: a visit that says Location start makes it so.', active: 'It has a camera: a visit makes it so.', archived: 'Out of use for good: it never goes back.' }, false, ['active', 'ready']),
+  ...statusFields<LocationDraft>(['planned', 'pending', 'ready', 'active', 'archived'], true, { planned: `Only in Settings: it is not in ${APP_NAME} yet.`, pending: `In ${APP_NAME}, waiting to start: its first visit starts it. It is not waited for in the revisions before.`, ready: 'It has started and has no camera yet: a visit that says Location start makes it so.', active: 'It has a camera: a visit makes it so.', archived: 'Out of use for good: it never goes back.' }, false, ['active', 'ready']),
 ]
 
 /** What a research project is when it is added by hand, or read from a CSV file: its acronym and name, and the fields free text. */
@@ -2019,7 +2020,7 @@ function EntitiesSection({ trappers, roles, cameras, sdCards, onTrappers, onRole
           empty="No trapper yet — a visit will have none to pick as who went."
           searchLabel="Search by username, name or affiliation"
           fields={[
-            { key: 'username', label: 'Username', placeholder: 'e.g. ana.perez', hint: 'What the trapper is called in WildINTEL Uploader: required, with no spaces, and no two trappers have the same.', section: 'Who is it?', sectionIcon: <UsersIcon />,
+            { key: 'username', label: 'Username', placeholder: 'e.g. ana.perez', hint: `What the trapper is called in ${APP_NAME}: required, with no spaces, and no two trappers have the same.`, section: 'Who is it?', sectionIcon: <UsersIcon />,
               sectionHint: 'The username tells one trapper from another; the full name is how a visit says who went to the field. Where they work and how to write to them are optional.',
               strict: true, validate: (v) => (/^\S+$/.test(v) ? null : 'Required, with no spaces.') },
             { key: 'name', label: 'Full name', required: true, strict: true, placeholder: 'e.g. Ana Pérez', hint: 'The name of the trapper, as it should be on a visit.', validate: (v) => (v ? null : 'A full name is required.') },
@@ -2217,12 +2218,13 @@ function AboutBlock() {
     { icon: 'notes', title: 'What’s new', subtitle: 'Release notes', href: `${REPO_URL}/releases` },
   ]
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 p-6" aria-label="About WildINTEL Uploader" role="group">
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 p-6" aria-label={`About ${APP_NAME}`} role="group">
       <div>
         <div className="flex items-center gap-3">
           <span aria-hidden="true" className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-white text-2xl">⇪</span>
           <div>
-            <h4 className="text-2xl font-semibold leading-tight">WildINTEL Uploader</h4>
+            <h4 className="text-2xl font-semibold leading-tight">{APP_NAME}</h4>
+            <p className="text-xs text-zinc-500 dark:text-zinc-400">Formerly {FORMER_NAME}</p>
             {shownVersion && <p className="text-sm text-zinc-500 dark:text-zinc-400" aria-label="Version">{version && version !== 'dev' ? `Version ${version}` : shownVersion}</p>}
           </div>
         </div>
@@ -2281,7 +2283,7 @@ function ConfigsEditor({ onSwitched, onError }: { onSwitched: () => void; onErro
     <div className="space-y-5 pt-3">
       <p className={`${hintClass} leading-relaxed max-w-prose`}>
         A config is a saved set of all your settings: the folders, the TRAPPER account, the checks and the preparation of images.
-        The active one is what WildINTEL Uploader reads and saves. You can keep several, for example one per TRAPPER account, and switch between them.
+        The active one is what {APP_NAME} reads and saves. You can keep several, for example one per TRAPPER account, and switch between them.
       </p>
       <Notice kind="warning">These files keep your passwords as plain text. Don't share a config file with anyone, and don't upload it anywhere.</Notice>
       <div className="flex items-center justify-between gap-4">
@@ -2541,9 +2543,9 @@ export default function SettingsPage({ onClose, initialSection, initialProject, 
             <GroupCard title="Where files are kept" description="The data folder holds everything. Choose a folder below only to keep a part elsewhere, for example on another disk.">
               <div className="space-y-6">
                 <FolderField
-                  label="Data folder" inputLabel="Folder" description="Where WildINTEL Uploader keeps everything it makes."
+                  label="Data folder" inputLabel="Folder" description={`Where ${APP_NAME} keeps everything it makes.`}
                   value={draft.dataDir} error={dataDirError} browsing={browsing} browseLabel="Browse for the data folder" defaultLabel="Use the default data folder"
-                  hint="Default: a folder named after WildINTEL Uploader in your Documents folder. The folders below, when empty, move with it." onChange={(v) => set('dataDir', v)} onBrowse={() => handleBrowse('dataDir')}
+                  hint={`Default: a folder named after ${APP_NAME} in your Documents folder. The folders below, when empty, move with it.`} onChange={(v) => set('dataDir', v)} onBrowse={() => handleBrowse('dataDir')}
                 />
                 {FOLDERS.map(({ draftKey, label, description, hint }) => {
                   const error = draft[draftKey].trim() !== '' && !isAbsolutePath(draft[draftKey]) ? 'An absolute path (or one starting with ~).' : null
@@ -2566,7 +2568,7 @@ export default function SettingsPage({ onClose, initialSection, initialProject, 
               />
             </GroupCard>
             <ToggleCard title="Welcome page" checked={draft.showWelcome} onChange={(v) => set('showWelcome', v)}
-                        description="Shown when WildINTEL Uploader opens. Turn it off to open on the menu." />
+                        description={`Shown when ${APP_NAME} opens. Turn it off to open on the menu.`} />
             <GroupCard title="Parallel work" description="How many images are checked or prepared at the same time. More at once finishes sooner, up to what this computer can do.">
               <div className="max-w-xs"><NumberBox label="Images at once" value={draft.workers} limits={WORKERS} onChange={(v) => set('workers', v)} unit="at once" /></div>
               <p className={hintClass}>
@@ -2574,7 +2576,7 @@ export default function SettingsPage({ onClose, initialSection, initialProject, 
                 with a hard disk or a network drive, more may not help, as the files are read slower than they are worked on.
               </p>
             </GroupCard>
-            <GroupCard title="Activity log" description="Writes down what WildINTEL Uploader does, to find problems. It applies right away.">
+            <GroupCard title="Activity log" description={`Writes down what ${APP_NAME} does, to find problems. It applies right away.`}>
               <div role="radiogroup" aria-label="Level" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {LOG_LEVELS.map((l) => (
                   <button key={l.value} type="button" role="radio" aria-checked={draft.logLevel === l.value} onClick={() => set('logLevel', l.value)}
@@ -2653,7 +2655,7 @@ export default function SettingsPage({ onClose, initialSection, initialProject, 
                 <input aria-label="Web address" className={`${fieldBox} font-mono text-sm`} value={draft.trapperUrl} placeholder="https://trapper.example.org" autoComplete="off" onChange={(e) => set('trapperUrl', e.target.value)} />
               </PlainField>
             </CardBlock>
-            <CardBlock title="Account" description="The account WildINTEL Uploader uses in TRAPPER. It needs permission to read projects and upload deployments.">
+            <CardBlock title="Account" description={`The account ${APP_NAME} uses in TRAPPER. It needs permission to read projects and upload deployments.`}>
               <PlainField label="Username">
                 <input aria-label="Username" className={fieldBox} value={draft.trapperUser} autoComplete="off" onChange={(e) => set('trapperUser', e.target.value)} />
               </PlainField>

@@ -196,11 +196,12 @@ def test_the_workers_are_saved_and_must_be_between_one_and_sixty_four():
         assert _client().put("/api/settings", json=body).status_code == 422
 
 
-def test_the_data_folder_shown_by_default_is_a_folder_named_like_the_app_in_the_documents_folder():
+def test_the_data_folder_shown_by_default_is_a_folder_named_like_the_app_in_the_documents_folder(tmp_path, monkeypatch):
+    monkeypatch.setattr("platformdirs.user_documents_dir", lambda: str(tmp_path))   # a documents folder with no folder of before (#266)
     body = _client().get("/api/settings").json()
 
     assert body["DATA"]["dir"] == str(config.default_data_dir())
-    assert Path(body["DATA"]["dir"]).name == "wildintel-uploader"
+    assert Path(body["DATA"]["dir"]).name == "camtrap-flow"   # named as the app is since #266, there being no folder of before
 
 
 def test_the_password_never_goes_back_only_whether_one_is_saved():

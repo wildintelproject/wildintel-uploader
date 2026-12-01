@@ -12,6 +12,7 @@ import { btnOutline, btnPrimary, hintClass, inputClass, labelClass } from './Imp
 import { PAGE_CLASS } from '../components/PageBar'
 import { Glyph } from '../components/ViewSwitch'
 import Notice from '../components/Notice'
+import { APP_NAME } from '../appName'
 
 const ROLES: { value: TrapperRoleName; label: string }[] = [
   { value: 'principalInvestigator', label: 'Principal investigator' },
@@ -167,7 +168,7 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
   const [optional, setOptional] = useState(false)   // the optional steps (3–7) were gone through: the review goes back to the last of them, not to the data folder
   const [acronym, setAcronym] = useState('')
   const [name, setName] = useState('')
-  const [dataDir, setDataDir] = useState('')   // starts as the one WildINTEL Uploader has now
+  const [dataDir, setDataDir] = useState('')   // starts as the one Camtrap Flow has now
   const [currentDir, setCurrentDir] = useState('')
   const [browsing, setBrowsing] = useState(false)
   const [projectCount, setProjectCount] = useState<number | null>(null)   // how many research projects there are: the data folder is asked for only with the first
@@ -319,7 +320,7 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
 
       {folderStep && (
       <WizardStep n={2} title="The data folder" required status={status(2)} canEdit={canEdit} sealed={step === 9} onEdit={() => edit(2)}
-                  summary={<span className="font-mono">{chosenDir}</span>} description="Where WildINTEL Uploader keeps what it makes. Keep the proposed folder or choose another.">
+                  summary={<span className="font-mono">{chosenDir}</span>} description={`Where ${APP_NAME} keeps what it makes. Keep the proposed folder or choose another.`}>
         {step === 2 && (
           <div className="space-y-3">
             <label className={labelClass} htmlFor="setup-data-dir">Data folder</label>
@@ -330,7 +331,7 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
               <button type="button" className={btnOutline} onClick={() => setDataDir(currentDir)} disabled={dataDir === currentDir}>Use the proposed one</button>
             </div>
             {dataDirError && dataDir !== '' && <p className="text-xs text-red-600 dark:text-red-400">{dataDirError}</p>}
-            <p className={hintClass}>The one WildINTEL Uploader proposes is already filled in: keep it, or choose another. What is already kept in another folder is not moved.</p>
+            <p className={hintClass}>The one {APP_NAME} proposes is already filled in: keep it, or choose another. What is already kept in another folder is not moved.</p>
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <button type="button" className={btnOutline} onClick={() => setStep(1)}><span aria-hidden="true">← </span>Back</button>
               {choices}
@@ -344,7 +345,7 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
       <WizardStep n={num(3)} title="The trappers" optional="Optional · From visits CSV or Settings" status={status(3)} skipped={trappers.length === 0} canEdit={canEdit} sealed={step === 9} onEdit={() => edit(3)} summary={summary(trappers.map((t) => t.name), 'trappers')} description="The trappers who go to the field, written as in the field files. Add them now, or skip: they are created when you load the visits.">
         {step === 3 && (
           <AddList noun="trapper" added={chips(trappers, (t) => t.name)} onRemove={(k) => setTrappers((l) => l.filter((t) => t.name !== k))} onContinue={next} onSkip={next}
-            fields={[{ name: 'username', label: 'Username', required: true, hint: 'Short, with no spaces, for example ana.perez. It is how WildINTEL Uploader and TRAPPER know the trapper.' }, { name: 'name', label: 'Full name', required: true, hint: 'As it is written in the field form, for example Ana Pérez.' }, { name: 'affiliation', label: 'Affiliation' }, { name: 'email', label: 'Email' }]}
+            fields={[{ name: 'username', label: 'Username', required: true, hint: `Short, with no spaces, for example ana.perez. It is how ${APP_NAME} and TRAPPER know the trapper.` }, { name: 'name', label: 'Full name', required: true, hint: 'As it is written in the field form, for example Ana Pérez.' }, { name: 'affiliation', label: 'Affiliation' }, { name: 'email', label: 'Email' }]}
             onAdd={(v) => {
               if (trappers.some((t) => lower(t.username) === lower(v.username))) throw new Error(`There is a trapper with the username ${v.username.trim()} already.`)
               setTrappers((l) => [...l, { username: v.username.trim(), name: v.name.trim(), affiliation: v.affiliation.trim(), email: v.email.trim() }])

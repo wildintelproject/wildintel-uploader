@@ -1,4 +1,4 @@
-/** The formats of the files of visits that WildINTEL Uploader reads, as the panel of the supported formats tells them: what each one is, and what goes in each of its
+/** The formats of the files of visits that Camtrap Flow reads, as the panel of the supported formats tells them: what each one is, and what goes in each of its
  * columns. The columns of the Custom CSV are those of its template (visitsTemplate.csv), in its order: a test keeps the two the same. */
 export interface FormatColumn { name: string; meaning: string; example?: string; required?: boolean }
 export interface VisitFormat {

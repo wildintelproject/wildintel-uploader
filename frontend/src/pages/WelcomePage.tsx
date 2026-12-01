@@ -3,6 +3,7 @@ import { api } from '../api'
 import { working } from '../researchProjects'
 import type { LocalResearchProject } from '../types'
 import { DEFAULT_PROJECT_CHANGED } from '../components/DefaultResearchProject'
+import { APP_NAME } from '../appName'
 
 interface Props {
   /** Goes on with what there is: the menu, or the runs that were left unfinished. */
@@ -78,7 +79,7 @@ export default function WelcomePage({ onStart, onNewProject }: Props) {
   return (
     <div className="mx-auto max-w-[1100px] px-4 py-10 flex flex-col items-center" style={{ minHeight: 'calc(100vh - 56px)' }}>
       <img src="/logo.svg" alt="" aria-hidden="true" width={64} height={64} className="mb-3 h-16 w-16 rounded-2xl" />
-      <h1 className="text-2xl font-bold mb-2 text-center">WildINTEL Uploader</h1>
+      <h1 className="text-2xl font-bold mb-2 text-center">{APP_NAME}</h1>
       <p className="mb-8 max-w-[760px] text-center text-base leading-relaxed text-zinc-500 dark:text-zinc-400">
         From the field to a curated, standard dataset: field data and camera-trap images checked, curated and organized into deployments described in{' '}
         <strong className="font-semibold text-zinc-900 dark:text-zinc-100">Camtrap DP</strong>, ready for the remote repository (e.g. TRAPPER).

@@ -1,5 +1,5 @@
 /** The EXIF fields offered when choosing the ones expected on every image, by the names ExifTool gives them, with what each one is. Any other name ExifTool
- * knows can be typed too. The capture date (DateTimeOriginal) is always expected: WildINTEL Uploader needs it, so it is not offered. */
+ * knows can be typed too. The capture date (DateTimeOriginal) is always expected: Camtrap Flow needs it, so it is not offered. */
 export interface ExifTag { name: string; label: string }
 
 export const CAPTURE_DATE_TAG: ExifTag = { name: 'DateTimeOriginal', label: 'Capture date' }

@@ -44,7 +44,7 @@ def settings_store() -> TomlSettingsStore:
 # ── the folders of the app (see modules.settings.infrastructure.app_dirs) ──
 
 def get_app_documents_dir() -> Path:
-    """The documents folder of the app: ``<documents>/wildintel-uploader``.
+    """The documents folder of the app: ``<documents>/wildintel-uploader`` if that folder exists, else ``<documents>/camtrap-flow`` (#266).
 
     Returns:
         The folder.
@@ -89,7 +89,7 @@ def get_sessions_dir() -> Path:
 
 
 def default_data_dir() -> Path:
-    """The data folder unless DATA.dir says another: <documents>/wildintel-uploader.
+    """The data folder unless DATA.dir says another: the documents folder of the app (see get_app_documents_dir).
 
     Returns:
         The folder.

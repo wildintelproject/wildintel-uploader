@@ -159,18 +159,18 @@ jobs:
           cp -r build/dist/wildintel-uploader/. AppDir/wildintel-uploader/
           printf '#!/bin/sh\nexec "$(dirname "$0")/wildintel-uploader/wildintel-uploader" "$@"\n' > AppDir/AppRun
           chmod +x AppDir/AppRun
-          printf '[Desktop Entry]\nType=Application\nName=WildINTEL Uploader\nExec=wildintel-uploader\nIcon=wildintel-uploader\nTerminal=true\nCategories=Science;\n' \
+          printf '[Desktop Entry]\nType=Application\nName=Camtrap Flow\nExec=wildintel-uploader\nIcon=wildintel-uploader\nTerminal=true\nCategories=Science;\n' \
             > AppDir/wildintel-uploader.desktop
           cp docs/img/wildintel-uploader-icon.png AppDir/wildintel-uploader.png
 
-          ARCH=x86_64 ./appimagetool AppDir/ "dist/wildintel-uploader-${VERSION}-linux-x86_64.AppImage"
+          ARCH=x86_64 ./appimagetool AppDir/ "dist/camtrap-flow-${VERSION}-linux-x86_64.AppImage"
 
       # ── Windows: portable exe ───────────────────────────────────────────────
       - name: Stage portable exe
         if: runner.os == 'Windows'
         run: |
           mkdir -p dist
-          cp build/dist/wildintel-uploader.exe "dist/wildintel-uploader-${VERSION}-windows-x64.exe"
+          cp build/dist/wildintel-uploader.exe "dist/camtrap-flow-${VERSION}-windows-x64.exe"
 
       # ── macOS: DMG ──────────────────────────────────────────────────────────
       - name: Build DMG
@@ -179,10 +179,10 @@ jobs:
           mkdir -p dist dmg_staging
           cp build/dist/wildintel-uploader dmg_staging/wildintel-uploader
           hdiutil create \
-            -volname "WildINTEL Uploader ${VERSION}" \
+            -volname "Camtrap Flow ${VERSION}" \
             -srcfolder dmg_staging \
             -ov -format UDZO \
-            "dist/wildintel-uploader-${VERSION}-macos-${{ matrix.arch }}.dmg"
+            "dist/camtrap-flow-${VERSION}-macos-${{ matrix.arch }}.dmg"
 
       - run: ls -lh dist/
 
@@ -225,7 +225,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          name: WildINTEL Uploader ${{ env.VERSION }}
+          name: Camtrap Flow ${{ env.VERSION }}
           files: release-assets/*
           body_path: release_notes.txt
 
