@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import Field
 
-from wildintel_uploader.shared.answers import Answer
+from wildintel_uploader.shared.answers import ExactAnswer
 
 from typing import Any
 
@@ -44,7 +44,7 @@ class DataDirRequest(BaseModel):
     Attributes:
         dir: The folder; none for the default one.
     """
-    dir: str | None = None
+    dir: str
 
 
 class FoldersRequest(BaseModel):
@@ -56,7 +56,7 @@ class FoldersRequest(BaseModel):
         reports_dir: The reports folder.
         packages_dir: The packages folder.
     """
-    dir: str | None = None
+    dir: str
     collections_dir: str | None = None
     reports_dir: str | None = None
     packages_dir: str | None = None
@@ -101,7 +101,7 @@ def settings_of(page: schema.Settings) -> models.Settings:
 
 # ── what the answers say ──
 
-class ConfigShown(BaseModel):
+class ConfigShown(ExactAnswer):
     """A config, as it is shown.
 
     Attributes:
@@ -128,7 +128,7 @@ class ConfigShown(BaseModel):
         return cls(id=config.id, name=config.name, path=config.path, active=config.active)
 
 
-class GeneralSettingsShown(BaseModel):
+class GeneralSettingsShown(ExactAnswer):
     """The settings of the General section, as they are shown.
 
     Attributes:
@@ -143,7 +143,7 @@ class GeneralSettingsShown(BaseModel):
     show_welcome: bool
 
 
-class FoldersShown(BaseModel):
+class FoldersShown(ExactAnswer):
     """The folders the settings say — none: the default — and the default of each.
 
     Attributes:
@@ -166,7 +166,7 @@ class FoldersShown(BaseModel):
     default_packages_dir: str
 
 
-class SystemShown(BaseModel):
+class SystemShown(ExactAnswer):
     """What the computer has and where the log is.
 
     Attributes:
@@ -181,7 +181,7 @@ class SystemShown(BaseModel):
     log_level_override: str | None
 
 
-class GeneralShown(BaseModel):
+class GeneralShown(ExactAnswer):
     """The General section: its settings, the folders and what the system says.
 
     Attributes:
@@ -212,7 +212,7 @@ class GeneralShown(BaseModel):
                    system=SystemShown(cpu_count=s.cpu_count, max_workers=s.max_workers, log_file=str(s.log_file), log_level_override=s.log_level_override))
 
 
-class SectionShown(BaseModel):
+class SectionShown(ExactAnswer):
     """One section: its settings — the secrets left out — and, of each secret, whether one is saved.
 
     Attributes:
@@ -237,7 +237,7 @@ class SectionShown(BaseModel):
         return cls(section=view.section, values=dict(view.values), secrets=dict(view.secrets))
 
 
-class LogDeleted(BaseModel):
+class LogDeleted(ExactAnswer):
     """What clearing the log did.
 
     Attributes:
@@ -249,7 +249,7 @@ class LogDeleted(BaseModel):
 # ── what the routes answer (#248) ──
 
 
-class GetSettingsAnswer(Answer):
+class GetSettingsAnswer(ExactAnswer):
     """What ``GET /api/settings`` answers: every section of the settings, by its name in settings.toml — the secrets left blank.
 
     Attributes:
@@ -265,20 +265,20 @@ class GetSettingsAnswer(Answer):
         FIELDWORK: The section FIELDWORK.
         FIELDLOG: The section FIELDLOG.
     """
-    GENERAL: dict[str, Any] | None = None
-    TRAPPER: dict[str, Any] | None = None
-    EPICOLLECT5: dict[str, Any] | None = None
-    AGOUTI: dict[str, Any] | None = None
-    EPICOLLECTCSV: dict[str, Any] | None = None
-    DATA: dict[str, Any] | None = None
-    VALIDATION: dict[str, Any] | None = None
-    POSTVALIDATION: dict[str, Any] | None = None
-    PREPROCESSING: dict[str, Any] | None = None
-    FIELDWORK: dict[str, Any] | None = None
-    FIELDLOG: dict[str, Any] | None = None
+    GENERAL: dict[str, Any]
+    TRAPPER: dict[str, Any]
+    EPICOLLECT5: dict[str, Any]
+    AGOUTI: dict[str, Any]
+    EPICOLLECTCSV: dict[str, Any]
+    DATA: dict[str, Any]
+    VALIDATION: dict[str, Any]
+    POSTVALIDATION: dict[str, Any]
+    PREPROCESSING: dict[str, Any]
+    FIELDWORK: dict[str, Any]
+    FIELDLOG: dict[str, Any]
 
 
-class SaveSettingsAnswer(Answer):
+class SaveSettingsAnswer(ExactAnswer):
     """What ``PUT /api/settings`` answers: the settings as they were kept — the secrets left blank.
 
     Attributes:
@@ -294,41 +294,41 @@ class SaveSettingsAnswer(Answer):
         FIELDWORK: The section FIELDWORK.
         FIELDLOG: The section FIELDLOG.
     """
-    GENERAL: dict[str, Any] | None = None
-    TRAPPER: dict[str, Any] | None = None
-    EPICOLLECT5: dict[str, Any] | None = None
-    AGOUTI: dict[str, Any] | None = None
-    EPICOLLECTCSV: dict[str, Any] | None = None
-    DATA: dict[str, Any] | None = None
-    VALIDATION: dict[str, Any] | None = None
-    POSTVALIDATION: dict[str, Any] | None = None
-    PREPROCESSING: dict[str, Any] | None = None
-    FIELDWORK: dict[str, Any] | None = None
-    FIELDLOG: dict[str, Any] | None = None
+    GENERAL: dict[str, Any]
+    TRAPPER: dict[str, Any]
+    EPICOLLECT5: dict[str, Any]
+    AGOUTI: dict[str, Any]
+    EPICOLLECTCSV: dict[str, Any]
+    DATA: dict[str, Any]
+    VALIDATION: dict[str, Any]
+    POSTVALIDATION: dict[str, Any]
+    PREPROCESSING: dict[str, Any]
+    FIELDWORK: dict[str, Any]
+    FIELDLOG: dict[str, Any]
 
 
-class OpenConfigFolderAnswer(Answer):
+class OpenConfigFolderAnswer(ExactAnswer):
     """What ``POST /api/settings/configs/{config_id}/open-folder`` answers.
 
     Attributes:
         ok: Whether the folder was opened.
     """
-    ok: bool | None = None
+    ok: bool
 
 
-class SetDataDirAnswer(Answer):
+class SetDataDirAnswer(ExactAnswer):
     """What ``PUT /api/settings/data-dir`` answers.
 
     Attributes:
         dir: The data folder now.
     """
-    dir: str | None = None
+    dir: str
 
 
-class SetShowWelcomeAnswer(Answer):
+class SetShowWelcomeAnswer(ExactAnswer):
     """What ``PUT /api/settings/show-welcome`` answers.
 
     Attributes:
         show_welcome: Whether the welcome page is shown.
     """
-    show_welcome: bool | None = None
+    show_welcome: bool
