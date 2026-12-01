@@ -29,7 +29,7 @@ from wildintel_uploader.modules.catalog.domain.models import (
 from wildintel_uploader.shared.storage import StorageError, valid_project_id
 from wildintel_uploader.modules.catalog.domain.ports import CatalogService
 from wildintel_uploader.modules.catalog.infrastructure.api_schemas import (  # what its routes answer
-    AddFieldItemsAnswer, AddLocationAnswer, AddProjectAnswer, AddRolesAnswer, AddTrappersAnswer, CameraIdentityAnswer, DeleteLocationAnswer, DeleteLocationBeforeAnswer, DeleteProjectAnswer, DeleteResearchProjectAnswer, EquipmentItem, GetLocationsItem, GetProjectAnswer, GetProjectsItem, GetTrappersItem, HistoryLine, HistoryRebuilt, ListLocationsBeforeAnswer, ListResearchProjectsAnswer, MigrateCatalogAnswer, RebuildStatusHistoryAnswer, RoleItem, SaveLocationBeforeAnswer, SaveResearchProjectAnswer, SaveTrappersItem, SetDefaultResearchProjectAnswer, SetFieldItemStatusAnswer, StatusHistoryOfAnswer, UpdateLocationAnswer, UpdateLocationBeforeAnswer, UpdateProjectAnswer, UpdateResearchProjectAnswer,
+    AddFieldItemsAnswer, AddLocationAnswer, AddProjectAnswer, AddRolesAnswer, AddTrappersAnswer, CameraIdentityAnswer, DeleteLocationAnswer, DeleteLocationBeforeAnswer, DeleteProjectAnswer, DeleteResearchProjectAnswer, CameraItem, GetLocationsItem, GetProjectAnswer, GetProjectsItem, GetTrappersItem, HistoryLine, HistoryRebuilt, ListLocationsBeforeAnswer, ListResearchProjectsAnswer, MigrateCatalogAnswer, RebuildStatusHistoryAnswer, RoleItem, SaveLocationBeforeAnswer, SdCardItem, SaveResearchProjectAnswer, SaveTrappersItem, SetDefaultResearchProjectAnswer, SetFieldItemStatusAnswer, StatusHistoryOfAnswer, UpdateLocationAnswer, UpdateLocationBeforeAnswer, UpdateProjectAnswer, UpdateResearchProjectAnswer,
 )
 
 router = APIRouter(prefix="/api/catalog", tags=["catalog"], route_class=DishkaSyncRoute)
@@ -626,7 +626,7 @@ def _save_equipment(project: str, kind: str, items: list[dict[str, Any]], catalo
         raise HTTPException(422, str(exc)) from exc
 
 
-@router.get("/projects/{project}/cameras", response_model=list[EquipmentItem], response_model_exclude_unset=True)
+@router.get("/projects/{project}/cameras", response_model=list[CameraItem], response_model_exclude_unset=True)
 def get_cameras(project: str, catalog: Catalog, include_deleted: bool = False) -> list[dict]:
     """The cameras of a research project — the removed ones only with include_deleted.\f
 
@@ -635,12 +635,12 @@ def get_cameras(project: str, catalog: Catalog, include_deleted: bool = False) -
         include_deleted: Whether those removed are given too.
 
     Returns:
-        What ``list[EquipmentItem]`` says.
+        What ``list[CameraItem]`` says.
     """
     return _get_equipment(project, "cameras", catalog, include_deleted)
 
 
-@router.put("/projects/{project}/cameras", response_model=list[EquipmentItem], response_model_exclude_unset=True)
+@router.put("/projects/{project}/cameras", response_model=list[CameraItem], response_model_exclude_unset=True)
 def save_cameras(project: str, items: list[dict[str, Any]], catalog: Catalog) -> list[dict]:
     """Keeps these as all the cameras of a research project — see _save_equipment.\f
 
@@ -649,12 +649,12 @@ def save_cameras(project: str, items: list[dict[str, Any]], catalog: Catalog) ->
         items: The items, as the page sends them.
 
     Returns:
-        What ``list[EquipmentItem]`` says.
+        What ``list[CameraItem]`` says.
     """
     return _save_equipment(project, "cameras", items, catalog)
 
 
-@router.get("/projects/{project}/sd-cards", response_model=list[EquipmentItem], response_model_exclude_unset=True)
+@router.get("/projects/{project}/sd-cards", response_model=list[SdCardItem], response_model_exclude_unset=True)
 def get_sd_cards(project: str, catalog: Catalog, include_deleted: bool = False) -> list[dict]:
     """The SD cards of a research project — the removed ones only with include_deleted.\f
 
@@ -663,12 +663,12 @@ def get_sd_cards(project: str, catalog: Catalog, include_deleted: bool = False) 
         include_deleted: Whether those removed are given too.
 
     Returns:
-        What ``list[EquipmentItem]`` says.
+        What ``list[SdCardItem]`` says.
     """
     return _get_equipment(project, "sd-cards", catalog, include_deleted)
 
 
-@router.put("/projects/{project}/sd-cards", response_model=list[EquipmentItem], response_model_exclude_unset=True)
+@router.put("/projects/{project}/sd-cards", response_model=list[SdCardItem], response_model_exclude_unset=True)
 def save_sd_cards(project: str, items: list[dict[str, Any]], catalog: Catalog) -> list[dict]:
     """Keeps these as all the SD cards of a research project — see _save_equipment.\f
 
@@ -677,7 +677,7 @@ def save_sd_cards(project: str, items: list[dict[str, Any]], catalog: Catalog) -
         items: The items, as the page sends them.
 
     Returns:
-        What ``list[EquipmentItem]`` says.
+        What ``list[SdCardItem]`` says.
     """
     return _save_equipment(project, "sd-cards", items, catalog)
 

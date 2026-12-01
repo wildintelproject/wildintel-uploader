@@ -206,10 +206,8 @@ Each module is a folder of `src/wildintel_uploader/modules/` with three layers, 
 (health, version, the desktop) take theirs from `entrypoints/api/api_schemas.py`. The model goes in the decorator: Dishka wraps the function, so
 FastAPI does not see its return annotation. A route never answers with a record or a view of a domain as it is (no `asdict` in a router): it is
 turned into an answer in `api_schemas`. An answer passes on a key its schema does not say yet rather than dropping it; the tests of
-`tests/unit/app/test_api_contract.py` keep all this, and the OpenAPI (`/docs`) says what each route answers. The schemas of a module are *exact* (#251) when they
-are made of `shared.answers.ExactAnswer`: a key the route always answers is required, one it sometimes does has `= None`, and a key the schema does not say is
-refused — so the tests fail when a route answers one more or one less. The modules that are (health, desktop, backup, timefix, reports, sources, prevalidation, postvalidation, uploaders, settings, visits, deployments) are listed in
-`EXACT` in that test; the others join it one at a time.
+`tests/unit/app/test_api_contract.py` keep all this, and the OpenAPI (`/docs`) says what each route answers. The schemas of every module are *exact* (#251): made of `shared.answers.ExactAnswer`, a key the route always answers is required, one it sometimes
+does has `= None`, and a key the schema does not say is refused — so the tests fail when a route answers one more or one less; a test holds every route to it.
 
 Each module says in its own `README.md` what it does, its contract and how it is used, with examples; a test keeps every part of each
 contract named there.

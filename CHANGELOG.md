@@ -8,9 +8,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## Upcoming release
 
 ### Changed
-- **The schemas of the answers of the API say exactly what the routes answer** (#251), for health, the desktop, backup, timefix, reports, sources, prevalidation, postvalidation, uploaders, settings, visits and deployments: the
-  keys always answered are required, their kinds are exact, nested objects are schemas of their own, and a key a schema does not say is refused. The OpenAPI
-  says more of them; the rest of the modules follow.
+- **The schemas of the answers of the API say exactly what the routes answer** (#251), for every module: the keys always answered are required, their kinds
+  are exact, nested objects are schemas of their own, and a key a schema does not say is refused. The OpenAPI says all of it.
 - **Every module is under the type checker in CI** (#250): deployments, settings and uploaders join the rest. `Settings`, made at start, has its
   shape written out for mypy (`SettingsShape`), held to the real one by a test.
 - **The errors of the web API are problem details** (#273, [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)): every error is answered as

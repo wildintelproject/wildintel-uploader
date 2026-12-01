@@ -77,16 +77,10 @@ def test_the_openapi_of_the_app_is_made_and_says_what_each_route_answers():
     assert len(answered) >= 130 and all("200" in op["responses"] or "201" in op["responses"] or "204" in op["responses"] for op in answered)
 
 
-# The modules whose schemas say exactly what their routes answer (#251): the rest still pass on what they do not say (shared.answers.Answer).
-EXACT = {"health", "desktop", "backup", "timefix", "reports", "sources", "prevalidation", "postvalidation", "uploaders", "settings", "visits", "deployments"}
-
-
-def test_the_routes_of_the_exact_modules_answer_with_exact_schemas():
-    """#251: a key always answered is required, one that is not says so, and one the schema does not say is refused."""
+def test_every_route_answers_with_an_exact_schema():
+    """#251: a key always answered is required, one that is not says so, and one the schema does not say is refused — for every route of the API."""
     from wildintel_uploader.shared.answers import ExactAnswer
-    found = {name for name, _ in _routes()}
-    assert EXACT <= found, f"modules of EXACT with no router: {EXACT - found}"
-    loose = [f"{name}: {method} {route.path}" for name, route in _routes() if name in EXACT and route.response_model is not None
+    loose = [f"{name}: {method} {route.path}" for name, route in _routes() if route.response_model is not None
              for method in route.methods
              if not all(issubclass(t, ExactAnswer) for t in _types_in(route.response_model) if isinstance(t, type) and issubclass(t, BaseModel))]
     assert not loose, loose
