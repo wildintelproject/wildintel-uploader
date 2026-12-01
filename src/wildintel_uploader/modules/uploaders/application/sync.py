@@ -4,7 +4,7 @@ domain's (domain.sync); TRAPPER, the catalog and the folder are its ports."""
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from wildintel_uploader.modules.uploaders.domain import sync as rules
@@ -166,7 +166,7 @@ class TrapperSync:
                "failed": failed, "collections": names, **({"downloaded": downloaded} if download_images else {})}
 
     def _download(self, credentials: Credentials, classification_project_pk: int, deployment: dict, project: str, collection: str, deployment_id: str,
-                  prefix: str) -> Iterator[dict]:
+                  prefix: str) -> Generator[dict, None, dict]:
         """Downloads into the folder of a deployment the images the classification project holds and the folder lacks, a few at a time — what is there is
         kept.
 

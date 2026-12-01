@@ -68,10 +68,10 @@ class PhotosOnDisk(PhotoFolder):
             raise rules.no_photo(name)
         try:
             with Image.open(path) as img:
-                img = ImageOps.exif_transpose(img)
-                img.thumbnail((size, size))
+                upright = ImageOps.exif_transpose(img)
+                upright.thumbnail((size, size))
                 out = io.BytesIO()
-                img.convert("RGB").save(out, "JPEG", quality=75)
+                upright.convert("RGB").save(out, "JPEG", quality=75)
                 return out.getvalue()
         except Exception as exc:  # noqa: BLE001 — what Pillow can't open is said, not raised
             raise rules.cannot_show(name, exc) from exc

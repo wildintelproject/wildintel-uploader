@@ -110,7 +110,7 @@ class RevisionFoldersOnDisk(RevisionFolders):
 
     def times(self, where: object) -> DeploymentTimes:
         """See RevisionFolders.times: an images.json that can't be read is logged, and the images are read instead."""
-        path = Path(where)
+        path = Path(str(where))
         log = path / IMAGES_FILE
         if log.is_file():
             try:
@@ -140,7 +140,7 @@ class RevisionFoldersOnDisk(RevisionFolders):
 
     def cached_metrics(self, where: object, gap_seconds: float) -> dict | None:
         """See RevisionFolders.cached_metrics: kept in its statistics.json."""
-        path = Path(where)
+        path = Path(str(where))
         fingerprint, cache = self._fingerprint(path, gap_seconds), path / STATS_FILE
         if fingerprint and cache.is_file():
             try:
@@ -153,7 +153,7 @@ class RevisionFoldersOnDisk(RevisionFolders):
 
     def keep_metrics(self, where: object, gap_seconds: float, metrics: dict) -> None:
         """See RevisionFolders.keep_metrics: in its statistics.json; a folder that can't be written just means nothing is kept."""
-        path = Path(where)
+        path = Path(str(where))
         fingerprint = self._fingerprint(path, gap_seconds)
         if fingerprint:
             try:
@@ -164,7 +164,7 @@ class RevisionFoldersOnDisk(RevisionFolders):
     def details(self, where: object) -> dict | None:
         """See RevisionFolders.details."""
         try:
-            details = json.loads((Path(where) / DEPLOYMENT_METADATA_FILE).read_text(encoding="utf-8"))
+            details = json.loads((Path(str(where)) / DEPLOYMENT_METADATA_FILE).read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             return None
         return details if isinstance(details, dict) else None

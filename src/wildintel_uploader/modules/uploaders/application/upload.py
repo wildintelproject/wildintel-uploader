@@ -7,6 +7,7 @@ import queue
 import threading
 import time
 from collections.abc import Callable, Iterator
+from typing import Any
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -423,6 +424,7 @@ class TrapperUploads:
 
         # ── the uploader's door: found out before anything is created ──
         if mode != "generate":
+            assert credentials is not None   # checked at the start: only "generate" goes without
             yield _step("uploader", "running", "Checking that TRAPPER's uploader accepts the account…")
             try:
                 self._site.log_in_to_uploader(credentials)
@@ -531,7 +533,10 @@ class TrapperUploads:
         assert credentials is not None
         for number, package in enumerate(packages, start=1):
             yield _step("upload", "running", f"Uploading package {number} of {len(packages)}…")
-            yield from with_progress(lambda report, p=package: [self._site.upload_file(credentials, path, report) for path in (p.zip, p.yaml)])
+            def upload(report: Callable[[dict], None], p: Any = package) -> None:
+                for path in (p.zip, p.yaml):
+                    self._site.upload_file(credentials, path, report)
+            yield from with_progress(upload)
             yield _step("upload", "done", f"Package {number} of {len(packages)} uploaded.")
             yield _step("process", "running", "Asking TRAPPER to process the package…")
             try:

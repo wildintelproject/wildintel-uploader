@@ -6,13 +6,14 @@ it only to give it back."""
 from __future__ import annotations
 
 from dataclasses import asdict, fields
+from typing import Any
 
 from wildintel_uploader.modules.settings.domain import models
 from wildintel_uploader.modules.settings.infrastructure import schema
 from wildintel_uploader.modules.settings.domain.rules import Secret
 
 # Each section of the domain and the class it is made with.
-_KINDS = {f.name: f.default_factory for f in fields(models.Settings)}  # type: ignore[misc]
+_KINDS: dict[str, Any] = {f.name: f.default_factory for f in fields(models.Settings)}
 
 
 def to_domain(kept: schema.Settings) -> models.Settings:
@@ -27,7 +28,7 @@ def to_domain(kept: schema.Settings) -> models.Settings:
     Raises:
         SettingsError: A value the domain does not take.
     """
-    sections = {}
+    sections: dict[str, Any] = {}
     for name, section in models.Settings.SECTIONS.items():
         data = getattr(kept, section)
         if name == "legacy_fieldwork":
@@ -39,7 +40,7 @@ def to_domain(kept: schema.Settings) -> models.Settings:
             values["camera_levels"] = tuple(tuple(level) for level in values["camera_levels"])
             values["exif_fields"] = tuple(values["exif_fields"])
         sections[name] = _KINDS[name](**values)
-    return models.Settings(**sections)
+    return models.Settings(**sections)  # type: ignore[arg-type]   # each section is made of its own class, by name
 
 
 def _plain(value):

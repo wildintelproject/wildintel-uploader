@@ -20,6 +20,14 @@ def test_the_sections_are_put_together_in_the_order_of_the_file():
     assert [models.Settings.SECTIONS[f.name] for f in fields(models.Settings)] == ORDER
 
 
+def test_the_shape_the_type_checker_sees_is_the_settings_made_at_start():
+    """#250: ``SettingsShape`` is ``Settings`` written out, for mypy — the same attributes, in the same order, of the same classes."""
+    made = [(f.name, f.default_factory) for f in fields(models.Settings)]
+    written = [(f.name, f.default_factory) for f in fields(models.SettingsShape)]
+    assert written == made
+    assert models.SettingsShape.__dict__.get("SECTIONS") is None   # the names come from the class made at start
+
+
 def test_each_section_is_owned_by_its_module_and_has_its_format():
     owner = {x.name: (x.domain.__module__, schema.SCHEMAS[x.name].__module__) for x in models.SECTIONS}
     assert owner["VALIDATION"] == ("wildintel_uploader.modules.prevalidation.domain.settings", "wildintel_uploader.modules.prevalidation.infrastructure.settings")

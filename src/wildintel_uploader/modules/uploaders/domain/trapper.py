@@ -511,7 +511,7 @@ def wall_clock(value: str | None, timezone_name: str | None, ignore_dst: bool = 
         return parsed.replace(tzinfo=None).strftime(TRAPPER_DATETIME)
     local = parsed.astimezone(ZoneInfo(timezone_name))
     if ignore_dst:
-        standard = local.utcoffset() - (local.dst() or timedelta(0))
+        standard = (local.utcoffset() or timedelta(0)) - (local.dst() or timedelta(0))
         local = parsed.astimezone(dt_timezone(standard))
     return local.replace(tzinfo=None).strftime(TRAPPER_DATETIME)
 

@@ -8,9 +8,9 @@ Where they are kept, and in what format, is the infrastructure's business: setti
 are attributes (`settings.general`, `settings.data`), and `infrastructure.mapping` turns one into the other."""
 from __future__ import annotations
 
-from dataclasses import dataclass, fields, replace
+from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
-from typing import Any, Mapping
+from typing import TYPE_CHECKING, Any, ClassVar, Mapping
 
 
 from wildintel_uploader.modules.settings.domain.registry import Section, in_order, put_together
@@ -157,7 +157,34 @@ SECTIONS: tuple[Section, ...] = (
 )
 
 
-Settings = put_together(SECTIONS, __name__)
+@dataclass(frozen=True)
+class SettingsShape:
+    """What the type checker knows of ``Settings``: its attributes, in the order of settings.toml, each with its section's dataclass.
+
+    ``Settings`` itself is made while the app starts (``put_together``, from the sections each module says it owns), which a type checker can't follow;
+    this is that class written out, and a test holds the two to each other. A module that gets a section adds its attribute here too.
+
+    Attributes:
+        SECTIONS: The name of each attribute in settings.toml.
+    """
+    SECTIONS: ClassVar[dict[str, str]]
+    general: GeneralSettings = field(default_factory=GeneralSettings)
+    trapper: _uploaders.TrapperSettings = field(default_factory=_uploaders.TrapperSettings)
+    epicollect5: _sources.Epicollect5Settings = field(default_factory=_sources.Epicollect5Settings)
+    agouti: _uploaders.AgoutiSettings = field(default_factory=_uploaders.AgoutiSettings)
+    epicollect_csv: _sources.EpicollectCsvSettings = field(default_factory=_sources.EpicollectCsvSettings)
+    data: DataSettings = field(default_factory=DataSettings)
+    validation: _prevalidation.ValidationSettings = field(default_factory=_prevalidation.ValidationSettings)
+    postvalidation: _postvalidation.PostvalidationSettings = field(default_factory=_postvalidation.PostvalidationSettings)
+    preprocessing: _preprocessing.PreprocessingSettings = field(default_factory=_preprocessing.PreprocessingSettings)
+    legacy_fieldwork: LegacyFieldwork = field(default_factory=LegacyFieldwork)
+    fieldlog: _visits.FieldlogSettings = field(default_factory=_visits.FieldlogSettings)
+
+
+if TYPE_CHECKING:
+    Settings = SettingsShape
+else:
+    Settings = put_together(SECTIONS, __name__)
 
 
 def sorted_sections() -> list[Section]:
@@ -183,9 +210,9 @@ def secret_fields() -> tuple[tuple[str, str], ...]:
         >>> ("TRAPPER", "user_password") in secret_fields()
         True
     """
-    out = []
+    out: list[tuple[str, str]] = []
     for section in fields(Settings):
-        kind = section.default_factory  # type: ignore[misc]
+        kind: Any = section.default_factory
         for f in fields(kind) if isinstance(kind, type) else ():
             if f.metadata.get("secret"):
                 out.append((Settings.SECTIONS[section.name], f.name))
@@ -203,7 +230,7 @@ def keep_secrets(before: Settings, after: Settings) -> Settings:
     Returns:
         ``after``, its blank secrets as ``before`` had them.
     """
-    sections = {}
+    sections: dict[str, Any] = {}
     for section, name in secret_fields():
         attribute = next(a for a, s in Settings.SECTIONS.items() if s == section)
         values = sections.get(attribute, getattr(after, attribute))

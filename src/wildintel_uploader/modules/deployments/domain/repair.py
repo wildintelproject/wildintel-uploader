@@ -136,6 +136,7 @@ def inspection(deployment_id: str, files: dict[str, str], images: int, log: str,
     if synced:
         return {"deployment_id": deployment_id, "status": "synced", "seal": None, "files": files, "images": images, "log": log,
                 "problems": ["It was synced from TRAPPER: what TRAPPER holds is not modified here."]}
+    assert seal is not None   # a deployment that is not synced has its seal's status
     problems = [f"{name} is {state}" for name, state in files.items() if state != "ok" and not (name == SEAL_FILE and state == "missing")]
     if seal["status"] == "none":
         problems.append("It has no seal: its images were never sealed.")
