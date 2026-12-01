@@ -1,9 +1,9 @@
-# WildINTEL Uploader
+# Camtrap Flow
 
 ![WildINTEL](img/wildIntel_logo_cropped.webp){ .logo }
-![WildINTEL Uploader](img/wildintel-uploader-icon.svg){ .logo }
+![Camtrap Flow](img/wildintel-uploader-icon.svg){ .logo }
 
-**WildINTEL Uploader** is an open-source desktop web application that takes the images of a
+**Camtrap Flow** (formerly *WildINTEL Uploader*) is an open-source desktop web application that takes the images of a
 camera-trap deployment — copied off the camera's SD card — checks them, organizes them in a
 local collections folder, and sends them to [TRAPPER](https://gitlab.com/trapper-project/trapper),
 the WildINTEL project's camera-trap platform.
@@ -35,7 +35,7 @@ quick jobs:
 ### [User Manual](user-manual.md)
 
 What the web app and the command line have in common: installation, the general concepts
-(deployment, revision, location, collection) and the folders and files WildINTEL Uploader creates. Start here.
+(deployment, revision, location, collection) and the folders and files Camtrap Flow creates. Start here.
 
 ### [User Manual — web app](user-manual-web.md)
 
