@@ -313,6 +313,12 @@
         ],
         }
       },
+      // the checks of a deployment as they run (the wizards ask it with onCheck): the same result as validate-deployment, at the end
+      '/api/deployment-import/validate-deployment/stream': (body) => ({
+        events: [{ type: 'done', result: mock.faultyChecks && body.deployment?.deployment_id?.endsWith('DONA_02')
+          ? { ...failedPostvalidation, time_range: undefined, report_id: FAILED_REPORT_ID }
+          : { ...POSTVALIDATION, report_id: POSTVALIDATION_REPORT_ID } }],
+      }),
       '/api/deployment-import/validate-images/stream': () => ({
         events: [
           { type: 'progress', step: 'cameras', done: 241, total: 241 },
