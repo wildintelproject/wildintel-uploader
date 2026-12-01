@@ -21,7 +21,14 @@ DeploymentEntries = FromDishka[SourcesDeployments]
 
 @router.get("/form", response_model=FormAnswer, response_model_exclude_unset=True)
 def form(sources: Project) -> dict:
-    """The inputs of the project's forms, to map them onto the fields of a deployment."""
+    """The inputs of the project's forms, to map them onto the fields of a deployment.\f
+
+    Returns:
+        What ``FormAnswer`` says.
+
+    Raises:
+        HTTPException: 400 what Epicollect5 or the settings can't give.
+    """
     try:
         return sources.project_form()
     except SourceError as exc:
@@ -30,7 +37,17 @@ def form(sources: Project) -> dict:
 
 @router.post("/test-connection", response_model=TestConnectionAnswer, response_model_exclude_unset=True)
 def test_connection(req: TestConnectionRequest, sources: Project) -> dict:
-    """Whether the project can be read with what is typed in the settings, saved or not. Nothing is saved."""
+    """Whether the project can be read with what is typed in the settings, saved or not. Nothing is saved.\f
+
+    Args:
+        req: The request: see ``TestConnectionRequest``.
+
+    Returns:
+        What ``TestConnectionAnswer`` says.
+
+    Raises:
+        HTTPException: 400 what Epicollect5 or the settings can't give.
+    """
     try:
         return sources.test_connection(req.project_slug, req.client_id, req.client_secret)
     except SourceError as exc:
@@ -39,7 +56,17 @@ def test_connection(req: TestConnectionRequest, sources: Project) -> dict:
 
 @router.post("/entries", response_model=EntriesAnswer, response_model_exclude_unset=True)
 def entries(req: EntriesRequest, sources: DeploymentEntries) -> dict:
-    """The entries of the project that are this location's (and this revision's), as the fields of a deployment."""
+    """The entries of the project that are this location's (and this revision's), as the fields of a deployment.\f
+
+    Args:
+        req: The request: see ``EntriesRequest``.
+
+    Returns:
+        What ``EntriesAnswer`` says.
+
+    Raises:
+        HTTPException: 400 what Epicollect5 or the settings can't give.
+    """
     try:
         return {"results": sources.location_entries(req.location_id, req.revision)}
     except SourceError as exc:
@@ -49,7 +76,17 @@ def entries(req: EntriesRequest, sources: DeploymentEntries) -> dict:
 @router.post("/entries/batch", response_model=EntriesBatchAnswer, response_model_exclude_unset=True)
 def entries_batch(req: BatchEntriesRequest, sources: DeploymentEntries) -> dict:
     """The newest entry of each location (and this revision) — null for one that has none — reading the project once.
-    {"results": {location id as sent: entry or null}}"""
+    {"results": {location id as sent: entry or null}}\f
+
+    Args:
+        req: The request: see ``BatchEntriesRequest``.
+
+    Returns:
+        What ``EntriesBatchAnswer`` says.
+
+    Raises:
+        HTTPException: 400 what Epicollect5 or the settings can't give.
+    """
     try:
         found = sources.deployment_entries(req.location_ids, req.revision)
     except SourceError as exc:

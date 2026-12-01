@@ -6,6 +6,11 @@ from importlib.metadata import PackageNotFoundError, version as _pkg_version
 
 
 def current_version() -> str:
+    """The version of the app: the one written when it was built, else the one of the installed package.
+
+    Returns:
+        The version.
+    """
     try:
         from wildintel_uploader._version import __version__
         return __version__

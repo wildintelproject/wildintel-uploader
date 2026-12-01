@@ -30,6 +30,18 @@ Service = FromDishka[SettingsService]
 
 
 def _config_file(service: SettingsService, config_id: str) -> Path:
+    """The file of a config.
+
+    Args:
+        service: The settings.
+        config_id: The config.
+
+    Returns:
+        Its file.
+
+    Raises:
+        HTTPException: 404 there is no such config.
+    """
     try:
         return service.config_file(config_id)
     except UnknownConfig:
@@ -42,13 +54,27 @@ def _config_file(service: SettingsService, config_id: str) -> Path:
 
 @router.get("/configs", response_model=list[ConfigShown])
 def get_configs(service: Service) -> list[ConfigShown]:
-    """Every settings file the user can switch to, the one in use flagged."""
+    """Every settings file the user can switch to, the one in use flagged.\f
+
+    Returns:
+        What ``list[ConfigShown]`` says.
+    """
     return [ConfigShown.of(c) for c in service.list_configs()]
 
 
 @router.post("/configs", response_model=list[ConfigShown])
 def add_config(req: NewConfigRequest, service: Service) -> list[ConfigShown]:
-    """A new settings file with the default values (it doesn't become the active one), and the list of them."""
+    """A new settings file with the default values (it doesn't become the active one), and the list of them.\f
+
+    Args:
+        req: The request: see ``NewConfigRequest``.
+
+    Returns:
+        What ``list[ConfigShown]`` says.
+
+    Raises:
+        HTTPException: 404 a config, or its file, that is not there; 422 a setting that can't be; 400 a file that can't be read; 500 the folder could not be opened.
+    """
     try:
         return [ConfigShown.of(c) for c in service.create_config(req.name)]
     except ValueError as exc:
@@ -57,7 +83,17 @@ def add_config(req: NewConfigRequest, service: Service) -> list[ConfigShown]:
 
 @router.post("/configs/{config_id}/activate", response_model=list[ConfigShown])
 def activate_config(config_id: str, service: Service) -> list[ConfigShown]:
-    """Makes `config_id` the settings file the whole app reads and saves."""
+    """Makes `config_id` the settings file the whole app reads and saves.\f
+
+    Args:
+        config_id: The config.
+
+    Returns:
+        What ``list[ConfigShown]`` says.
+
+    Raises:
+        HTTPException: 404 a config, or its file, that is not there; 422 a setting that can't be; 400 a file that can't be read; 500 the folder could not be opened.
+    """
     try:
         return [ConfigShown.of(c) for c in service.activate_config(config_id)]
     except UnknownConfig:
@@ -66,14 +102,31 @@ def activate_config(config_id: str, service: Service) -> list[ConfigShown]:
 
 @router.get("/configs/{config_id}/download", response_model=None)
 def download_config(config_id: str, service: Service) -> FileResponse:
-    """The settings file itself, as saved — passwords included, since it's a backup of the file; it's the user's own file, on their own machine."""
+    """The settings file itself, as saved — passwords included, since it's a backup of the file; it's the user's own file, on their own machine.\f
+
+    Args:
+        config_id: The config.
+
+    Returns:
+        The file.
+    """
     path = _config_file(service, config_id)
     return FileResponse(path, media_type="application/toml", filename=path.name)
 
 
 @router.post("/configs/{config_id}/open-folder", response_model=OpenConfigFolderAnswer, response_model_exclude_unset=True)
 def open_config_folder(config_id: str, service: Service) -> dict:
-    """Opens the folder of that settings file in the OS's file manager."""
+    """Opens the folder of that settings file in the OS's file manager.\f
+
+    Args:
+        config_id: The config.
+
+    Returns:
+        What ``OpenConfigFolderAnswer`` says.
+
+    Raises:
+        HTTPException: 404 a config, or its file, that is not there; 422 a setting that can't be; 400 a file that can't be read; 500 the folder could not be opened.
+    """
     path = _config_file(service, config_id)
     try:
         file_manager.open_folder(path.parent)
@@ -86,14 +139,31 @@ def open_config_folder(config_id: str, service: Service) -> dict:
 
 @router.put("/show-welcome", response_model=SetShowWelcomeAnswer, response_model_exclude_unset=True)
 def set_show_welcome(req: ShowWelcomeRequest, service: Service) -> dict:
-    """Changes only whether the welcome page is shown when the app opens — what its tick does."""
+    """Changes only whether the welcome page is shown when the app opens — what its tick does.\f
+
+    Args:
+        req: The request: see ``ShowWelcomeRequest``.
+
+    Returns:
+        What ``SetShowWelcomeAnswer`` says.
+    """
     return {"show_welcome": service.set_show_welcome(req.show).general.show_welcome}
 
 
 @router.put("/data-dir", response_model=SetDataDirAnswer, response_model_exclude_unset=True)
 def set_data_dir(req: DataDirRequest, service: Service) -> dict:
     """Changes only the data folder — what the initial setup asks for. Blank is the default one. What is kept in the old one is not moved, and the
-    folders that were inside it go inside the new one."""
+    folders that were inside it go inside the new one.\f
+
+    Args:
+        req: The request: see ``DataDirRequest``.
+
+    Returns:
+        What ``SetDataDirAnswer`` says.
+
+    Raises:
+        HTTPException: 404 a config, or its file, that is not there; 422 a setting that can't be; 400 a file that can't be read; 500 the folder could not be opened.
+    """
     try:
         return {"dir": str(service.set_data_dir(req.dir))}
     except SettingsError:
@@ -105,13 +175,27 @@ def set_data_dir(req: DataDirRequest, service: Service) -> dict:
 @router.get("/general", response_model=GeneralShown)
 def get_general(service: Service) -> GeneralShown:
     """The General section: {"general": its settings, "folders": the folders and the default of each, "system": the CPUs, the log file and a level
-    the environment forces}."""
+    the environment forces}.\f
+
+    Returns:
+        What ``GeneralShown`` says.
+    """
     return GeneralShown.of(service.general())
 
 
 @router.put("/general", response_model=GeneralShown)
 def save_general(req: GeneralRequest, service: Service) -> GeneralShown:
-    """Saves the General section, and the level of the log applies at once. A setting that cannot be is a 422 that names it."""
+    """Saves the General section, and the level of the log applies at once. A setting that cannot be is a 422 that names it.\f
+
+    Args:
+        req: The request: see ``GeneralRequest``.
+
+    Returns:
+        What ``GeneralShown`` says.
+
+    Raises:
+        HTTPException: 404 a config, or its file, that is not there; 422 a setting that can't be; 400 a file that can't be read; 500 the folder could not be opened.
+    """
     folders = req.folders.model_dump() if req.folders else {k: getattr(service.general().folders, k) for k in FoldersRequest.model_fields}
     try:
         general = GeneralSettings(log_level=req.log_level, workers=req.workers, default_research_project=req.default_research_project,
@@ -123,7 +207,14 @@ def save_general(req: GeneralRequest, service: Service) -> GeneralShown:
 
 @router.get("/log", response_model=None)
 def download_log(service: Service) -> FileResponse:
-    """The current log file — to attach to a bug report."""
+    """The current log file — to attach to a bug report.\f
+
+    Returns:
+        The file.
+
+    Raises:
+        HTTPException: 404 a config, or its file, that is not there; 422 a setting that can't be; 400 a file that can't be read; 500 the folder could not be opened.
+    """
     try:
         path = service.log_file()
     except NoLogFile:
@@ -133,7 +224,11 @@ def download_log(service: Service) -> FileResponse:
 
 @router.delete("/log", response_model=LogDeleted)
 def delete_log(service: Service) -> LogDeleted:
-    """Deletes the log file and its rotated copies — logging goes on, into a new one."""
+    """Deletes the log file and its rotated copies — logging goes on, into a new one.\f
+
+    Returns:
+        What ``LogDeleted`` says.
+    """
     return LogDeleted(deleted=service.clear_log())
 
 
@@ -142,7 +237,17 @@ def delete_log(service: Service) -> LogDeleted:
 @router.get("/sections/{section}", response_model=SectionShown)
 def get_section(section: str, service: Service) -> SectionShown:
     """One section of the settings — TRAPPER, AGOUTI, EPICOLLECT5, VALIDATION… —: {"section", "values" (the secrets left out), "secrets" (whether each
-    is saved)}."""
+    is saved)}.\f
+
+    Args:
+        section: The section, as settings.toml names it.
+
+    Returns:
+        What ``SectionShown`` says.
+
+    Raises:
+        HTTPException: 404 a config, or its file, that is not there; 422 a setting that can't be; 400 a file that can't be read; 500 the folder could not be opened.
+    """
     try:
         return SectionShown.of(service.section(section))
     except UnknownSetting:
@@ -152,7 +257,18 @@ def get_section(section: str, service: Service) -> SectionShown:
 @router.put("/sections/{section}", response_model=SectionShown)
 def save_section(section: str, values: dict[str, Any], service: Service) -> SectionShown:
     """Changes the settings of one section that the body names — the rest stays. A secret left blank keeps the saved one. A setting that is not one
-    is a 404; a value it does not take, a 422 that names it."""
+    is a 404; a value it does not take, a 422 that names it.\f
+
+    Args:
+        section: The section, as settings.toml names it.
+        values: The settings of the section to change, by name.
+
+    Returns:
+        What ``SectionShown`` says.
+
+    Raises:
+        HTTPException: 404 a config, or its file, that is not there; 422 a setting that can't be; 400 a file that can't be read; 500 the folder could not be opened.
+    """
     try:
         return SectionShown.of(service.save_section(section, values))
     except UnknownSetting as exc:

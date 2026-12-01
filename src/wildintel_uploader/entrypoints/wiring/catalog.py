@@ -24,13 +24,30 @@ from wildintel_uploader.entrypoints import wiring as w   # the other factories, 
 
 
 def catalog_of(collections_dir: Path) -> CatalogService:
-    """The catalog of a collections folder, with the settings of the app."""
+    """The catalog of a collections folder, with the settings of the app.
+
+    Args:
+        collections_dir: The collections folder.
+
+    Returns:
+        The catalog.
+    """
     return build_catalog(collections_dir, w.build_settings())
 
 
 def build_catalog(collections_dir: Path, settings: SettingsService, clock: Clock | None = None, repository: CatalogRepository | None = None) -> CatalogService:
     """The catalog of a collections folder — the one of the settings, or one a caller of before names —, taking what versions before left in the
-    settings through their module. Its records are kept in `repository`, or — none given — where the settings say (see catalog_repository)."""
+    settings through their module. Its records are kept in `repository`, or — none given — where the settings say (see catalog_repository).
+
+    Args:
+        collections_dir: The collections folder.
+        settings: The settings.
+        clock: Gives the instant; None for the system's.
+        repository: Where the records are kept; None for where the settings say.
+
+    Returns:
+        The catalog.
+    """
     store = storage.open_store(collections_dir)
     kept = repository or catalog_repository(collections_dir, settings)
     visits = VisitsAsKept(store, lambda: kept)   # the visits as they are kept, told with the catalog's own records: the catalog needs not the visits
@@ -40,7 +57,15 @@ def build_catalog(collections_dir: Path, settings: SettingsService, clock: Clock
 
 
 def catalog_record_store(collections_dir: Path, settings: SettingsService | None = None) -> CatalogRecordStore:
-    """The records of the catalog of a collections folder as they are kept, round its rules — for a backup only."""
+    """The records of the catalog of a collections folder as they are kept, round its rules — for a backup only.
+
+    Args:
+        collections_dir: The collections folder.
+        settings: The settings; None for those of the app.
+
+    Returns:
+        The records.
+    """
     settings = settings or w.build_settings()
     kept = catalog_repository(collections_dir, settings)
     catalog = build_catalog(collections_dir, settings, repository=kept)
@@ -49,7 +74,17 @@ def catalog_record_store(collections_dir: Path, settings: SettingsService | None
 
 def catalog_repository(collections_dir: Path, settings: SettingsService, kind: str | None = None, database: Path | None = None) -> CatalogRepository:
     """Where the catalog is kept, as the settings say (DATA.catalog_storage, DATA.catalog_database) — asked of their module —, or as `kind` and
-    `database` say: "json", the files of the collections folder; "sqlite", a database (SqlCatalogRepository)."""
+    `database` say: "json", the files of the collections folder; "sqlite", a database (SqlCatalogRepository).
+
+    Args:
+        collections_dir: The collections folder.
+        settings: The settings.
+        kind: ``json`` or ``sqlite``; None for what the settings say.
+        database: The database, for sqlite; None for the one the settings say.
+
+    Returns:
+        The repository.
+    """
     places = settings.places()
     if (kind or places.catalog_storage) == "sqlite":
         return SqlCatalogRepository(sqlite_engine(database or places.catalog_database))
@@ -61,10 +96,24 @@ class CatalogProvider(Provider):
 
     @provide(scope=Scope.APP)
     def clock(self) -> Clock:
+        """The clock of the catalog.
+
+        Returns:
+            The system's clock.
+        """
         return SystemClock()
 
     @provide(scope=Scope.REQUEST)
     def service(self, settings: SettingsService, clock: Clock) -> CatalogService:
+        """The catalog of a request.
+
+        Args:
+            settings: The settings.
+            clock: The clock.
+
+        Returns:
+            The catalog.
+        """
         return build_catalog(w.catalog_collections_dir(), settings, clock)
 
     # each part of the contract, for whoever needs only that one: the same catalog of the request

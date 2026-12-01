@@ -20,6 +20,17 @@ class FolderPickerUnavailable(RuntimeError):
 
 
 def _pick_linux(title: str) -> str | None:
+    """The folder chosen with zenity or kdialog.
+
+    Args:
+        title: The title of the dialog.
+
+    Returns:
+        The folder, or None when it was cancelled.
+
+    Raises:
+        FolderPickerUnavailable: Neither is there.
+    """
     if shutil.which("zenity"):
         cmd = ["zenity", "--file-selection", "--directory", f"--title={title}"]
     elif shutil.which("kdialog"):
@@ -33,12 +44,28 @@ def _pick_linux(title: str) -> str | None:
 
 
 def _pick_macos(title: str) -> str | None:
+    """The folder chosen with AppleScript.
+
+    Args:
+        title: The title of the dialog.
+
+    Returns:
+        The folder, or None when it was cancelled.
+    """
     script = f'POSIX path of (choose folder with prompt "{title}")'
     result = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, check=False)
     return result.stdout.strip() or None if result.returncode == 0 else None
 
 
 def _pick_windows(title: str) -> str | None:
+    """The folder chosen with PowerShell.
+
+    Args:
+        title: The title of the dialog.
+
+    Returns:
+        The folder, or None when it was cancelled.
+    """
     script = (
         "Add-Type -AssemblyName System.Windows.Forms | Out-Null; "
         "$f = New-Object System.Windows.Forms.FolderBrowserDialog; "
@@ -52,6 +79,18 @@ def _pick_windows(title: str) -> str | None:
 
 
 def _pick_file_linux(title: str, extension: str) -> str | None:
+    """The file chosen with zenity or kdialog.
+
+    Args:
+        title: The title of the dialog.
+        extension: The extension of the files offered.
+
+    Returns:
+        The file, or None when it was cancelled.
+
+    Raises:
+        FolderPickerUnavailable: Neither is there.
+    """
     if shutil.which("zenity"):
         cmd = ["zenity", "--file-selection", f"--title={title}", f"--file-filter=*.{extension}"]
     elif shutil.which("kdialog"):
@@ -63,12 +102,30 @@ def _pick_file_linux(title: str, extension: str) -> str | None:
 
 
 def _pick_file_macos(title: str, extension: str) -> str | None:
+    """The file chosen with AppleScript.
+
+    Args:
+        title: The title of the dialog.
+        extension: The extension of the files offered.
+
+    Returns:
+        The file, or None when it was cancelled.
+    """
     script = f'POSIX path of (choose file with prompt "{title}" of type {{"{extension}"}})'
     result = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, check=False)
     return result.stdout.strip() or None if result.returncode == 0 else None
 
 
 def _pick_file_windows(title: str, extension: str) -> str | None:
+    """The file chosen with PowerShell.
+
+    Args:
+        title: The title of the dialog.
+        extension: The extension of the files offered.
+
+    Returns:
+        The file, or None when it was cancelled.
+    """
     script = (
         "Add-Type -AssemblyName System.Windows.Forms | Out-Null; "
         "$f = New-Object System.Windows.Forms.OpenFileDialog; "
@@ -83,6 +140,10 @@ def _pick_file_windows(title: str, extension: str) -> str | None:
 
 def pick_file(title: str = "Select a file", extension: str = "zip") -> str | None:
     """The file the user picked (of this extension), or None if the dialog was cancelled.
+
+    Args:
+        title: The title of the dialog.
+        extension: The extension of the files offered.
 
     Raises:
         FolderPickerUnavailable: no native dialog tool is available — the caller should let the user type the path instead.
@@ -100,10 +161,11 @@ def pick_file(title: str = "Select a file", extension: str = "zip") -> str | Non
 def pick_folder(title: str = "Select a folder") -> str | None:
     """The folder the user picked, or None if the dialog was cancelled.
 
+    Args:
+        title: The title of the dialog.
+
     Raises:
-        FolderPickerUnavailable: no native dialog tool is available on this
-            platform/machine — the caller should let the user type the path
-            instead.
+        FolderPickerUnavailable: no native dialog tool is available on this platform/machine — the caller should let the user type the path instead.
     """
     system = platform.system()
     if system == "Linux":

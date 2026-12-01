@@ -26,6 +26,14 @@ app = typer.Typer(
 
 
 def _show_version(value: bool) -> None:
+    """Shows the version and ends, for ``--version``.
+
+    Args:
+        value: Whether ``--version`` was given.
+
+    Raises:
+        typer.Exit: It was.
+    """
     if value:
         console.print(current_version())
         raise typer.Exit()
@@ -36,6 +44,12 @@ def main(
     verbose: Annotated[bool, typer.Option("--verbose", "-v", help="Show the log's messages as it works.")] = False,
     version: Annotated[bool, typer.Option("--version", help="Show the version and exit.", is_eager=True, callback=_show_version)] = False,
 ) -> None:
+    """Sets up the log of every command: on the screen at WARNING, or DEBUG with ``--verbose``.\f
+
+    Args:
+        verbose: Show the log's messages as it works.
+        version: Show the version and exit.
+    """
     wiring.app_log().configure(console_level="DEBUG" if verbose else "WARNING")
 
 
@@ -49,4 +63,5 @@ app.add_typer(statistics_app, name="statistics")        # the deployments
 
 
 def run() -> None:
+    """Runs the command line: the script ``wildintel-uploader``."""
     app()

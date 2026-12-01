@@ -31,7 +31,14 @@ from wildintel_uploader.entrypoints import wiring as w   # the other factories, 
 
 def build_deployments(settings: SettingsService | None = None) -> DeploymentsService:
     """The deployments: the memory cards, the collections folder, the import, the revisions, the photos and the wizard's sessions over their
-    adapters, with the visits and the preprocessing through their contracts."""
+    adapters, with the visits and the preprocessing through their contracts.
+
+    Args:
+        settings: The settings; None for those of the app.
+
+    Returns:
+        The service.
+    """
     settings = settings or w.build_settings()
     return DeploymentsUseCases(CardCopying(CardOnDisk(), CopiesInTemp()), DeploymentFolders(lambda: config.collections_dir(), w.catalog_of, sealing), revision_statistics(),
                                DeploymentPhotos(PhotosOnDisk(lambda: config.collections_dir())), visits=w.build_visits(settings=settings),
@@ -40,25 +47,41 @@ def build_deployments(settings: SettingsService | None = None) -> DeploymentsSer
 
 
 def importing() -> Importing:
-    """Bringing a folder of images into a collection of the collections folder of the settings: the images through modules.fileinfo, then sealed."""
+    """Bringing a folder of images into a collection of the collections folder of the settings: the images through modules.fileinfo, then sealed.
+
+    Returns:
+        The import.
+    """
     return Importing(ImportFolderOnDisk(lambda: config.collections_dir()), w.file_info, sealing,
                      exif_fields=lambda: config.load_settings().VALIDATION.exif_fields)
 
 
 def sealing() -> Sealing:
-    """The seal of the deployments: the checks the settings turn on, the prevalidation's and the postvalidation's through their contracts."""
+    """The seal of the deployments: the checks the settings turn on, the prevalidation's and the postvalidation's through their contracts.
+
+    Returns:
+        The seal.
+    """
     return Sealing(DeploymentSealFolder(), ChecksInUse(w.section("VALIDATION"), w.section("POSTVALIDATION")), prevalidation=w.build_prevalidation, postvalidation=w.build_postvalidation,
                    catalog_of=w.catalog_of, revisions_of=lambda root: RevisionStatistics(RevisionFoldersOnDisk(lambda: root, w.file_info), StatisticsInUse(w.section("POSTVALIDATION"))))
 
 
 def repairing() -> Repairing:
-    """Repairing the deployments kept in the collections folder of the settings: sealed again, reported, the catalog through its contract."""
+    """Repairing the deployments kept in the collections folder of the settings: sealed again, reported, the catalog through its contract.
+
+    Returns:
+        The repair.
+    """
     return Repairing(RepairFolderOnDisk(lambda: config.collections_dir(), w.file_info), sealing, w.build_reports, lambda: w.catalog_of(config.collections_dir()),
                      lambda: config.load_settings().PREPROCESSING.model_dump())
 
 
 def revision_statistics() -> RevisionStatistics:
-    """The statistics of the deployments kept in the collections folder of the settings, as POSTVALIDATION says."""
+    """The statistics of the deployments kept in the collections folder of the settings, as POSTVALIDATION says.
+
+    Returns:
+        The statistics.
+    """
     return RevisionStatistics(RevisionFoldersOnDisk(lambda: config.collections_dir(), w.file_info), StatisticsInUse(w.section("POSTVALIDATION")))
 
 
@@ -67,6 +90,14 @@ class DeploymentsProvider(Provider):
 
     @provide(scope=Scope.REQUEST)
     def service(self, settings: SettingsService) -> DeploymentsService:
+        """The deployments of a request.
+
+        Args:
+            settings: The settings.
+
+        Returns:
+            The service.
+        """
         return build_deployments(settings)
 
     # each part of the contract, for whoever needs only that one: the same service of the request

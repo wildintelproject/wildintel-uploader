@@ -43,4 +43,5 @@ class CheckForUpdateAnswer(Answer):
 
 
 class VersionAnswer(Answer):
+    """What GET /api/version answers: ``current``, the version of the app."""
     current: str

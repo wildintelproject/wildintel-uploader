@@ -23,7 +23,11 @@ _container: Container | None = None
 
 
 def container() -> Container:
-    """The container of the command line: made the first time a command asks, closed when the program ends."""
+    """The container of the command line: made the first time a command asks, closed when the program ends.
+
+    Returns:
+        The container.
+    """
     global _container
     if _container is None:
         _container = wiring.make_app_container()
@@ -32,4 +36,12 @@ def container() -> Container:
 
 
 def inject(func: Callable[..., T]) -> Callable[..., T]:
+    """A command with what it asks of Dishka (``FromDishka[…]``) given by the container of the command line — and left out of its options.
+
+    Args:
+        func: The command.
+
+    Returns:
+        The command, wrapped.
+    """
     return wrap_injection(func=func, container_getter=lambda _args, _kwargs: container(), remove_depends=True, is_async=False, manage_scope=True)

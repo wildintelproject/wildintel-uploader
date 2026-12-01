@@ -24,6 +24,14 @@ settings_app.add_typer(log_app, name="log")
 
 
 def _shown(setting: ShownSetting) -> str:
+    """A setting as ``config show`` shows it.
+
+    Args:
+        setting: The setting.
+
+    Returns:
+        Its value; ``(saved)`` or ``(not set)`` for a secret, ``—`` for none.
+    """
     if setting.secret:
         return "(saved)" if setting.saved else "(not set)"
     if setting.value is None:
@@ -39,7 +47,14 @@ def _shown(setting: ShownSetting) -> str:
 @inject
 def show(service: FromDishka[SettingsService],
          section: Annotated[Optional[str], typer.Argument(help="Only this section — GENERAL, TRAPPER, AGOUTI, EPICOLLECT5, VALIDATION…")] = None) -> None:
-    """Show the settings (the passwords and the secrets never shown)."""
+    """Show the settings (the passwords and the secrets never shown).\f
+
+    Args:
+        section: Only this section — GENERAL, TRAPPER, AGOUTI, EPICOLLECT5, VALIDATION…
+
+    Raises:
+        typer.Exit: What it was asked can't be done — the message said, exit code 1.
+    """
     shown = service.shown_settings()
     if section is not None:
         wanted = section.upper()
@@ -76,7 +91,15 @@ def set_(
     key: Annotated[str, typer.Argument(help="SECTION.field — e.g. TRAPPER.base_url, TRAPPER.user_password, DATA.dir.")],
     value: Annotated[Optional[str], typer.Argument(help="The new value — asked for (hidden for a password or a secret) if left out.")] = None,
 ) -> None:
-    """Change one setting."""
+    """Change one setting.\f
+
+    Args:
+        key: SECTION.field — e.g. TRAPPER.base_url, TRAPPER.user_password, DATA.dir.
+        value: The new value — asked for (hidden for a password or a secret) if left out.
+
+    Raises:
+        typer.Exit: What it was asked can't be done — the message said, exit code 1.
+    """
     if value is None:
         value = typer.prompt(key, hide_input=service.is_secret(key))
     try:
@@ -91,6 +114,11 @@ def set_(
 # ── the configs ──
 
 def _configs_table(configs) -> None:
+    """Shows the configs as a table, the one in use marked.
+
+    Args:
+        configs: The configs.
+    """
     table = Table(show_header=True, box=None, padding=(0, 2))
     for column in ("", "Id", "Name", "File"):
         table.add_column(column)
@@ -109,7 +137,14 @@ def configs_list(service: FromDishka[SettingsService]) -> None:
 @configs_app.command("create")
 @inject
 def configs_create(service: FromDishka[SettingsService], name: Annotated[str, typer.Argument(help="Its name — its id is made from it.")]) -> None:
-    """A new config with the default settings. It doesn't become the one in use."""
+    """A new config with the default settings. It doesn't become the one in use.\f
+
+    Args:
+        name: Its name — its id is made from it.
+
+    Raises:
+        typer.Exit: What it was asked can't be done — the message said, exit code 1.
+    """
     try:
         _configs_table(service.create_config(name))
     except ValueError as exc:
@@ -119,7 +154,14 @@ def configs_create(service: FromDishka[SettingsService], name: Annotated[str, ty
 @configs_app.command("use")
 @inject
 def configs_use(service: FromDishka[SettingsService], config_id: Annotated[str, typer.Argument(help="The id of the config, as `config configs list` shows it.")]) -> None:
-    """From now on the app — web and command line — reads and saves that config."""
+    """From now on the app — web and command line — reads and saves that config.\f
+
+    Args:
+        config_id: The id of the config, as `config configs list` shows it.
+
+    Raises:
+        typer.Exit: What it was asked can't be done — the message said, exit code 1.
+    """
     try:
         _configs_table(service.activate_config(config_id))
     except UnknownConfig:
@@ -151,7 +193,11 @@ def general(service: FromDishka[SettingsService]) -> None:
 @log_app.command("path")
 @inject
 def log_path(service: FromDishka[SettingsService]) -> None:
-    """Where the log file is — to attach it to a bug report."""
+    """Where the log file is — to attach it to a bug report.\f
+
+    Raises:
+        typer.Exit: What it was asked can't be done — the message said, exit code 1.
+    """
     try:
         console.print(str(service.log_file()))
     except NoLogFile:
@@ -161,7 +207,14 @@ def log_path(service: FromDishka[SettingsService]) -> None:
 @log_app.command("clear")
 @inject
 def log_clear(service: FromDishka[SettingsService], yes: Annotated[bool, typer.Option("--yes", "-y", help="Don't ask.")] = False) -> None:
-    """Deletes the log file and its older copies. Logging goes on, into a new one."""
+    """Deletes the log file and its older copies. Logging goes on, into a new one.\f
+
+    Args:
+        yes: Don't ask.
+
+    Raises:
+        typer.Exit: What it was asked can't be done — the message said, exit code 1.
+    """
     if not yes and not typer.confirm("Delete the log file and its older copies? This can't be undone"):
         raise typer.Exit()
     deleted = service.clear_log()

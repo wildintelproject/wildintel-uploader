@@ -7,4 +7,7 @@ from pydantic import BaseModel, ConfigDict
 
 
 class Answer(BaseModel):
+    """What the answers of the web API are made of: the schema of an answer says the keys it has and the kind of each, which the OpenAPI
+    shows. A key it leaves out stays out, and one it holds that its schema does not say yet is passed on as it is (``extra="allow"``).
+    """
     model_config = ConfigDict(extra="allow", populate_by_name=True)

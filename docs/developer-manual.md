@@ -223,11 +223,9 @@ contract named there.
 the one place that puts them together — a factory for each context (settings, catalog, files, deployments, visits, uploaders, backup) —:
 `build_<module>()` chooses each adapter and gives each module the contracts of the others it uses, and
 the Dishka providers there give them to the entry points (`FromDishka[CatalogService]` in a router, `@inject` in a command). **A module never
-imports the entry points**: what it needs comes in. An adapter that is a class is given it when it is made (`StoredVisits(store, visits)`,
-`TrapperClient(settings)`). An adapter that is still a function of the code of before has no constructor: its module says what it needs in
-`infrastructure/plugs.py` — `catalog_of`, `visits_of`, `file_info`, `config` (the settings as `settings.toml` keeps them)… —, each a
-`shared.plugs.Plug` typed with a contract, and `wiring.plug_the_modules()` plugs into each what it is when the app is put together. A test patches
-what is plugged in (`entrypoints.config`), never the plug, which refuses it.
+imports the entry points**: what it needs comes in. Every adapter is a class, given what it needs when it is made in `entrypoints/wiring/`
+(`StoredVisits(kept)`, `TrapperClient(trapper, keep_account, site)`) — a section of the settings or a folder is given as a function, asked each
+time, so that a change of the settings is seen at once. A test patches what `entrypoints.config` gives, never an adapter.
 
 **Settings by module.** A module with settings says which sections it owns, as data: `domain/settings.py` ends with
 `SECTIONS = (Section("VALIDATION", "validation", 70, ValidationSettings),)` (the dataclass, with its rules) and `infrastructure/settings.py` with
@@ -283,13 +281,16 @@ abstraction**, `shared/storage`: today they are JSON files in the collections fo
 - What is not a record stays a file of the collections folder: the images and what is written beside them (`deployment.json`, `images.json`, the logs of a collection…).
   Nor the settings (`settings.toml`), which have their own place.
 - The settings choose the backend: `DATA.storage` (`json` by default), read the first time it is needed and applied again when the settings are saved.
+- **The catalog** (the research projects, their locations, cameras, SD cards and roles, and the people) goes through a port of its own,
+  `CatalogRepository`: `StoreCatalogRepository` keeps it in this layer, `SqlCatalogRepository` in a database — `DATA.catalog_storage`, see below.
+  How it is kept, and what it refuses, is in the [README of modules/catalog](https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/catalog/README.md).
 
-- **The records point to each other by internal id** (`shared/ids.py`). Every record that others refer to has an `id` — a UUID the app generates (`ids.new_id`); a record kept before the ids existed gets one made from what called it (`ids.legacy_id`, the same one everywhere) the first time it is read, and keeps it. A visit is **kept** with `location_ref`, `camera_ref`, `sd_ref`, `trapper_refs` and `setup_by_ref`, and **told** with what they are called (`modules/visits/infrastructure/kept_visits.py`: `_kept` and `_told`, as with the instant `when`); a role is kept with `trapper_ref`; an unknown visit with `location_ref`. What is not registered (a card nobody has) is kept as it was said and linked when it is. A backup says the visits and the roles by name, so it is restored where the ids are others. What the page sends back for an item — its `id` — tells it from a new one, so a rename is not a deletion plus an addition; an id the page makes up is not taken.
+- **The records point to each other by internal id** (`shared/ids.py`). Every record that others refer to has an `id` — a UUID the app generates (`ids.new_id`); a record kept before the ids existed gets one made from what called it (`ids.legacy_id`, the same one everywhere) the first time it is read, and keeps it. A visit is **kept** with `location_ref`, `camera_ref`, `sd_ref`, `trapper_refs` and `setup_by_ref`, and **told** with what they are called (`modules/visits/domain/references.py`: `as_kept` and `as_told`, as with the instant `when`); a role is kept with `trapper_ref`; an unknown visit with `location_ref`. What is not registered (a card nobody has) is kept as it was said and linked when it is. A backup says the visits and the roles by name, so it is restored where the ids are others. What the page sends back for an item — its `id` — tells it from a new one, so a rename is not a deletion plus an addition; an id the page makes up is not taken.
 - **Nothing is deleted for good**: a record that is removed gets `deleted_at` (`shared/audit.py`) and is no longer listed; it comes back when it is added again. `ProjectStore.delete_project` is a purge the app does not use.
 - **The trappers** are global records (`ProjectStore.read_global` / `write_global`, `trappers.json` beside the projects): the people belong to no research project. Those an earlier version kept in the settings are moved to the store the first time they are asked for.
 - **What is not in the layer yet.** With a database, *all* the information should go to it, except the images. For now the layer has the records of the research projects and the trappers; the metadata of collections and deployments (`deployment.json`, `images.json`…) and the settings themselves (which say where the records are, so they stay a file) are not through it. The reports and the sessions stay files, for now.
 
-  **Not planned for now** — it has no effect until a database is used, and that is not foreseen. What was decided for when it is, so it is not lost: the metadata of collections and deployments would be *documents* of the store (by research project, collection, deployment and name; the JSON backend would keep them in the same files and paths as now, so nothing would be migrated); the modules that read them (`seal_service`, `repair_service`, `preprocessing_service`, `trapper_upload_service`, `statistics_service`, `sync_service`, the corrections of `timefix`, the folders of `backup`) would be converted one by one, from paths to those names. The CSV logs of a collection (`FileTimestampLog`, `FieldworkLog`) and the packages to upload stay files: they are what `wildintel-tools` and TRAPPER ask for. **The seal is made over the content of the documents**, not over their files: `deployment.json` is hashed as `json.dumps(document, indent=2, ensure_ascii=False)`, which is what its file holds today, so the seals already made still verify.
+  **Not planned for now** — it has no effect until a database is used, and that is not foreseen. What was decided for when it is, so it is not lost: the metadata of collections and deployments would be *documents* of the store (by research project, collection, deployment and name; the JSON backend would keep them in the same files and paths as now, so nothing would be migrated); the modules that read them (the seal, the repair and the statistics of `deployments`, the `preprocessing`, the upload and the sync of `uploaders`, the corrections of `timefix`, the folders of `backup`) would be converted one by one, from paths to those names. The CSV logs of a collection (`FileTimestampLog`, `FieldworkLog`) and the packages to upload stay files: they are what `wildintel-tools` and TRAPPER ask for. **The seal is made over the content of the documents**, not over their files: `deployment.json` is hashed as `json.dumps(document, indent=2, ensure_ascii=False)`, which is what its file holds today, so the seals already made still verify.
 
 To keep the records somewhere else — a database, say — **add a backend**; nothing else is touched:
 
@@ -342,7 +343,7 @@ cache: it can be deleted at any time, and when it cannot be opened it is as if i
 tests point the cache folder to their throwaway home and clear it before each test (`conftest.py`).
 
 **Read ahead.** Scanning a folder (`POST /scan-folder`) also starts reading its images' EXIF in a background thread
-(`deployment_import_service.prefetch_metadata` → `FileInfoService.prefetch`), with the extra fields of
+(`DeploymentsScanning.scan_folder` → `Importing.prefetch` → `FileInfoService.prefetch`), with the extra fields of
 `VALIDATION.exif_fields`: while the user chooses the checks, ExifTool is already reading. Only one ExifTool reading runs
 at a time (a lock of `FileInfoUseCases`): a step that asks while the reading ahead is under way waits for it and then finds
 its result, rather than reading the same images again. Nothing is read ahead without ExifTool. The tests turn it off
@@ -351,8 +352,9 @@ its result, rather than reading the same images again. Nothing is read ahead wit
 ### Scan and guess
 
 `scan_folder` only counts — files, and images by extension — and never opens an image, so it is instant. What the
-images say of the deployment is `guess_details`: the earliest and latest capture date (Pillow, on `GENERAL.workers`
-threads) and the camera (one ExifTool run), the camera only when every image agrees. The wizard calls it when the
+images say of the deployment is `guess_details`: the earliest and latest capture date and the camera, read through modules.fileinfo
+(ExifTool, all the images in one run — Pillow only when there is no ExifTool — and remembered), the camera only when every image agrees.
+`scan_folder` starts that reading in the background as soon as a folder with images is scanned. The wizard calls it when the
 details step opens and fills in the fields that are still empty; the session wizard does it for each deployment, one at
 a time, skipping the dates a timestamp log already gave. The checks that need the same data (the validation) read it
 themselves.
@@ -361,16 +363,17 @@ themselves.
 
 The wizard imports in two steps, so the preprocessing is a step like the validations:
 
-- `POST /api/deployment-import/preprocess` — `preprocessing_service.preprocess_stream(..., consolidate=False)`: copies, renames,
-  resizes and tags the images into `collections/<RP>/<R0003>/<deployment id>`, writes `images.json` and `preprocessing.json`
-  and the report, and stops. The deployment is **pending**: it has a `preprocessing.json` and no `seal.json`
-  (`deployment_import_service.is_pending`), so running it again redoes the folder, and it doesn't count as already kept.
-- `POST /api/deployment-import/consolidate` — `preprocessing_service.consolidate_stream`: writes `deployment.json` and seals it
-  (`sealing`, `done`), reading what the seal needs (originals, source hashes, options) from `preprocessing.json`. A sealed
-  deployment is refused (`already consolidated`), and so is one never preprocessed.
+- `POST /api/deployment-import/preprocess` — `DeploymentsImporting.import_local(..., consolidate=False)`, which hands the images to
+  `PreprocessingService.preprocess` (modules.preprocessing): it copies, renames, resizes and tags them into
+  `<collections folder>/<RP>/<R0003>/<deployment id>`, writes `images.json` and `preprocessing.json` and the report, and stops. The
+  deployment is **pending**: it has a `preprocessing.json` and no `seal.json` (`domain/imports.py`, `is_pending`), so running it again redoes
+  the folder, and it doesn't count as already kept.
+- `POST /api/deployment-import/consolidate` — `DeploymentsImporting.consolidate` (`PreprocessingService.consolidate`): writes
+  `deployment.json` and seals it (`sealing`, `done`), reading what the seal needs (originals, source hashes, options) from
+  `preprocessing.json`. A sealed deployment is refused (`already consolidated`), and so is one never preprocessed.
 - `POST /api/deployment-import/import-local` does both at once — the two wizards no longer use it: both prepare, let the result be reviewed, then
-  save —, or, without preprocessing options,
-  `deployment_import_service.import_local_stream` (a plain copy). It yields:
+  save —, or, without preprocessing options, a plain copy (`Importing.copy_as_it_is`). Before any image is touched, a deployment that no
+  visit of its research project says is refused. It yields:
 
 | Event | |
 |---|---|
@@ -384,26 +387,27 @@ The wizard's import does **not** talk to TRAPPER: the deployment is registered w
 **uploaded**. `/api/deployment-import/import` — copy, then register it through TRAPPER's classic
 deployment form — is the command line's flow.
 
-The **timezone** is read from the location, in the research project's `locations.json`
-(the location's time, from the catalog), never from the request: `import-local` refuses a location
+The **timezone** is read from the location — the location's time, from the catalog —, never from the request: `import-local` refuses a location
 with none. This is deliberate — see the [user manual](user-manual.md#23-locations).
 
 ### Reports
 
-`report_service` turns the results the checks already return into one JSON shape:
+modules.reports (`reports/domain/report.py`) turns the results the checks already return into one JSON shape:
 
 ```json
 {"id": "20261006-094512_validation_R0003-DONA_01", "kind": "validation", "title": "…", "created_at": "…",
  "source_dir": "…", "deployment_id": null, "parameters": {…}, "checked": 241,
  "checks": {"duplicates": {"label": "Duplicate images", "scope": "images", "ok": 239, "failed": 2}},
- "totals": {"entries": 965, "ok": 963, "failed": 2},
+ "totals": {"entries": 965, "ok": 963, "failed": 2, "images_with_issues": 2},
  "entries": [{"identifier": "IMG_0087.JPG", "check": "duplicates", "status": "failed", "message": "same content as …"}]}
 ```
 
 An entry is one check of one image (its path in the source folder) or of the deployment (`"(deployment)"`); a check that
-looks at every image has an entry for each, the passed ones too. `validation_report`, `postvalidation_report` and
-`preprocessing_report` build it; `save` writes it atomically and returns its id (the file's name, which is all
-`read` and `delete` accept — never a path).
+looks at every image has an entry for each, the passed ones too. `validation_report`, `postvalidation_report`, `preprocessing_report`,
+`repair_report`, `upload_report` and `visits_import_report` build it (a `ReportBuilder`); the other modules keep theirs through the contract,
+`ReportsService.save_validation`, `save_postvalidation`… — each writes it atomically and returns its id (the file's name, which is all `read`
+and `delete` accept — never a path). It is downloaded as JSON or CSV (`as_file`). See the
+[README of modules/reports](https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/reports/README.md).
 
 They are made where the work is: `/deployment-import/validate-images` and `/validate-deployment` add `report_id` to
 their answer, and the import's `done` event carries the preprocessing's. A report that can't be written is logged and
@@ -415,27 +419,33 @@ The validation step is a dashboard: `ValidationDashboard` (header, figures, and 
 `CheckTable`'s `outcome` columns, and `CheckFailures` — the failures of one check with their thumbnails
 (`api.reportImageUrl`), search, filter, sort, a grid or a list, pages and the details of an image.
 
-To report a new check, add its entries where the report is built (`report_service`) — see [Adding a check](#7-adding-a-check).
+To report a new check, add its entries where the report is built (`reports/domain/report.py`) — see [Adding a check](#7-adding-a-check).
 
 ### The deployment's files
+
+How a deployment is kept on disk, which file says what, and the states it goes through (pending, valid, broken, unsealed, synced) are in
+the [README of modules/deployments](https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/deployments/README.md#a-deployment-on-disk).
+What each file holds:
 
 | File | Written by | Content |
 |---|---|---|
 | `deployment.json` | `deployments/infrastructure/collections.py`: `write_deployment_metadata` | A `DeploymentFields`. |
 | `images.json` | `deployments/infrastructure/collections.py`: `write_images_file` | `{deployment_id, source, image_count, first, last, images: [{name, local_time, source, extra}]}`. `source` is `local` or `trapper`; `extra` holds what each source knows. `local_time` is the camera's wall clock — what the statistics read. |
-| `preprocessing.json` | `preprocessing_service` | `{options, images: […]}`: per image its original name, name, capture date and where it came from, and `source_hash` / `hash` / `final_hash`. **Its presence is what "preprocessed" means** to the upload. |
-| `seal.json` | `seal_service.seal` | Per image and for the deployment, which checks passed; `sha256` of the images and of `deployment.json`; `seal`, the hash of all of it. `seal_service.verify` recomputes and reports `valid`, `broken` (with what `changed`, is `missing`, was `added`) or `none`. |
-| `upload.json` | `trapper_upload_service` | `{uploaded_at, research_project_pk, classification_project_pk, collection, …}`. |
+| `preprocessing.json` | modules.preprocessing: `CollectionFolders.write_log` | `{options, images: […]}`: per image its original name, name, capture date and where it came from, and `source_hash` / `hash` / `final_hash`. **Its presence is what "preprocessed" means** to the upload. |
+| `seal.json` | `deployments/application/seal.py`: `Sealing.seal`, as `deployments/domain/seal.py` says it | Per image and for the deployment, which checks passed; `sha256` of the images and of `deployment.json`; `seal`, the hash of all of it. `Sealing.verify` recomputes and reports `valid`, `broken` (with what `changed`, is `missing`, was `added`) or `none`. |
+| `statistics.json` | `deployments/infrastructure/revision_folders.py`: `keep_metrics` | The metrics of the deployment, kept while its `images.json` and the gap of a sequence are the same. |
+| `upload.json` | modules.uploaders: `DeploymentFolder.mark_uploaded` | `{uploaded_at, research_project_pk, classification_project_pk, collection, …}`. |
 
 A deployment whose `images.json` says `"source": "trapper"` was **synced**: its images were never
 here, and it isn't modified (`collections.is_synced`).
 
 ### The upload
 
-`trapper_upload_service.upload_stream` runs these steps, each a `{"type": "step", "step",
-"status": running|done|skipped, "message"}` event: `connect` → `classification` → `location` →
-`deployment` → `package` → `csv` → `upload` → `process` → `wait`, plus `upload_progress` while a
-file goes up and a final `done`. Three modes:
+`UploadersUpload.upload` (modules.uploaders: `application/upload.py`, `TrapperUploads.upload`; the rules in `domain/trapper.py`) runs
+these steps, each a `{"type": "step", "step", "status": running|done|skipped, "message"}` event: `connect` → `classification` → `uploader` →
+`location` → `deployment` → `check` → `package` → `csv` → `upload` → `process` → `wait`, plus `upload_progress` while a file goes up,
+`pack_progress` while the images are packed, and a final `done`. How each upload went is written down — a failure with why, taken away when it
+works —, for the dashboard to say it and a failed one to be tried again. Three modes:
 
 - `upload` — all of it;
 - `dry_run` — the same decisions, reading TRAPPER only (nothing created, sent or written);
@@ -451,34 +461,38 @@ are found ignoring case: TRAPPER keeps its ids in lower case, the collections fo
 
 ### Repair
 
-`repair_service.inspect` is the state of a deployment: *valid* is `seal_service.verify` saying so, nothing else. `repair_stream`
-rebuilds, in this order: the dates (`pre._camera_time` of every image — the camera's wall clock — then the period: the
-deployment's row in `<collection>_FileTimestampLog.csv` if there is one, else the `deployment.json` that is left, else the
-images; the log is only read, never written — #213), `deployment.json` (what is left + the location's record + the camera +
-the period, validated as `DeploymentFields`), `preprocessing.json` and `images.json` (one entry per image; the options are
-the old file's, else the settings' with the location's timezone), and `seal_service.seal(dest, dest, …, recovered=True)`,
-which runs the validation and postvalidation over the folder's own images. `report_service.repair_report` joins what it wrote,
-the seal's per-image results and `_preprocessing_problems` (names, size, XMP identifier, hash). A deployment synced from
-TRAPPER is refused. The routes are `POST /api/repair/collections`, `/inspect` and `/deployment` (the stream).
+`DeploymentsRepairing.inspect` (`deployments/application/repair.py`, `Repairing.inspection`) is the state of a deployment: *valid* is
+`Sealing.verify` saying so, nothing else (`deployments/domain/repair.py`, `inspection`). `Repairing.repair_stream` rebuilds, in this order:
+the dates (the EXIF date of every image — the camera's wall clock, one run of ExifTool for all of them — else when the file was last
+changed; then the period, `domain/repair.py`, `period`: the deployment's row in `<collection>_FileTimestampLog.csv` if there is one, else
+the `deployment.json` that is left, else the images; the log is only read, never written — #213), `deployment.json` (what is left + the
+location's record + the camera + the period, validated as `DeploymentFields`: `deployment_record`), `preprocessing.json` and `images.json`
+(one entry per image; the options are the old file's, else the settings' with the location's timezone: `options_of`), and
+`Sealing.seal(dest, dest, …, recovered=True)`, which runs the validation and postvalidation over the folder's own images.
+`ReportsService.save_repair` (modules.reports) joins what it wrote, the seal's per-image results and `preprocessing_problems` (names, size,
+XMP identifier, hash). A deployment synced from TRAPPER is refused. The events are `{"type": "step", …}` for `inspect`, `dates`,
+`deployment`, `preprocessing`, `images` and `seal`, and a last `done`. The routes are `POST /api/repair/collections`, `/inspect` and
+`/deployment` (the stream).
 
 ### Sync
 
-`sync_service.sync_stream` reads TRAPPER only. Collections are those of the classification project
+`UploadersSync.sync` (modules.uploaders: `application/sync.py`, `TrapperSync.sync`; the rules in `domain/sync.py`) reads TRAPPER only. Collections are those of the classification project
 whose name starts with `R`; a deployment goes to the one its id starts with
 (`R0003-DONA_01` → `R0003`); what the folder already has is kept; and `images.json` is built from the resources TRAPPER lists, in the location's
-timezone. The images are downloaded only with `download_images`: `trapper_service.list_deployment_media` lists the files through the
-classification project's media — the URL that carries the access token (`?rt=`), without which TRAPPER answers 404 — and
-`file_downloader` fetches them, `DOWNLOAD_WORKERS` at a time, each written as `*.part` and moved into place; an image the project doesn't
+timezone. The images are downloaded only with `download_images`: `TrapperSite.media` lists the files through the classification project's media — the
+URL that carries the access token (`?rt=`), without which TRAPPER answers 404 — and `TrapperSite.downloader` fetches them, `DOWNLOAD_WORKERS`
+at a time, each written as `*.part` and moved into place; an image the project doesn't
 hold is reported in `downloaded.not_held`. Deployments TRAPPER holds in a way that isn't a valid `DeploymentFields` are reported
 in `failed`, not raised.
 
 ### Sessions
 
-A **session** is one wizard run's own directory under `<Documents>/wildintel-uploader/sessions/<task_id>/`,
-holding a `session.json`, in the phases `scanned` → `selected` → `ready`
-(`modules/deployments/infrastructure/session_store.py`). Each writer merges its own section into what is on disk, writes
-atomically (`.tmp` then replace), and no phase erases another's. The session is offered back on
-start-up until the import reaches `done`, which discards it. Credentials never reach this module.
+A **session** is one wizard run's own directory under `<state folder>/sessions/<task_id>/` (`user_state_dir()`:
+`~/.local/state/wildintel-uploader/sessions` on Linux), holding a `session.json`, in the phases `scanned` → `selected` → `ready`
+(`deployments/domain/sessions.py`; on disk, `deployments/infrastructure/session_folder.py`). The task id is a UUID the app makes, and
+nothing else names a session. Each step merges its own section into what is kept, writes atomically (`.tmp` then replace), and no phase
+erases another's. The session is offered back on start-up until the import reaches `done`, which discards it; those an earlier version kept
+in `<Documents>/wildintel-uploader/sessions` are moved the first time the sessions are listed. Credentials never reach this module.
 
 ### Logging
 
@@ -581,13 +595,14 @@ bodies are JSON, and every `POST` that talks to TRAPPER takes optional `url`, `u
 | | `…/deployment` | **Streams** its repair. |
 | epicollect | `GET /epicollect/form` | The inputs of the project saved in the settings, flattened. |
 | | `POST /epicollect/test-connection` | Whether the project can be read with the values typed (saved or not). Saves nothing. |
-| | `POST /epicollect/entries` | The entries of a location (and revision), as the fields of a deployment through the mapping: `epicollect_service.find_entries`. |
+| | `POST /epicollect/entries` | The entries of a location (and revision), as the fields of a deployment through the mapping: `SourcesDeployments.location_entries` (modules.sources). |
 | sync | `POST /sync/collection-names` | The classification project's collections starting with `R`. |
 | | `…/collections` | **Streams** the sync. |
 
-Errors: `HTTPException` with a plain `detail`. The SDK's exceptions are mapped
-(`trapper.http_exc`): bad credentials → 401, forbidden → 403, not found → 404, connection or
-timeout → 502/504. The command line has its own `describe()` with the same wording.
+Errors: `HTTPException` with a plain `detail`. The SDK's exceptions are mapped to the errors of modules.uploaders
+(`infrastructure/trapper.py`, `as_uploader_error`), each with its status (`domain/models.py`): bad credentials → 401 (`NotAuthorized`),
+forbidden → 403 (`Forbidden`), not found → 404 (`NotThere`), connection or timeout → 502/504 (`Unreachable`, `TimedOut`); the routes turn
+them into the HTTP answer. The command line has its own `describe()` with the same wording.
 
 ## 7. Adding a check
 
@@ -601,11 +616,12 @@ A check is a class, and has a setting. To add, say, an image check `x`:
    the field to its format in `modules/prevalidation/infrastructure/settings.py` — the switch in the settings page — and to the page's list.
 3. **The API.** Add `"x"` to the `ImageCheck` literal in `modules/prevalidation/infrastructure/api_schemas.py` (or `DeploymentCheck` in the
    postvalidation's), so a request can ask for it.
-4. **The seal.** `seal_service.run_checks` turns the results into what `seal.json` records for each image — add what `x` found there, or the
-   seal will say `ok` for it.
+4. **The seal.** `Sealing.run_checks` (`modules/deployments/application/seal.py`) turns the results into what `seal.json` records for each image,
+   through `per_image_validations` of `modules/deployments/domain/seal.py` — add what `x` found there, or the seal will say `ok` for it.
 5. **The UI.** Add it to `IMAGE_CHECK_OPTIONS` (or `DEPLOYMENT_CHECK_OPTIONS`), its type in `types.ts`, and render its findings in
    `ValidationReport` (or `DeploymentCheckReport`).
-6. **The report.** Add its entries to the report of its phase in `report_service`, and its label to `LABELS`.
+6. **The report.** Add its entries to the report of its phase in `modules/reports/domain/report.py` (`validation_report` or
+   `postvalidation_report`), and its label to `LABELS`.
 7. **Tests** — the validator on its own, over a fake `FileInfoService` (see `tests/unit/prevalidation/test_prevalidation.py`) — and a line in the user
    manual's table of checks.
 
@@ -622,6 +638,14 @@ uv run wucli frontend lint
 postvalidation, prevalidation, preprocessing, reports, sources, timefix and visits — the visits with shapes of their own (a visit, a location, a camera… as
 `TypedDict`s of `domain.shapes`), the record of a deployment as `shared.deployment_record.DeploymentRecord`. Not yet: deployments,
 settings and uploaders. A module joins the list when mypy finds nothing in it.
+
+**Docstrings.** Every function and class says what it does — its first line —, then `Args:`, `Returns:`, `Raises:` and `Examples:` (Google
+style), without the types the annotations say already. The examples of plain Python are doctests (`>>>`), and they are run: each module has
+`tests/unit/<module>/test_<module>_examples.py`, the shared kernel `tests/unit/shared/test_shared_examples.py` and the entry points
+`tests/unit/app/test_entrypoints_examples.py`; what touches the disk or TRAPPER has an `Example::` that is only read. A contract is
+documented whole in its `domain/ports.py`, and what implements it says `See Port.method` and only what it adds. A route of the web API and a
+command keep their first line for the person — the OpenAPI shows it, and the help of the command — and put a form feed (`\f`) after it: what
+comes after is for the code only, and neither shows it.
 
 - **Backend** — `tests/unit/<module>/`, a folder for each module, `app/` for the whole app (the architecture, the routes) and `shared/` for
   the shared kernel: the use cases over ports in memory, or built for the test's collections folder by `tests/support/built.py`, and the

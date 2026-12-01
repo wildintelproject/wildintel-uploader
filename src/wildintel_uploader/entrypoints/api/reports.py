@@ -18,6 +18,17 @@ T = TypeVar("T")
 
 
 def _http(call: Callable[[], T]) -> T:
+    """Calls ``call`` and turns what the module refuses into the HTTP answer.
+
+    Args:
+        call: What the route does.
+
+    Returns:
+        What it returns.
+
+    Raises:
+        HTTPException: 404 a report, or an image of it, that is not there; 400 a format it is not had as.
+    """
     try:
         return call()
     except ReportMissing as exc:
@@ -28,30 +39,79 @@ def _http(call: Callable[[], T]) -> T:
 
 @router.get("", response_model=list[ListReportsItem], response_model_exclude_unset=True)
 def list_reports(reports: Reports) -> list[dict]:
-    """What each report says of itself, newest first."""
+    """What each report says of itself, newest first.\f
+
+    Returns:
+        What ``list[ListReportsItem]`` says.
+    """
     return reports.list()
 
 
 @router.get("/{report_id}", response_model=GetReportAnswer, response_model_exclude_unset=True)
 def get_report(report_id: str, reports: Reports) -> dict:
+    """A report, whole.\f
+
+    Args:
+        report_id: The report.
+
+    Returns:
+        What ``GetReportAnswer`` says.
+
+    Raises:
+        HTTPException: 404 a report, or an image of it, that is not there; 400 a format it is not had as.
+    """
     return _http(lambda: reports.read(report_id))
 
 
 @router.get("/{report_id}/download", response_model=None)
 def download_report(report_id: str, reports: Reports, format: str = "json") -> Response:
-    """The report as a file: its own JSON, or a CSV with a row per image and check."""
+    """The report as a file: its own JSON, or a CSV with a row per image and check.\f
+
+    Args:
+        report_id: The report.
+        format: ``json`` or ``csv``.
+
+    Returns:
+        The file.
+
+    Raises:
+        HTTPException: 404 a report, or an image of it, that is not there; 400 a format it is not had as.
+    """
     body, media_type = _http(lambda: reports.as_file(report_id, format))
     return Response(body, media_type=media_type, headers={"Content-Disposition": f'attachment; filename="{report_id}.{format}"'})
 
 
 @router.get("/{report_id}/image", response_model=None)
 def report_image(report_id: str, path: str, reports: Reports, size: str = "thumb") -> Response:
-    """An image the report lists, as a JPEG — a thumbnail, or (size=large) one to look at closely."""
+    """An image the report lists, as a JPEG — a thumbnail, or (size=large) one to look at closely.\f
+
+    Args:
+        report_id: The report.
+        path: The image, by its path in the folder of the report.
+        size: ``thumb`` (320 px) or ``large`` (1280 px).
+
+    Returns:
+        The file.
+
+    Raises:
+        HTTPException: 404 a report, or an image of it, that is not there; 400 a format it is not had as.
+    """
     body = _http(lambda: reports.image(report_id, path, size == "large"))
     return Response(body, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
 
 
 @router.delete("/{report_id}", response_model=DeleteReportAnswer, response_model_exclude_unset=True)
 def delete_report(report_id: str, reports: Reports) -> dict:
+    """Removes a report.\f
+
+    Args:
+        report_id: The report.
+
+    Returns:
+        What ``DeleteReportAnswer`` says.
+
+    Raises:
+        HTTPException: 404 a report, or an image of it, that is not there; 400 a format it is not had as.
+    """
     _http(lambda: reports.delete(report_id))
     return {"status": "ok"}

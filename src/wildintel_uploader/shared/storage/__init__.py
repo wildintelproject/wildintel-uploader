@@ -27,12 +27,21 @@ _selected: str | None = None
 
 
 def register(name: str, factory: Callable[[Path], ProjectStore]) -> None:
-    """Makes a backend available under `name`: `factory(collections folder)` gives its store."""
+    """Makes a backend available under `name`: `factory(collections folder)` gives its store.
+
+    Args:
+        name: Its name, as ``DATA.storage`` says it.
+        factory: Gives its store, for a collections folder.
+    """
     _FACTORIES[name] = factory
 
 
 def available() -> list[str]:
-    """The names of the backends that can be chosen."""
+    """The names of the backends that can be chosen.
+
+    Returns:
+        Their names, sorted.
+    """
     return sorted(_FACTORIES)
 
 
@@ -41,7 +50,11 @@ _in_use: Callable[[], str | None] = lambda: None   # noqa: E731 — what the set
 
 def use_settings(in_use: Callable[[], str | None]) -> None:
     """Where the backend the settings say is asked, when none is chosen — given where the app is put together (entrypoints.wiring), so that the
-    shared kernel never reaches for the settings itself."""
+    shared kernel never reaches for the settings itself.
+
+    Args:
+        in_use: Gives the backend the settings say, or None.
+    """
     global _in_use
     _in_use = in_use
 
@@ -49,8 +62,12 @@ def use_settings(in_use: Callable[[], str | None]) -> None:
 def configure(name: str | None = None) -> str:
     """Chooses the backend: `name`, or — with none — the one the settings say (`DATA.storage`). Returns it.
 
+    Args:
+        name: The backend; None for the one the settings say.
+
     Raises:
-        StorageError: there is no backend with that name."""
+        StorageError: there is no backend with that name.
+    """
     global _selected
     if name is None:
         name = _in_use()
@@ -62,10 +79,21 @@ def configure(name: str | None = None) -> str:
 
 
 def selected() -> str:
-    """The backend in use — the one the settings say, read the first time it is needed."""
+    """The backend in use — the one the settings say, read the first time it is needed.
+
+    Returns:
+        Its name.
+    """
     return _selected or configure()
 
 
 def open_store(root: Path) -> ProjectStore:
-    """The store of the records of the collections folder `root`, in the backend in use."""
+    """The store of the records of the collections folder `root`, in the backend in use.
+
+    Args:
+        root: The collections folder.
+
+    Returns:
+        The store.
+    """
     return _FACTORIES[selected()](root)

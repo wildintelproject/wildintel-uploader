@@ -17,7 +17,15 @@ from wildintel_uploader.entrypoints import wiring as w   # the other factories, 
 
 
 def build_backup(collections_dir: Path | None = None, version: Callable[[], str] = current_version) -> BackupService:
-    """The backups, as zip files, of the collections folder — the settings' by default —: the catalog and the visits through their contracts."""
+    """The backups, as zip files, of the collections folder — the settings' by default —: the catalog and the visits through their contracts.
+
+    Args:
+        collections_dir: The collections folder; None for the one the settings say, asked each time.
+        version: Gives the version of the app, written in each backup.
+
+    Returns:
+        The service.
+    """
     def root() -> Path:
         return collections_dir or config.collections_dir()
     return BackupUseCases(RecordsOfTheProject(root, w.catalog_of, w.catalog_record_store, lambda r: w.build_visits(r)), ProjectFoldersOnDisk(root), ZipBackups(),
@@ -25,6 +33,13 @@ def build_backup(collections_dir: Path | None = None, version: Callable[[], str]
 
 
 class BackupProvider(Provider):
+    """The backups, one for the app."""
+
     @provide(scope=Scope.APP)
     def service(self) -> BackupService:
+        """The backups of the app.
+
+        Returns:
+            The service.
+        """
         return build_backup()

@@ -22,6 +22,14 @@ Postvalidation = FromDishka[PostvalidationService]
 
 
 def _context(req: ValidateDeploymentRequest) -> DeploymentContext:
+    """What the checks of a deployment know of it, from the request.
+
+    Args:
+        req: The request.
+
+    Returns:
+        The context.
+    """
     d = req.deployment
     return DeploymentContext(
         deployment=Deployment(deployment_id=d.deployment_id, start_date=d.start_date, end_date=d.end_date, camera_model=d.camera_model, camera_id=d.camera_id),
@@ -31,12 +39,30 @@ def _context(req: ValidateDeploymentRequest) -> DeploymentContext:
 
 
 def _checks(req: ValidateDeploymentRequest) -> frozenset[str] | None:
+    """The checks the request asks for.
+
+    Args:
+        req: The request.
+
+    Returns:
+        Their names; None for those the settings turn on.
+    """
     return frozenset(req.checks) if req.checks is not None else None
 
 
 @router.post("/validate-deployment", response_model=ValidateDeploymentAnswer, response_model_exclude_unset=True)
 def validate_deployment(req: ValidateDeploymentRequest, postvalidation: Postvalidation) -> dict:
-    """The checks of a deployment asked for, the statistical ones last, with the id of their report."""
+    """The checks of a deployment asked for, the statistical ones last, with the id of their report.\f
+
+    Args:
+        req: The request: see ``ValidateDeploymentRequest``.
+
+    Returns:
+        What ``ValidateDeploymentAnswer`` says.
+
+    Raises:
+        HTTPException: 400 a folder that isn't one, or what can't be checked.
+    """
     try:
         return postvalidation.check_deployment(Path(req.path).expanduser(), _context(req), _checks(req))
     except PostvalidationError as exc:
@@ -46,7 +72,17 @@ def validate_deployment(req: ValidateDeploymentRequest, postvalidation: Postvali
 @router.post("/validate-deployment/stream", response_model=None)
 def validate_deployment_stream(req: ValidateDeploymentRequest, postvalidation: Postvalidation) -> StreamingResponse:
     """The same checks as /validate-deployment, told as NDJSON while they run: {"type": "check", "check", "state"} when each starts ("running") and
-    ends ("done") and, at the end, {"type": "done", "result": <what /validate-deployment answers>}. A failure is {"type": "error", "detail"}."""
+    ends ("done") and, at the end, {"type": "done", "result": <what /validate-deployment answers>}. A failure is {"type": "error", "detail"}.\f
+
+    Args:
+        req: The request: see ``ValidateDeploymentRequest``.
+
+    Returns:
+        The events of what it does, streamed as NDJSON — one JSON object a line, the last ``done`` or ``error``.
+
+    Raises:
+        HTTPException: 400 a folder that isn't one, or what can't be checked.
+    """
     source = Path(req.path).expanduser()
     if not source.is_dir():
         raise HTTPException(400, f"Not a folder: {source}")

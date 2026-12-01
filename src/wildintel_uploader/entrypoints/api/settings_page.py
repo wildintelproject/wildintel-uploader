@@ -33,6 +33,16 @@ _HAS = {"user_password": "has_password", "client_secret": "has_secret", "api_key
 
 
 def _public(settings: config.Settings, service: SettingsService) -> dict:
+    """The settings as the page reads them: no secret — only whether it is saved —, the roles not removed, and the folders by default, the log
+    and the CPUs.
+
+    Args:
+        settings: The file's settings.
+        service: The settings, for the General section.
+
+    Returns:
+        The settings, section by section.
+    """
     data = settings.model_dump(mode="json")
     # no secret goes to the frontend: only whether it is saved, with the name the page reads
     for section, field in domain.secret_fields():
@@ -50,12 +60,29 @@ def _public(settings: config.Settings, service: SettingsService) -> dict:
 
 
 def _root(settings: config.Settings):
+    """The collections folder of the file's settings.
+
+    Args:
+        settings: The file's settings.
+
+    Returns:
+        The collections folder they say.
+    """
     return config.collections_dir(settings)
 
 
 def _shown(settings: config.Settings, service: SettingsService, fieldwork: Fieldwork) -> dict:
     """The settings as the page has them, and the field work of the catalog: the people, and the cameras, SD cards and roles of the research projects
-    — with those versions before left in the settings, which wait there for their research project."""
+    — with those versions before left in the settings, which wait there for their research project.
+
+    Args:
+        settings: The file's settings.
+        service: The settings.
+        fieldwork: The field work of the catalog.
+
+    Returns:
+        The settings, section by section, FIELDWORK with the catalog's.
+    """
     data = _public(settings, service)
     data["FIELDWORK"].update(fieldwork_shown(fieldwork))
     return data
@@ -63,7 +90,12 @@ def _shown(settings: config.Settings, service: SettingsService, fieldwork: Field
 
 def _follow_data_dir(old: config.Settings, new: config.Settings) -> None:
     """When the data folder changes, the collections, reports and packages folders that were inside the old one go inside the new one — the rule of
-    the domain of the settings (modules.settings.domain.folders.follow_data_dir), on the file's settings this router still works with."""
+    the domain of the settings (modules.settings.domain.folders.follow_data_dir), on the file's settings this router still works with.
+
+    Args:
+        old: The settings as they were.
+        new: The settings as the page sends them; their folders are changed.
+    """
     followed = folders.follow_data_dir(domain.DataSettings(**old.DATA.model_dump()), domain.DataSettings(**new.DATA.model_dump()), config.default_data_dir())
     for key in ("collections_dir", "reports_dir", "packages_dir"):
         setattr(new.DATA, key, getattr(followed, key))
@@ -71,6 +103,11 @@ def _follow_data_dir(old: config.Settings, new: config.Settings) -> None:
 
 @router.get("", response_model=GetSettingsAnswer, response_model_exclude_unset=True)
 def get_settings(service: FromDishka[SettingsService], catalog: FromDishka[CatalogService]) -> dict:
+    """The settings of the config in use, section by section — the secrets left blank.\f
+
+    Returns:
+        What ``GetSettingsAnswer`` says.
+    """
     fieldwork = catalog.fieldwork()   # what versions before left in the settings goes to its research project first
     return _shown(config.load_settings(), service, fieldwork)
 
@@ -78,7 +115,17 @@ def get_settings(service: FromDishka[SettingsService], catalog: FromDishka[Catal
 @router.put("", response_model=SaveSettingsAnswer, response_model_exclude_unset=True)
 def save_settings(new: config.Settings, service: FromDishka[SettingsService]) -> dict:
     """Replaces every setting by the rules of the module of the settings (SettingsService.save_settings), and the field work of the page goes to the
-    research projects by the rules of the catalog (CatalogService.save_fieldwork) — in the collections folder the settings are saved with."""
+    research projects by the rules of the catalog (CatalogService.save_fieldwork) — in the collections folder the settings are saved with.\f
+
+    Args:
+        new: All the settings, as the settings page sends them.
+
+    Returns:
+        What ``SaveSettingsAnswer`` says.
+
+    Raises:
+        HTTPException: 422 a setting that can't be.
+    """
     current = config.load_settings()
     # the page does not show where the records and the catalog are kept: they are not its to change
     for name in ("storage", "catalog_storage", "catalog_database"):
@@ -98,7 +145,16 @@ def _save_together(catalog: CatalogService, service: SettingsService, new: confi
     """The field work the page sends goes to the catalog — the people, and the cameras, SD cards and roles of each research project kept —, and the
     rest of the page to the settings: two modules, two writes, whole or not at all. The settings were checked before; if the catalog refuses what
     the page says (an archived camera changed…) or writing the settings fails, what the catalog wrote is put back as it was — the checkpoint of each
-    research project, with the people — and the error is told."""
+    research project, with the people — and the error is told.
+
+    Args:
+        catalog: The catalog.
+        service: The settings.
+        new: The settings as the page sends them.
+
+    Raises:
+        HTTPException: 422 what the catalog refuses.
+    """
     put_back = [catalog.checkpoint(p.acronym) for p in catalog.projects()]
     fieldwork = new.FIELDWORK
     try:

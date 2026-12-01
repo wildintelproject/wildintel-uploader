@@ -37,7 +37,11 @@ _STATUS = {"active": "green", "inactive": "yellow", "archived": "dim", "planned"
 @inject
 def trappers_list(catalog: FromDishka[CatalogService],
                   all_: Annotated[bool, typer.Option("--all", help="The removed ones too.")] = False) -> None:
-    """The people who go to the field."""
+    """The people who go to the field.\f
+
+    Args:
+        all_: The removed ones too.
+    """
     trappers = catalog.trappers(include_deleted=all_)
     table = Table(show_header=True, box=None, padding=(0, 2))
     for column in ("Username", "Name", "Affiliation", "Email", "Status"):
@@ -58,7 +62,17 @@ def trappers_add(
     affiliation: Annotated[Optional[str], typer.Option(help="Where they work.")] = None,
     email: Annotated[Optional[str], typer.Option(help="Their email address.")] = None,
 ) -> None:
-    """Add a person who goes to the field."""
+    """Add a person who goes to the field.\f
+
+    Args:
+        username: What they are called in the app — no spaces, unique.
+        name: The full name, as it should be on a visit.
+        affiliation: Where they work.
+        email: Their email address.
+
+    Raises:
+        typer.Exit: What it was asked can't be done — the message said, exit code 1.
+    """
     try:
         added = catalog.add_trappers([Trapper(username=username, name=name, affiliation=affiliation, email=email)])
     except CatalogError as exc:
@@ -71,6 +85,14 @@ def trappers_add(
 # ── the research projects ──
 
 def _status(record) -> str:
+    """A status, coloured, as the tables show it.
+
+    Args:
+        record: A research project or a location.
+
+    Returns:
+        Its status, in Rich markup, ``(removed)`` when it was.
+    """
     return f"[{_STATUS.get(record.status, '')}]{record.status}[/]" + (" [red](removed)[/red]" if record.deleted else "")
 
 
@@ -78,7 +100,11 @@ def _status(record) -> str:
 @inject
 def projects_list(catalog: FromDishka[CatalogService],
                   all_: Annotated[bool, typer.Option("--all", help="The removed ones too.")] = False) -> None:
-    """The research projects."""
+    """The research projects.\f
+
+    Args:
+        all_: The removed ones too.
+    """
     projects = catalog.projects(include_deleted=all_)
     table = Table(show_header=True, box=None, padding=(0, 2))
     for column in ("Acronym", "Name", "Status", "Created"):
@@ -92,7 +118,14 @@ def projects_list(catalog: FromDishka[CatalogService],
 @projects_app.command("show")
 @inject
 def projects_show(catalog: FromDishka[CatalogService], acronym: Annotated[str, typer.Argument(help="Its acronym.")]) -> None:
-    """One research project, with all it says."""
+    """One research project, with all it says.\f
+
+    Args:
+        acronym: Its acronym.
+
+    Raises:
+        typer.Exit: What it was asked can't be done — the message said, exit code 1.
+    """
     try:
         p = catalog.project(acronym)
     except UnknownProject as exc:
@@ -116,7 +149,17 @@ def projects_add(
     status: Annotated[str, typer.Option(help=f"One of {', '.join(PROJECT_STATUSES)}.")] = "active",
     description: Annotated[Optional[str], typer.Option(help="What it is about.")] = None,
 ) -> None:
-    """Add a research project, and its folder in the collections folder."""
+    """Add a research project, and its folder in the collections folder.\f
+
+    Args:
+        acronym: 3 to 10 letters, digits, dots, hyphens or underscores: it names its folder, and never changes.
+        name: Its name.
+        status: One of ``PROJECT_STATUSES``: planned, active, finished, archived.
+        description: What it is about.
+
+    Raises:
+        typer.Exit: What it was asked can't be done — the message said, exit code 1.
+    """
     try:
         catalog.add_project(ResearchProject(acronym=acronym, name=name, status=status, description=description or ""))
     except CatalogError as exc:
@@ -131,7 +174,15 @@ def projects_set_status(
     acronym: Annotated[str, typer.Argument(help="Its acronym.")],
     status: Annotated[str, typer.Argument(help=f"One of {', '.join(PROJECT_STATUSES)}.")],
 ) -> None:
-    """Change the status of a research project. An archived one can no longer be changed."""
+    """Change the status of a research project. An archived one can no longer be changed.\f
+
+    Args:
+        acronym: Its acronym.
+        status: One of ``PROJECT_STATUSES``: planned, active, finished, archived.
+
+    Raises:
+        typer.Exit: What it was asked can't be done — the message said, exit code 1.
+    """
     try:
         catalog.update_project(acronym, {"status": status})
     except UnknownProject as exc:
@@ -145,7 +196,15 @@ def projects_set_status(
 @inject
 def projects_delete(catalog: FromDishka[CatalogService], acronym: Annotated[str, typer.Argument(help="Its acronym.")],
                     yes: Annotated[bool, typer.Option("--yes", "-y", help="Don't ask.")] = False) -> None:
-    """Remove a research project — logically: it is no longer listed, and everything it has is kept. Not one that holds collections."""
+    """Remove a research project — logically: it is no longer listed, and everything it has is kept. Not one that holds collections.\f
+
+    Args:
+        acronym: Its acronym.
+        yes: Don't ask.
+
+    Raises:
+        typer.Exit: What it was asked can't be done — the message said, exit code 1.
+    """
     if not yes and not typer.confirm(f"Remove the research project {acronym}?"):
         raise typer.Exit()
     try:
@@ -178,7 +237,16 @@ def migrate(
     replace: Annotated[bool, typer.Option("--replace", help="Overwrite a catalog that is there already.")] = False,
 ) -> None:
     """Move the catalog — the people and the research projects — to another place, and keep it there from now on. What is left where it was is not
-    deleted."""
+    deleted.\f
+
+    Args:
+        to: Json — the files of the collections folder — or sqlite — a database.
+        database: The SQLite database — else catalog.sqlite3 in the data folder.
+        replace: Overwrite a catalog that is there already.
+
+    Raises:
+        typer.Exit: What it was asked can't be done — the message said, exit code 1.
+    """
     if to not in ("json", "sqlite"):
         raise fail("--to is json or sqlite.")
     try:
@@ -193,6 +261,14 @@ def migrate(
 # ── the locations ──
 
 def _refused(exc: Exception) -> typer.Exit:
+    """What the catalog refused, as the command says it.
+
+    Args:
+        exc: The error.
+
+    Returns:
+        The exit to raise, code 1.
+    """
     message = getattr(exc, "message", None) or str(exc)
     return fail(message if message.endswith(".") else f"Invalid {getattr(exc, 'field', 'value')}: {message}.")
 
@@ -201,7 +277,12 @@ def _refused(exc: Exception) -> typer.Exit:
 @inject
 def locations_list(catalog: FromDishka[CatalogService], project: Annotated[str, typer.Argument(help="The research project.")],
                    all_: Annotated[bool, typer.Option("--all", help="The removed ones too.")] = False) -> None:
-    """The locations of a research project."""
+    """The locations of a research project.\f
+
+    Args:
+        project: The research project.
+        all_: The removed ones too.
+    """
     locations = catalog.locations(project, include_deleted=all_)
     table = Table(show_header=True, box=None, padding=(0, 2))
     for column in ("Location", "Name", "Status", "Timezone", "Latitude", "Longitude"):
@@ -227,7 +308,21 @@ def locations_add(
     name: Annotated[Optional[str], typer.Option(help="Its name.")] = None,
     planned: Annotated[bool, typer.Option("--planned", help="Planned, not pending: not offered for a visit yet.")] = False,
 ) -> None:
-    """Add a location to a research project. It starts pending — its first visit starts it — or planned."""
+    """Add a location to a research project. It starts pending — its first visit starts it — or planned.\f
+
+    Args:
+        project: The research project.
+        location_id: Its id, as the field files name it (DONA_01).
+        latitude: WGS84 decimal degrees.
+        longitude: WGS84 decimal degrees.
+        timezone: The IANA timezone of its visits (Europe/Madrid). Fixed once it is made.
+        ignore_dst: Its cameras never change to summer time. Fixed once it is made.
+        name: Its name.
+        planned: Planned, not pending: not offered for a visit yet.
+
+    Raises:
+        typer.Exit: What it was asked can't be done — the message said, exit code 1.
+    """
     try:
         location = Location(location_id=location_id, timezone=timezone, ignore_dst=ignore_dst, latitude=latitude, longitude=longitude, name=name,
                             status="planned" if planned else "pending")
@@ -245,7 +340,16 @@ def locations_set_status(
     location_id: Annotated[str, typer.Argument(help="The location.")],
     status: Annotated[str, typer.Argument(help=f"One of {', '.join(LOCATION_STATUSES)} — as the visits allow.")],
 ) -> None:
-    """Change the status of a location by hand — as far as its visits allow: a camera up there, a revision still to finish…"""
+    """Change the status of a location by hand — as far as its visits allow: a camera up there, a revision still to finish…\f
+
+    Args:
+        project: The research project.
+        location_id: The location.
+        status: One of ``LOCATION_STATUSES`` — planned, pending, ready, active, archived —, as the visits allow.
+
+    Raises:
+        typer.Exit: What it was asked can't be done — the message said, exit code 1.
+    """
     try:
         catalog.update_location(project, location_id, {"status": status})
     except (CatalogError, UnknownLocation) as exc:
@@ -258,7 +362,16 @@ def locations_set_status(
 def locations_delete(catalog: FromDishka[CatalogService], project: Annotated[str, typer.Argument(help="The research project.")],
                      location_id: Annotated[str, typer.Argument(help="The location.")],
                      yes: Annotated[bool, typer.Option("--yes", "-y", help="Don't ask.")] = False) -> None:
-    """Remove a location — logically: it is kept, its visits still need its timezone. Not one with visits, nor one from TRAPPER."""
+    """Remove a location — logically: it is kept, its visits still need its timezone. Not one with visits, nor one from TRAPPER.\f
+
+    Args:
+        project: The research project.
+        location_id: The location.
+        yes: Don't ask.
+
+    Raises:
+        typer.Exit: What it was asked can't be done — the message said, exit code 1.
+    """
     if not yes and not typer.confirm(f"Remove the location {location_id} of {project}?"):
         raise typer.Exit()
     try:

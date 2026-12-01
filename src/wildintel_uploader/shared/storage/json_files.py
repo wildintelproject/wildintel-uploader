@@ -41,12 +41,27 @@ REPLACE_RETRIES = (0.02, 0.05, 0.1, 0.2, 0.4)
 
 
 def _lock_of(path: Path) -> threading.RLock:
+    """The lock of a file: one write of it at a time, in this process.
+
+    Args:
+        path: The file.
+
+    Returns:
+        Its lock, the same each time.
+    """
     with _locks_guard:
         return _locks.setdefault(str(path.resolve()).lower(), threading.RLock())
 
 
 def read_json(path: Path):
-    """What a JSON file says, or None when it is not there or cannot be read."""
+    """What a JSON file says, or None when it is not there or cannot be read.
+
+    Args:
+        path: The file.
+
+    Returns:
+        What it says, or None.
+    """
     with _lock_of(path):
         try:
             return json.loads(path.read_text(encoding="utf-8"))
@@ -55,7 +70,15 @@ def read_json(path: Path):
 
 
 def _replace(tmp: str, path: Path) -> None:
-    """Puts the written file in place of `path`, trying again a few times when the system refuses because the file is in use."""
+    """Puts the written file in place of `path`, trying again a few times when the system refuses because the file is in use.
+
+    Args:
+        tmp: The file written.
+        path: Where it goes.
+
+    Raises:
+        OSError: The system still refuses it.
+    """
     for wait in (*REPLACE_RETRIES, None):
         try:
             os.replace(tmp, path)
@@ -68,6 +91,12 @@ def _replace(tmp: str, path: Path) -> None:
 
 
 def write_json(path: Path, data) -> None:
+    """Writes a JSON file whole or not at all: to a file of its own beside it, put in its place at once.
+
+    Args:
+        path: The file.
+        data: What it holds.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     with _lock_of(path):
         fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
@@ -81,19 +110,45 @@ def write_json(path: Path, data) -> None:
 
 
 class JsonFolderStore(ProjectStore):
+    """The records in JSON files of the collections folder (ProjectStore) — the backend ``json``, the default:
+    ``<collections folder>/<research project>/visits.json`` and its companions, and the global ones beside the research projects.
+
+    Args:
+        root: The collections folder.
+    """
     def __init__(self, root: Path):
         self.root = Path(root)
 
     def _folder(self, research_project_id: str) -> Path:
+        """The folder of a research project.
+
+        Args:
+            research_project_id: The research project.
+
+        Returns:
+            The folder.
+
+        Raises:
+            StorageError: The id can't be one.
+        """
         return self.root / valid_project_id(research_project_id)
 
     @staticmethod
     def _missing(research_project_id: str) -> StorageError:
+        """The error for a research project that is not kept.
+
+        Args:
+            research_project_id: The research project.
+
+        Returns:
+            The error.
+        """
         return StorageError(f"The research project '{research_project_id}' isn't in the collections folder.")
 
     # ── the research projects ────────────────────────────────────────────────────────────────────────────────────────────
 
     def list_projects(self) -> list[dict]:
+        """See ProjectStore.list_projects."""
         if not self.root.is_dir():
             return []
         # Two folders can say the same acronym (one renamed by hand, say): the project is listed once, from the folder the app itself
@@ -113,64 +168,99 @@ class JsonFolderStore(ProjectStore):
         return [metadata for metadata, _ in projects.values()]
 
     def has_project(self, research_project_id: str) -> bool:
+        """See ProjectStore.has_project."""
         return (self._folder(research_project_id) / PROJECT_FILE).is_file()
 
     def get_project(self, research_project_id: str) -> dict | None:
+        """See ProjectStore.get_project."""
         project = read_json(self._folder(research_project_id) / PROJECT_FILE)
         return project if isinstance(project, dict) else None
 
     def add_project(self, project: dict) -> None:
+        """See ProjectStore.add_project."""
         folder = self._folder(project["acronym"])
         if (folder / PROJECT_FILE).is_file():
             raise StorageError(f"The research project '{project['acronym']}' already exists.")
         write_json(folder / PROJECT_FILE, project)
 
     def save_project(self, research_project_id: str, project: dict) -> None:
+        """See ProjectStore.save_project."""
         if not self.has_project(research_project_id):
             raise self._missing(research_project_id)
         write_json(self._folder(research_project_id) / PROJECT_FILE, project)
 
     def delete_project(self, research_project_id: str) -> None:
+        """See ProjectStore.delete_project."""
         folder = self._folder(research_project_id)
         for name in self.owned_names(research_project_id):
             (folder / name).unlink(missing_ok=True)
 
     def owned_names(self, research_project_id: str) -> set[str]:
+        """See ProjectStore.owned_names."""
         return {PROJECT_FILE, *RECORD_FILES.values()}
 
     # ── the records ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
     def _file(self, research_project_id: str, kind: str) -> Path:
+        """The file of a kind of records of a research project.
+
+        Args:
+            research_project_id: The research project.
+            kind: The kind of records: one of ``RECORD_KINDS`` (``locations``, ``visits``…).
+
+        Returns:
+            The file.
+
+        Raises:
+            StorageError: The kind is not one.
+        """
         if kind not in RECORD_FILES:
             raise StorageError(f"'{kind}' is not a kind of record: {', '.join(RECORD_KINDS)}.")
         return self._folder(research_project_id) / RECORD_FILES[kind]
 
     def read_records(self, research_project_id: str, kind: str) -> list[dict]:
+        """See ProjectStore.read_records."""
         records = read_json(self._file(research_project_id, kind))
         return [r for r in records if isinstance(r, dict)] if isinstance(records, list) else []
 
     def write_records(self, research_project_id: str, kind: str, records: list[dict]) -> None:
+        """See ProjectStore.write_records."""
         path = self._file(research_project_id, kind)
         if not path.parent.is_dir():
             raise self._missing(research_project_id)
         write_json(path, records)
 
     def has_records(self, research_project_id: str, kind: str) -> bool:
+        """See ProjectStore.has_records."""
         return self._file(research_project_id, kind).is_file()
 
     def delete_records(self, research_project_id: str, kind: str) -> None:
+        """See ProjectStore.delete_records."""
         self._file(research_project_id, kind).unlink(missing_ok=True)
 
     # ── the records that belong to no research project ───────────────────────────────────────────────────────────────────
 
     def _global_file(self, kind: str) -> Path:
+        """The file of a kind of global records.
+
+        Args:
+            kind: The kind.
+
+        Returns:
+            The file.
+
+        Raises:
+            StorageError: The kind is not one.
+        """
         if kind not in GLOBAL_FILES:
             raise StorageError(f"'{kind}' is not a kind of record without a research project: {', '.join(GLOBAL_KINDS)}.")
         return self.root / GLOBAL_FILES[kind]
 
     def read_global(self, kind: str) -> list[dict]:
+        """See ProjectStore.read_global."""
         records = read_json(self._global_file(kind))
         return [r for r in records if isinstance(r, dict)] if isinstance(records, list) else []
 
     def write_global(self, kind: str, records: list[dict]) -> None:
+        """See ProjectStore.write_global."""
         write_json(self._global_file(kind), records)

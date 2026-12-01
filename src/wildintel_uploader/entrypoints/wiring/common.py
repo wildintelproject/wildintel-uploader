@@ -11,30 +11,56 @@ from wildintel_uploader.modules.settings.infrastructure.system import AppActivit
 
 
 def section(name: str) -> Callable[[], Any]:
-    """A section of the settings as settings.toml keeps them (VALIDATION, TRAPPER…) — what an adapter is given of them, asked each time."""
+    """A section of the settings as settings.toml keeps them (VALIDATION, TRAPPER…) — what an adapter is given of them, asked each time.
+
+    Args:
+        name: The section.
+
+    Returns:
+        Gives it, read each time.
+    """
     return lambda: getattr(config.load_settings(), name)
 
 
 def keep_trapper_account(credentials) -> None:
-    """The account of TRAPPER kept in the settings: its address, its user and its password."""
+    """The account of TRAPPER kept in the settings: its address, its user and its password.
+
+    Args:
+        credentials: The address, the user and the password.
+    """
     settings = config.load_settings()
     settings.TRAPPER.base_url, settings.TRAPPER.user_name, settings.TRAPPER.user_password = credentials
     config.save_settings(settings)
 
 
 def app_log() -> AppActivityLog:
-    """The log of the app, in the log folder and at the level the settings say — what the entry points set up when they start."""
+    """The log of the app, in the log folder and at the level the settings say — what the entry points set up when they start.
+
+    Returns:
+        The log.
+    """
     return AppActivityLog(lambda: config.get_logs_dir(), lambda: config.legacy_logs_dir(), lambda: config.load_settings().GENERAL.log_level)
 
 
 def error_words(exc: Exception) -> str:
-    """What an error says to a person, as the web API tells it: TRAPPER's, the network's, or the words of what the modules refuse."""
+    """What an error says to a person, as the web API tells it: TRAPPER's, the network's, or the words of what the modules refuse.
+
+    Args:
+        exc: The error.
+
+    Returns:
+        Its words.
+    """
     from wildintel_uploader.modules.uploaders.infrastructure.trapper import as_uploader_error
     return as_uploader_error(exc).message
 
 
 def catalog_collections_dir() -> Path:
-    """The collections folder the catalog of a request or a command is kept in: the one the settings say."""
+    """The collections folder the catalog of a request or a command is kept in: the one the settings say.
+
+    Returns:
+        The folder.
+    """
     return config.collections_dir()
 
 

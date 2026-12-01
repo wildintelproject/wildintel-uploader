@@ -5,5 +5,9 @@ import logging
 
 
 def debugging() -> bool:
-    """Whether to log full tracebacks — logger.warning(..., exc_info=debugging())."""
+    """Whether to log full tracebacks — logger.warning(..., exc_info=debugging()).
+
+    Returns:
+        True when the log is at DEBUG.
+    """
     return logging.getLogger().isEnabledFor(logging.DEBUG)

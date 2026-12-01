@@ -16,10 +16,27 @@ _NAMESPACE = uuid.UUID("6f1d9a0e-7c3b-4b8e-9d52-2a1f5c0b7e41")
 
 
 def new_id() -> str:
-    """The id of a record that is new."""
+    """The id of a record that is new.
+
+    Returns:
+        A random UUID.
+    """
     return str(uuid.uuid4())
 
 
 def legacy_id(kind: str, key: str, research_project: str | None = None) -> str:
-    """The id of a record that was kept before the ids existed — always the same for the same thing: its kind, what called it (case aside) and, if it belongs to one, its research project."""
+    """The id of a record that was kept before the ids existed — always the same for the same thing: its kind, what called it (case aside) and, if it belongs to one, its research project.
+
+    Args:
+        kind: What the record is: ``locations``, ``cameras``…
+        key: What called it.
+        research_project: Its research project, if it belongs to one.
+
+    Returns:
+        A UUID made from them.
+
+    Examples:
+        >>> legacy_id("locations", "DONA_01", "DONA") == legacy_id("locations", "dona_01", "DONA")
+        True
+    """
     return str(uuid.uuid5(_NAMESPACE, f"{kind}:{(research_project or '').lower()}:{str(key).strip().lower()}"))

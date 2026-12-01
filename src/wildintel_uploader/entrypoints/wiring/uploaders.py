@@ -20,7 +20,14 @@ from wildintel_uploader.entrypoints import wiring as w   # the other factories, 
 
 
 def build_uploaders(collections_dir: Path | None = None) -> UploadersService:
-    """The uploaders: TRAPPER through its client, the collections folder — the one of the settings by default — with the uploads kept in it."""
+    """The uploaders: TRAPPER through its client, the collections folder — the one of the settings by default — with the uploads kept in it.
+
+    Args:
+        collections_dir: The collections folder; None for the one the settings say, asked each time.
+
+    Returns:
+        The service.
+    """
     def root() -> Path:   # asked each time: the uploaders are made once for the app, and the collections folder may change while it runs
         return collections_dir or w.catalog_collections_dir()
     failures = UploadFailures(root, w.catalog_of)
@@ -33,13 +40,24 @@ def build_uploaders(collections_dir: Path | None = None) -> UploadersService:
 
 
 def trapper_uploads() -> TrapperUploads:
-    """Uploading to TRAPPER: its API through its SDK, the deployments kept and the packages on disk."""
+    """Uploading to TRAPPER: its API through its SDK, the deployments kept and the packages on disk.
+
+    Returns:
+        The upload.
+    """
     return TrapperUploads(TrapperSdk(), DeploymentFolder(), PackagesOnDisk())
 
 
 class UploadersProvider(Provider):
+    """The uploaders, one for the app."""
+
     @provide(scope=Scope.APP)
     def service(self) -> UploadersService:
+        """The uploaders of the app.
+
+        Returns:
+            The service.
+        """
         return build_uploaders()
 
     # each part of the contract, for whoever needs only that one: the same service

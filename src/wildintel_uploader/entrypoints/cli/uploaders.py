@@ -24,6 +24,17 @@ SETTINGS_HINT = "Set it with: wildintel-uploader config set TRAPPER.<field> …"
 
 
 def _checked(call_it):
+    """Calls ``call_it``, what the uploaders refuse said as the command says it — with where the account is set when it is missing.
+
+    Args:
+        call_it: What the command does.
+
+    Returns:
+        What it returns.
+
+    Raises:
+        typer.Exit: The uploaders refused it.
+    """
     try:
         return call_it()
     except UploaderError as exc:
@@ -32,10 +43,25 @@ def _checked(call_it):
 
 
 def _cell(value) -> str:
+    """A value as the tables show it.
+
+    Args:
+        value: The value.
+
+    Returns:
+        It, as text; ``—`` for None.
+    """
     return "—" if value is None else str(value)
 
 
 def table(title: str, columns: list[str], rows: list[list]) -> None:
+    """Shows a table.
+
+    Args:
+        title: Its title.
+        columns: Its columns.
+        rows: Its rows.
+    """
     out = Table(*columns, title=title, title_justify="left")
     for row in rows:
         out.add_row(*[_cell(c) for c in row])
@@ -62,7 +88,11 @@ def trapper_research_projects(uploaders: FromDishka[UploadersTrapper]) -> None:
 @inject
 def trapper_classification_projects(rp: Annotated[int, typer.Option("--rp", "--research-project", help="Research project pk.")],
                                     uploaders: FromDishka[UploadersTrapper]) -> None:
-    """A research project's classification projects."""
+    """A research project's classification projects.\f
+
+    Args:
+        rp: Research project pk.
+    """
     rows = _checked(lambda: uploaders.classification_projects(Account(), rp))
     table("Classification projects", ["pk", "Name", "Active"], [[r["pk"], r["name"], r["is_active"]] for r in rows])
 
@@ -71,12 +101,29 @@ def trapper_classification_projects(rp: Annotated[int, typer.Option("--rp", "--r
 @inject
 def trapper_locations(rp: Annotated[int, typer.Option("--rp", "--research-project", help="Research project pk.")],
                       uploaders: FromDishka[UploadersTrapper]) -> None:
-    """A research project's locations."""
+    """A research project's locations.\f
+
+    Args:
+        rp: Research project pk.
+    """
     rows = _checked(lambda: uploaders.locations(Account(), rp))
     table("Locations", ["pk", "Location id", "Name", "Timezone"], [[r["pk"], r["location_id"], r["name"], r["timezone"]] for r in rows])
 
 
 def _pick(prompt: str, items: list[dict], label_fn) -> dict:
+    """Shows the items numbered, and asks for one.
+
+    Args:
+        prompt: What is asked.
+        items: The items.
+        label_fn: How each is shown.
+
+    Returns:
+        The item chosen.
+
+    Raises:
+        typer.Exit: There is none, or the number isn't one of them.
+    """
     if not items:
         raise fail("Nothing to choose from.")
     table(prompt, ["#", "Choice"], [[i + 1, label_fn(item)] for i, item in enumerate(items)])
@@ -87,6 +134,15 @@ def _pick(prompt: str, items: list[dict], label_fn) -> dict:
 
 
 def _optional_prompt(label: str, default: str | None = None) -> Optional[str]:
+    """Asks for a value that may be left empty.
+
+    Args:
+        label: What is asked.
+        default: What is offered.
+
+    Returns:
+        What was typed, or None.
+    """
     value = Prompt.ask(label, default=default or "")
     return value or None
 

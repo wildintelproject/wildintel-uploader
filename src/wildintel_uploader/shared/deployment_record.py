@@ -14,53 +14,104 @@ from typing import Protocol
 
 
 class DeploymentRecord(Protocol):
-    """A deployment of Camtrap DP (deploymentID -> deployment_id…): where, when, with what camera, set how. Read only."""
+    """A deployment of Camtrap DP (deploymentID -> deployment_id…): where, when, with what camera, set how. Read only.
+
+    Attributes:
+        deployment_id: Its id: ``R0003-DONA_01``.
+        location_id: Its location.
+        location_name: The name of its location.
+        latitude: WGS84 decimal degrees.
+        longitude: WGS84 decimal degrees.
+        coordinate_uncertainty: In metres.
+        start_date: When it started, ISO 8601.
+        end_date: When its card was collected, ISO 8601.
+        setup_by: Who set it up.
+        camera_id: Its camera's id: its serial number.
+        camera_model: Its camera's model.
+        camera_interval: Seconds between two triggers.
+        camera_height: In metres.
+        camera_depth: In metres, of a camera under water.
+        camera_tilt: Degrees.
+        camera_heading: Degrees from north.
+        detection_distance: In metres.
+        timestamp_issues: Whether its dates have problems.
+        bait_use: Whether bait was used.
+        feature_type: Where it is: ``roadPaved``, ``trailGame``…
+        habitat: Its habitat.
+        deployment_groups: The groups it is of.
+        comments: What was noted.
+        tags: Its tags.
+    """
 
     @property
-    def deployment_id(self) -> str: ...
+    def deployment_id(self) -> str:
+        """Its id: ``R0003-DONA_01``."""
     @property
-    def location_id(self) -> str | None: ...
+    def location_id(self) -> str | None:
+        """Its location."""
     @property
-    def location_name(self) -> str | None: ...
+    def location_name(self) -> str | None:
+        """The name of its location."""
     @property
-    def latitude(self) -> float: ...
+    def latitude(self) -> float:
+        """WGS84 decimal degrees."""
     @property
-    def longitude(self) -> float: ...
+    def longitude(self) -> float:
+        """WGS84 decimal degrees."""
     @property
-    def coordinate_uncertainty(self) -> int | None: ...
+    def coordinate_uncertainty(self) -> int | None:
+        """In metres."""
     @property
-    def start_date(self) -> str: ...            # ISO 8601 with its timezone designator
+    def start_date(self) -> str:
+        """When it started, ISO 8601."""
     @property
-    def end_date(self) -> str: ...
+    def end_date(self) -> str:
+        """When its card was collected, ISO 8601."""
     @property
-    def setup_by(self) -> str | None: ...
+    def setup_by(self) -> str | None:
+        """Who set it up."""
     @property
-    def camera_id(self) -> str | None: ...
+    def camera_id(self) -> str | None:
+        """Its camera's id: its serial number."""
     @property
-    def camera_model(self) -> str | None: ...
+    def camera_model(self) -> str | None:
+        """Its camera's model."""
     @property
-    def camera_interval(self) -> int | None: ...
+    def camera_interval(self) -> int | None:
+        """Seconds between two triggers."""
     @property
-    def camera_height(self) -> float | None: ...
+    def camera_height(self) -> float | None:
+        """In metres."""
     @property
-    def camera_depth(self) -> float | None: ...
+    def camera_depth(self) -> float | None:
+        """In metres, of a camera under water."""
     @property
-    def camera_tilt(self) -> int | None: ...
+    def camera_tilt(self) -> int | None:
+        """Degrees."""
     @property
-    def camera_heading(self) -> int | None: ...
+    def camera_heading(self) -> int | None:
+        """Degrees from north."""
     @property
-    def detection_distance(self) -> float | None: ...
+    def detection_distance(self) -> float | None:
+        """In metres."""
     @property
-    def timestamp_issues(self) -> bool | None: ...
+    def timestamp_issues(self) -> bool | None:
+        """Whether its dates have problems."""
     @property
-    def bait_use(self) -> bool | None: ...
+    def bait_use(self) -> bool | None:
+        """Whether bait was used."""
     @property
-    def feature_type(self) -> str | None: ...
+    def feature_type(self) -> str | None:
+        """Where it is: ``roadPaved``, ``trailGame``…"""
     @property
-    def habitat(self) -> str | None: ...
+    def habitat(self) -> str | None:
+        """Its habitat."""
     @property
-    def deployment_groups(self) -> str | None: ...
+    def deployment_groups(self) -> str | None:
+        """The groups it is of."""
     @property
-    def comments(self) -> str | None: ...
+    def comments(self) -> str | None:
+        """What was noted."""
     @property
-    def tags(self) -> list[str]: ...
+    def tags(self) -> list[str]:
+        """Its tags."""

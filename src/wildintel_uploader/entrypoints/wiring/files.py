@@ -39,26 +39,51 @@ def file_info() -> FileInfoService:
     """What is known of the files of the images: one for the whole process, on purpose, so that one reading of ExifTool runs at a time — the one
     that asks meanwhile waits for it, and finds what it read. ExifTool reads, Pillow only without it; remembered in memory and in the cache folder.
 
-    It is the one the container gives too (FileInfoService, at the scope of the app): built once here, whoever asks. A test that needs a new one
-    asks for it with `file_info.cache_clear()`."""
+        It is the one the container gives too (FileInfoService, at the scope of the app): built once here, whoever asks. A test that needs a new one
+        asks for it with `file_info.cache_clear()`.
+
+    Returns:
+        The one of the app.
+    """
     return FileInfoUseCases(reader=ExifToolReader(), fallback=PillowReader(), decoder=PillowDecoder(), hasher=FileHasher(), stamps=OsStamps(),
                             memory=ProcessMemory(), store=SqliteStore())
 
 
 def build_reports(reports_dir: Path | None = None) -> ReportsService:
     """The reports, as files in the reports folder — the settings' by default —, the failed images dated as modules.fileinfo reads them: what
-    the other modules keep the reports of what they did through."""
+    the other modules keep the reports of what they did through.
+
+    Args:
+        reports_dir: The reports folder; None for the one the settings say, asked each time.
+
+    Returns:
+        The service.
+    """
     return ReportsUseCases(ReportFiles(lambda: reports_dir or config.reports_dir()), ImagesOnDisk(), file_info())
 
 
 def build_prevalidation(info: FileInfoService | None = None) -> PrevalidationService:
-    """The prevalidation: the validators of the images over what is known of the files, the images gone through in parallel."""
+    """The prevalidation: the validators of the images over what is known of the files, the images gone through in parallel.
+
+    Args:
+        info: What is known of the files; None for the one of the app.
+
+    Returns:
+        The service.
+    """
     return PrevalidationUseCases(info or file_info(), parallel.pmap, image_validators.VALIDATORS, imported=PreprocessedImages(w.build_deployments), settings=ValidationInUse(w.section("VALIDATION")),
                                  reports=SavedValidationReports(build_reports()))
 
 
 def build_postvalidation(info: FileInfoService | None = None) -> PostvalidationService:
-    """The postvalidation: the validators of a deployment over its images and what is known of them."""
+    """The postvalidation: the validators of a deployment over its images and what is known of them.
+
+    Args:
+        info: What is known of the files; None for the one of the app.
+
+    Returns:
+        The service.
+    """
     return PostvalidationUseCases(info or file_info(), parallel.pmap, deployment_validators.VALIDATORS, cameras=CatalogCameras(lambda: w.build_catalog(w.catalog_collections_dir(), w.build_settings())), levels=LevelsInUse(w.section("VALIDATION")),
                                   reports=SavedPostvalidationReports(build_reports()),
                                   revisions=RevisionsOfTheDeployments(w.build_deployments))
@@ -66,7 +91,14 @@ def build_postvalidation(info: FileInfoService | None = None) -> PostvalidationS
 
 def build_preprocessing(info: FileInfoService | None = None) -> PreprocessingService:
     """The preprocessing: its steps over what is known of the files, in the collections folder as the rest of the app keeps it, with as many
-    images at once as the settings say."""
+    images at once as the settings say.
+
+    Args:
+        info: What is known of the files; None for the one of the app.
+
+    Returns:
+        The service.
+    """
     return PreprocessingUseCases(info or file_info(), CollectionFolders(lambda: w.build_deployments().layout()), SavedReports(build_reports()), image_steps=preprocessing_steps.IMAGE_STEPS,
                                  folder_steps=preprocessing_steps.FOLDER_STEPS, workers=config.workers, exiftool=lambda: exiftool_adapter.exiftool_path())
 
@@ -76,6 +108,11 @@ class FileInfoProvider(Provider):
 
     @provide(scope=Scope.APP)
     def service(self) -> FileInfoService:
+        """What is known of the files.
+
+        Returns:
+            The one of the app.
+        """
         return file_info()
 
     # each part of the contract, for whoever needs only that one: the same one of the app
@@ -90,10 +127,26 @@ class ValidationProvider(Provider):
 
     @provide(scope=Scope.APP)
     def prevalidation(self, info: FileInfoService) -> PrevalidationService:
+        """The prevalidation of the app.
+
+        Args:
+            info: What is known of the files.
+
+        Returns:
+            The prevalidation.
+        """
         return build_prevalidation(info)
 
     @provide(scope=Scope.APP)
     def postvalidation(self, info: FileInfoService) -> PostvalidationService:
+        """The postvalidation of the app.
+
+        Args:
+            info: What is known of the files.
+
+        Returns:
+            The postvalidation.
+        """
         return build_postvalidation(info)
 
 
@@ -102,10 +155,25 @@ class PreprocessingProvider(Provider):
 
     @provide(scope=Scope.APP)
     def service(self, info: FileInfoService) -> PreprocessingService:
+        """The preprocessing of the app.
+
+        Args:
+            info: What is known of the files.
+
+        Returns:
+            The preprocessing.
+        """
         return build_preprocessing(info)
 
 
 class ReportsProvider(Provider):
+    """The reports, one for the app."""
+
     @provide(scope=Scope.APP)
     def service(self) -> ReportsService:
+        """The reports of the app.
+
+        Returns:
+            The service.
+        """
         return build_reports()

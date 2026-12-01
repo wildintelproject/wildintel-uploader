@@ -22,7 +22,17 @@ router = APIRouter(prefix="/api/deployment-import", tags=["desktop"], route_clas
 @router.post("/browse-folder", response_model=BrowseFolderAnswer, response_model_exclude_unset=True)
 def browse_folder(req: BrowseFolderRequest = BrowseFolderRequest()) -> dict:
     """Opens the OS's native folder picker on the machine running the backend (always the user's own) and returns {"path": ...}, or
-    {"path": None} if cancelled."""
+    {"path": None} if cancelled.\f
+
+    Args:
+        req: The request: see ``BrowseFolderRequest``.
+
+    Returns:
+        What ``BrowseFolderAnswer`` says.
+
+    Raises:
+        HTTPException: 501 no folder picker; 400 a folder outside those of the app; 404 a folder that is not there; 500 the file explorer could not be opened.
+    """
     try:
         path = folder_picker.pick_folder(req.title or "Select the deployment's images folder")
     except folder_picker.FolderPickerUnavailable as exc:
@@ -32,19 +42,40 @@ def browse_folder(req: BrowseFolderRequest = BrowseFolderRequest()) -> dict:
 
 @router.get("/exiftool", response_model=ExiftoolAnswer, response_model_exclude_unset=True)
 def exiftool(files: FromDishka[FileInfoMetadata]) -> dict:
-    """Whether ExifTool is installed — the preprocessing's metadata needs it (what is known of the files says where it is)."""
+    """Whether ExifTool is installed — the preprocessing's metadata needs it (what is known of the files says where it is).\f
+
+    Returns:
+        What ``ExiftoolAnswer`` says.
+    """
     path = files.exiftool_path()
     return {"available": path is not None, "path": path}
 
 
 def _open_in_file_manager(path: Path) -> None:
-    """Opens a folder in the system's file explorer (a seam the tests replace)."""
+    """Opens a folder in the system's file explorer (a seam the tests replace).
+
+    Args:
+        path: The folder.
+
+    Raises:
+        OSError: It can't be opened.
+    """
     file_manager.open_folder(path)
 
 
 @router.post("/open-folder", response_model=OpenFolderAnswer, response_model_exclude_unset=True)
 def open_folder(req: OpenFolderRequest, settings: FromDishka[SettingsReading]) -> dict:
-    """Opens a folder kept by the app (inside its data folder, or its collections, reports or packages folder — nothing else) in the file explorer."""
+    """Opens a folder kept by the app (inside its data folder, or its collections, reports or packages folder — nothing else) in the file explorer.\f
+
+    Args:
+        req: The request: see ``OpenFolderRequest``.
+
+    Returns:
+        What ``OpenFolderAnswer`` says.
+
+    Raises:
+        HTTPException: 501 no folder picker; 400 a folder outside those of the app; 404 a folder that is not there; 500 the file explorer could not be opened.
+    """
     target = Path(req.path).expanduser().resolve()
     places = settings.places()
     roots = [d.resolve() for d in (places.data, places.collections, places.reports, places.packages)]

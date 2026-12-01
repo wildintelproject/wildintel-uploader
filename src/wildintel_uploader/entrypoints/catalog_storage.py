@@ -12,7 +12,21 @@ from wildintel_uploader.modules.settings.domain.ports import SettingsService
 
 def move_catalog(settings: SettingsService, to: str, *, database: Path | None = None, replace: bool = False) -> CopiedCatalog:
     """Copies the catalog to `to` ("json" or "sqlite", in `database` or the one the settings say) and makes it the one in use. CatalogError: it is
-    there already, or what was copied does not read back as it was; TargetNotEmpty: the place holds a catalog, and `replace` is off."""
+    there already, or what was copied does not read back as it was; TargetNotEmpty: the place holds a catalog, and `replace` is off.
+
+    Args:
+        settings: The settings.
+        to: ``json`` or ``sqlite``.
+        database: The database, for sqlite; None for the one the settings say.
+        replace: Whether a catalog the place holds is replaced.
+
+    Returns:
+        What was copied.
+
+    Raises:
+        CatalogError: It is there already, or what was copied does not read back as it was.
+        TargetNotEmpty: The place holds a catalog, and ``replace`` is off.
+    """
     places = settings.places()
     target_database = database.expanduser() if database else places.catalog_database
     if to == places.catalog_storage and (to == "json" or target_database == places.catalog_database):

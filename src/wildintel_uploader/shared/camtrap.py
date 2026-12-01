@@ -61,6 +61,17 @@ class DeploymentFields(BaseModel):
     @field_validator("start_date", "end_date")
     @classmethod
     def _iso_8601(cls, value: str) -> str:
+        """A date as ISO 8601.
+
+        Args:
+            value: The date.
+
+        Returns:
+            The same.
+
+        Raises:
+            ValueError: It is not ISO 8601.
+        """
         if not _ISO_8601.fullmatch(value):
             raise ValueError("must be an ISO 8601 date and time with timezone designator: YYYY-MM-DDThh:mm:ssZ or YYYY-MM-DDThh:mm:ss±hh:mm")
         try:
@@ -72,12 +83,22 @@ class DeploymentFields(BaseModel):
     @model_validator(mode="after")
     def _starts_before_it_ends(self) -> "DeploymentFields":
         # Both dates are known to be valid ISO 8601 with a designator by now.
+        """Checks that the deployment starts before it ends.
+
+        Raises:
+            ValueError: It does not.
+        """
         if datetime.fromisoformat(self.start_date) >= datetime.fromisoformat(self.end_date):
             raise ValueError("deploymentStart must be earlier than deploymentEnd")
         return self
 
     @model_validator(mode="after")
     def _height_or_depth(self) -> "DeploymentFields":
+        """Checks that the camera has a height or a depth, not both — Camtrap DP takes one.
+
+        Raises:
+            ValueError: It has both.
+        """
         if self.camera_height is not None and self.camera_depth is not None:
             raise ValueError("camera_height and camera_depth are mutually exclusive — set only one")
         return self

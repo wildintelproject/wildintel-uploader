@@ -25,19 +25,50 @@ AUDIT_FIELDS = ("created_at", "updated_at", "deleted_at")
 
 
 def now() -> str:
-    """The instant, as the dates of a record are written."""
+    """The instant, as the dates of a record are written.
+
+    Returns:
+        ISO 8601, UTC, with a Z.
+    """
     return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
 
 def _content(record: dict) -> dict:
-    """What a record says, apart from its dates, and with what it leaves empty (None or "") taken as not said."""
+    """What a record says, apart from its dates, and with what it leaves empty (None or "") taken as not said.
+
+    Args:
+        record: The record.
+
+    Returns:
+        Its keys, without the dates and the empty ones.
+
+    Examples:
+        >>> _content({"name": "A", "note": "", "created_at": "x"})
+        {'name': 'A'}
+    """
     return {k: v for k, v in record.items() if k not in AUDIT_FIELDS and k != "id" and v not in (None, "")}
 
 
 def stamped(record: dict, before: dict | None, at: str | None = None, keep_given: bool = False) -> dict:
     """`record` with its `created_at` and `updated_at`, given what was kept of it before (`before`, None when it is new).
 
-    `keep_given` takes the dates a *new* record already has — a record that is put back from a backup — instead of the instant of now."""
+        `keep_given` takes the dates a *new* record already has — a record that is put back from a backup — instead of the instant of now.
+
+    Args:
+        record: The record, as it is kept now.
+        before: What was kept of it, or None when it is new.
+        at: The instant; None for now.
+        keep_given: Whether a new record keeps the dates it has.
+
+    Returns:
+        The record with its dates: a new one gets an id and is created and updated now; one kept before keeps its id and its creation, and is
+        updated now only if it says something else.
+
+    Examples:
+        >>> new = stamped({"name": "A"}, None, at="2026-12-01T09:00:00Z")
+        >>> sorted(new), new["created_at"]
+        (['created_at', 'id', 'name', 'updated_at'], '2026-12-01T09:00:00Z')
+    """
     at = at or now()
     out = {k: v for k, v in record.items() if k not in AUDIT_FIELDS and k != "id"}
     out["id"] = (before or {}).get("id") or ids.new_id()   # the id is the app's too: a record keeps the one it has, and what a client sends for it is not taken
@@ -59,17 +90,43 @@ def stamped(record: dict, before: dict | None, at: str | None = None, keep_given
 
 
 def is_deleted(record: Mapping[str, Any]) -> bool:
-    """Whether the record was removed (logically): it has a `deleted_at`."""
+    """Whether the record was removed (logically): it has a `deleted_at`.
+
+    Args:
+        record: The record.
+
+    Returns:
+        True when it has a ``deleted_at``.
+    """
     return bool(record.get("deleted_at"))
 
 
 def alive(records: list[R]) -> list[R]:
-    """The records that were not removed — what is listed."""
+    """The records that were not removed — what is listed.
+
+    Args:
+        records: The records.
+
+    Returns:
+        Those with no ``deleted_at``.
+
+    Examples:
+        >>> alive([{"a": 1}, {"a": 2, "deleted_at": "x"}])
+        [{'a': 1}]
+    """
     return [r for r in records if not is_deleted(r)]
 
 
 def deleted(record: dict, at: str | None = None) -> dict:
-    """`record`, removed: it keeps everything it said, and says when it was removed. One that was removed already is left as it is."""
+    """`record`, removed: it keeps everything it said, and says when it was removed. One that was removed already is left as it is.
+
+    Args:
+        record: The record.
+        at: The instant; None for now.
+
+    Returns:
+        The record, removed.
+    """
     if is_deleted(record):
         return dict(record)
     at = at or now()
@@ -77,6 +134,14 @@ def deleted(record: dict, at: str | None = None) -> dict:
 
 
 def touched(record: dict, at: str | None = None) -> dict:
-    """`record`, changed in place by the app (a visit's state, the deployment it closed): its `updated_at` is now."""
+    """`record`, changed in place by the app (a visit's state, the deployment it closed): its `updated_at` is now.
+
+    Args:
+        record: The record; it is changed.
+        at: The instant; None for now.
+
+    Returns:
+        The same record.
+    """
     record["updated_at"] = at or now()
     return record

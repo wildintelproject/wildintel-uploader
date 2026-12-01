@@ -21,13 +21,31 @@ Prevalidation = FromDishka[PrevalidationService]
 
 
 def _checks(req: ValidateImagesRequest) -> frozenset[str] | None:
+    """The checks the request asks for.
+
+    Args:
+        req: The request.
+
+    Returns:
+        Their names; None for those the settings turn on.
+    """
     return frozenset(req.checks) if req.checks is not None else None
 
 
 @router.post("/validate-images", response_model=ValidateImagesAnswer, response_model_exclude_unset=True)
 def validate_images(req: ValidateImagesRequest, prevalidation: Prevalidation) -> dict:
     """The checks of the images of a folder asked for — corrupted files, the order of the shots, subfolders, one camera, the EXIF fields,
-    duplicates — with the id of their report."""
+    duplicates — with the id of their report.\f
+
+    Args:
+        req: The request: see ``ValidateImagesRequest``.
+
+    Returns:
+        What ``ValidateImagesAnswer`` says.
+
+    Raises:
+        HTTPException: 400 a folder that isn't one, or what can't be checked.
+    """
     try:
         return prevalidation.check_folder(Path(req.path).expanduser(), _checks(req), research_project_id=req.research_project_id,
                                           deployment_id=req.deployment_id)
@@ -39,7 +57,17 @@ def validate_images(req: ValidateImagesRequest, prevalidation: Prevalidation) ->
 def validate_images_stream(req: ValidateImagesRequest, prevalidation: Prevalidation) -> StreamingResponse:
     """The same checks as /validate-images, told as NDJSON while they run: {"type": "check", "check", "state"} when each starts ("running") and
     ends ("done"), {"type": "progress", "step", "done", "total"} (at most a few a second, and the last of each step) and, at the end,
-    {"type": "done", "result": <what /validate-images answers>}. A failure is {"type": "error", "detail"}."""
+    {"type": "done", "result": <what /validate-images answers>}. A failure is {"type": "error", "detail"}.\f
+
+    Args:
+        req: The request: see ``ValidateImagesRequest``.
+
+    Returns:
+        The events of what it does, streamed as NDJSON — one JSON object a line, the last ``done`` or ``error``.
+
+    Raises:
+        HTTPException: 400 a folder that isn't one, or what can't be checked.
+    """
     source = Path(req.path).expanduser()
     if not source.is_dir():
         raise HTTPException(400, f"Not a folder: {source}")

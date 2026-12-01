@@ -11,6 +11,9 @@ from pathlib import Path
 def open_folder(path: Path) -> None:
     """Opens `path` in the file explorer.
 
+    Args:
+        path: The folder.
+
     Raises:
         OSError: it can't be opened.
     """

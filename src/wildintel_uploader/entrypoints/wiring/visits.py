@@ -29,13 +29,28 @@ from wildintel_uploader.entrypoints import wiring as w   # the other factories, 
 
 
 def build_sources(settings: SettingsService | None = None) -> SourcesService:
-    """The sources of the visits: Epicollect5 through pyepicollect, the settings through their module."""
+    """The sources of the visits: Epicollect5 through pyepicollect, the settings through their module.
+
+    Args:
+        settings: The settings; None for those of the app.
+
+    Returns:
+        The service.
+    """
     return SourcesUseCases(PyEpicollect5(), SettingsOfTheSources(settings or w.build_settings()), visit_sources.SOURCES,
                            form_columns=form_columns, form_error=form_error)
 
 
 def build_visits(collections_dir: Path | None = None, settings: SettingsService | None = None) -> VisitsService:
-    """The visits of the research projects of a collections folder — the one of the settings by default —, kept with the records of their research projects."""
+    """The visits of the research projects of a collections folder — the one of the settings by default —, kept with the records of their research projects.
+
+    Args:
+        collections_dir: The collections folder; None for the one the settings say.
+        settings: The settings; None for those of the app.
+
+    Returns:
+        The service.
+    """
     root = collections_dir or w.catalog_collections_dir()
     settings = settings or w.build_settings()
     catalog = lambda: w.build_catalog(root, settings)   # noqa: E731 — the catalog of that folder, through its contract
@@ -47,7 +62,11 @@ def build_visits(collections_dir: Path | None = None, settings: SettingsService 
 
 def build_timefix() -> TimeFixService:
     """The fixes of the dates of the images: the visits of the collections folder of the settings, the images on disk and their dates as
-    modules.fileinfo reads them, ExifTool to shift them, the fixes written down beside them."""
+    modules.fileinfo reads them, ExifTool to shift them, the fixes written down beside them.
+
+    Returns:
+        The service.
+    """
     files = w.file_info()
     return TimeFixUseCases(VisitsThroughTheirContract(lambda: build_visits()), FolderOfImages(), files, ExifToolShifter(files.exiftool_path),
                            CorrectionsFile(), ToleranceInUse(w.section("POSTVALIDATION")))
@@ -58,6 +77,14 @@ class SourcesProvider(Provider):
 
     @provide(scope=Scope.REQUEST)
     def service(self, settings: SettingsService) -> SourcesService:
+        """The sources of a request.
+
+        Args:
+            settings: The settings.
+
+        Returns:
+            The service.
+        """
         return build_sources(settings)
 
     # each part of the contract, for whoever needs only that one: the same service of the request
@@ -71,6 +98,14 @@ class VisitsProvider(Provider):
 
     @provide(scope=Scope.REQUEST)
     def service(self, settings: SettingsService) -> VisitsService:
+        """The visits of a request.
+
+        Args:
+            settings: The settings.
+
+        Returns:
+            The service.
+        """
         return build_visits(w.catalog_collections_dir(), settings)
 
     # each part of the contract, for whoever needs only that one: the same service of the request
@@ -83,6 +118,13 @@ class VisitsProvider(Provider):
 
 
 class TimeFixProvider(Provider):
+    """The fixes of the dates, one for the app."""
+
     @provide(scope=Scope.APP)
     def service(self) -> TimeFixService:
+        """The fixes of the dates of the app.
+
+        Returns:
+            The service.
+        """
         return build_timefix()

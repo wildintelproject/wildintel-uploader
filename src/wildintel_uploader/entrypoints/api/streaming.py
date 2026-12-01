@@ -19,7 +19,15 @@ _ON_THE_WAY = ("progress", "check")
 
 
 def from_work(work: Callable[[Callable[[dict], None]], dict], failure: str) -> StreamingResponse:
-    """Runs work(tell) in a thread: what it tells goes out as it comes, and what it returns as {"type": "done", "result"}."""
+    """Runs work(tell) in a thread: what it tells goes out as it comes, and what it returns as {"type": "done", "result"}.
+
+    Args:
+        work: What is done; it is given ``tell``, to tell an event.
+        failure: What the log says when it fails.
+
+    Returns:
+        The events, as NDJSON; one that fails ends with ``{"type": "error", "detail"}``.
+    """
     events: queue.Queue = queue.Queue()
 
     def run() -> None:
@@ -41,7 +49,15 @@ def from_work(work: Callable[[Callable[[dict], None]], dict], failure: str) -> S
 
 
 def throttled(tell: Callable[[dict], None], every: float = 0.25) -> Callable[[str, int, int], None]:
-    """progress(step, done, total), told as {"type": "progress"} at most every `every` seconds — and always when a step starts or ends."""
+    """progress(step, done, total), told as {"type": "progress"} at most every `every` seconds — and always when a step starts or ends.
+
+    Args:
+        tell: Where the events go.
+        every: Seconds between two.
+
+    Returns:
+        ``progress(step, done, total)``.
+    """
     last = {"step": None, "at": 0.0}
 
     def progress(step: str, done: int, total: int) -> None:
@@ -53,12 +69,28 @@ def throttled(tell: Callable[[dict], None], every: float = 0.25) -> Callable[[st
 
 
 def checks_told(tell: Callable[[dict], None]) -> Callable[[str, str], None]:
-    """on_check(check, state), told as {"type": "check"}."""
+    """on_check(check, state), told as {"type": "check"}.
+
+    Args:
+        tell: Where the events go.
+
+    Returns:
+        ``on_check(check, state)``.
+    """
     return lambda check, state: tell({"type": "check", "check": check, "state": state})
 
 
 def from_events(events: Iterator[dict], failure: str, detail: Callable[[Exception], str] = str) -> StreamingResponse:
-    """The events of an iterator, a line each; one that fails ends with {"type": "error", "detail"}."""
+    """The events of an iterator, a line each; one that fails ends with {"type": "error", "detail"}.
+
+    Args:
+        events: The events.
+        failure: What the log says when it fails.
+        detail: The words of the error.
+
+    Returns:
+        The events, as NDJSON.
+    """
     def lines() -> Iterator[str]:
         try:
             for event in events:

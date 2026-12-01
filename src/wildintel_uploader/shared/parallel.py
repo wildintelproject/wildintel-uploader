@@ -18,7 +18,11 @@ _default_workers: Callable[[], int] = lambda: max(1, min(4, os.cpu_count() or 1)
 
 
 def use_workers(workers: Callable[[], int]) -> None:
-    """Says how many items are done at once when a caller does not say it: asked each time, as the settings may change."""
+    """Says how many items are done at once when a caller does not say it: asked each time, as the settings may change.
+
+    Args:
+        workers: Gives how many, asked each time.
+    """
     global _default_workers
     _default_workers = workers
 
@@ -26,7 +30,21 @@ def use_workers(workers: Callable[[], int]) -> None:
 def pmap(function: Callable[[T], R], items: Iterable[T], workers: int | None = None, progress: Callable[[int], None] | None = None) -> list[R]:
     """`function` applied to each item — `workers` at a time, GENERAL.workers by default — with the results in
     the order of the items, so what is reported never depends on which finished first.
-    `progress`, if given, is called with how many items are done each time one is, always from the thread that called pmap."""
+    `progress`, if given, is called with how many items are done each time one is, always from the thread that called pmap.
+
+    Args:
+        function: What is done to each item.
+        items: The items.
+        workers: How many at a time; None for ``GENERAL.workers``.
+        progress: Told how many are done as each finishes; None for no one.
+
+    Returns:
+        The results, in the order of the items.
+
+    Examples:
+        >>> pmap(lambda n: n * n, [1, 2, 3], workers=2)
+        [1, 4, 9]
+    """
     items = list(items)
     workers = _default_workers() if workers is None else workers
     if workers <= 1 or len(items) <= 1:
