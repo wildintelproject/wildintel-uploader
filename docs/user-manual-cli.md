@@ -1,4 +1,4 @@
-# WildINTEL Uploader — User Manual (command line)
+# Camtrap Flow — User Manual (command line)
 
 The `wildintel-uploader` command does part of what the [web app](user-manual-web.md) does, from a
 terminal: test the connection to TRAPPER, find its ids, change the settings, and import a
@@ -40,9 +40,9 @@ package opens the web app; run with any, it's the command line:
 
 ```console
 // Linux
-$ ./wildintel-uploader-X.Y.Z-linux-x86_64.AppImage --help
+$ ./camtrap-flow-X.Y.Z-linux-x86_64.AppImage --help
 // Windows
-$ wildintel-uploader-X.Y.Z-windows-x64.exe --help
+$ camtrap-flow-X.Y.Z-windows-x64.exe --help
 // macOS
 $ ./wildintel-uploader --help
 ```
@@ -104,8 +104,8 @@ DATA
 $ wildintel-uploader config path
 Settings:  /home/me/.config/wildintel-uploader/settings.toml
 Log:       /home/me/.config/wildintel-uploader/logs/wildintel-uploader.log
-Data:      /home/me/Documents/wildintel-uploader
-Collections: /home/me/Documents/wildintel-uploader/collections
+Data:      /home/me/Documents/camtrap-flow
+Collections: /home/me/Documents/camtrap-flow/collections
 ```
 
 </div>
@@ -216,7 +216,7 @@ Proceed? [Y/n]: y
   [2/241] IMG_0002.JPG
   …
   Registering the deployment in Trapper…
-✔  Imported — images organized in /home/me/Documents/wildintel-uploader/collections/DONA/R0003/R0003-DONA_01
+✔  Imported — images organized in /home/me/Documents/camtrap-flow/collections/DONA/R0003/R0003-DONA_01
 ```
 
 </div>

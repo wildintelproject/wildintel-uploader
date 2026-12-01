@@ -1157,7 +1157,7 @@ class Folders(ABC):
         Example::
 
             root()
-            Path("/home/ana/Documents/WildINTEL Uploader")
+            Path("/home/ana/Documents/camtrap-flow")
         """
 
     @abstractmethod
@@ -1855,7 +1855,7 @@ class ImportFolder(ABC):
         Example::
 
             root()
-            Path("/home/ana/Documents/WildINTEL Uploader")
+            Path("/home/ana/Documents/camtrap-flow")
         """
 
     @abstractmethod

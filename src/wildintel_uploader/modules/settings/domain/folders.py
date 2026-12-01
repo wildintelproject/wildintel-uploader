@@ -21,8 +21,8 @@ def data_dir(data_settings: DataSettings, default: Path) -> Path:
 
     Examples:
         >>> from pathlib import PurePosixPath
-        >>> data_dir(DataSettings(), PurePosixPath("/home/ana/Documents/WildINTEL Uploader"))
-        PurePosixPath('/home/ana/Documents/WildINTEL Uploader')
+        >>> data_dir(DataSettings(), PurePosixPath("/home/ana/Documents/camtrap-flow"))
+        PurePosixPath('/home/ana/Documents/camtrap-flow')
     """
     return Path(data_settings.dir).expanduser() if data_settings.dir else default
 

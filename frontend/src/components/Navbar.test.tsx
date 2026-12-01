@@ -12,7 +12,7 @@ describe('Navbar', () => {
 
     const title = screen.getByRole('button', { name: 'Go to the welcome screen' })
     expect(title).toHaveAttribute('title', 'Go to the welcome screen')
-    expect(screen.getByText('WildINTEL Uploader')).toBeInTheDocument()
+    expect(screen.getByText('Camtrap Flow')).toBeInTheDocument()
     expect(screen.getByText('v0.1.0')).toBeInTheDocument()
     await userEvent.click(title)
 

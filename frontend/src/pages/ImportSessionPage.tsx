@@ -48,6 +48,7 @@ import {
 } from './ImportDeploymentPage'
 import type { PreprocessStep, Strictness, WizardSettings } from './ImportDeploymentPage'
 import { PAGE_CLASS } from '../components/PageBar'
+import { APP_NAME } from '../appName'
 
 
 type StepKey = 'origin' | 'images' | 'dates' | 'checks' | 'prepare'
@@ -2048,7 +2049,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
                     <div>
                       <p className="text-lg font-semibold">Saving seals the deployments</p>
                       <p className="text-base leading-relaxed">Do you want to save {plural(preparedOnes.length, 'deployment', 'deployments')}{projectId ? <> in <strong>{projectId}</strong></> : null}?</p>
-                      <p className="text-base leading-relaxed">Their metadata is written and they can&rsquo;t be modified afterwards. WildINTEL Uploader notices if an image or its details change. Once saved, they can be uploaded.</p>
+                      <p className="text-base leading-relaxed">Their metadata is written and they can&rsquo;t be modified afterwards. {APP_NAME} notices if an image or its details change. Once saved, they can be uploaded.</p>
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-3">
@@ -2097,7 +2098,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
                             )
                           })}
                         </ul>
-                        <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">Metadata written and sealed. WildINTEL Uploader will notice if an image or its details change.</p>
+                        <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">Metadata written and sealed. {APP_NAME} will notice if an image or its details change.</p>
                         {revisionName && (
                           <>
                             <p className="mt-4 text-xs text-zinc-500 dark:text-zinc-400">Collection</p>

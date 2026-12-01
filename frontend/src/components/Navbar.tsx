@@ -5,6 +5,7 @@ import Glossary from './Glossary'
 import LanguageButton from './LanguageButton'
 import ResearchProjectSelect from './ResearchProjectSelect'
 import { useCurrentTrail } from './Trail'
+import { APP_NAME } from '../appName'
 
 interface Props {
   version: string | null
@@ -44,7 +45,7 @@ export default function Navbar({ version, onHome, onOpenSettings, settingsOpen, 
         </button>
         <div className="min-w-0 flex-1 flex flex-col justify-center gap-0.5">
           <div className="flex items-center gap-2">
-            <span className="font-bold text-zinc-900 dark:text-zinc-100 text-lg leading-tight">WildINTEL Uploader</span>
+            <span className="font-bold text-zinc-900 dark:text-zinc-100 text-lg leading-tight">{APP_NAME}</span>
             {version && (
               <span className="rounded-full bg-cyan-100 dark:bg-cyan-950 px-2 py-0.5 text-xs font-mono text-cyan-700 dark:text-cyan-300">v{version}</span>
             )}

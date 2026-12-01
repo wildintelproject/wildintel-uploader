@@ -145,12 +145,12 @@ describe('BackupPage', () => {
 
   it('says why a file is not a backup', async () => {
     mocked.backupPickFile.mockResolvedValue({ path: '/x.zip' })
-    mocked.backupRead.mockRejectedValue(new Error('That .zip is not a backup of WildINTEL Uploader: it has no manifest.'))
+    mocked.backupRead.mockRejectedValue(new Error('That .zip is not a backup of this app: its manifest cannot be read.'))
     render(<BackupPage onBack={vi.fn()} />)
     await userEvent.click(screen.getByRole('radio', { name: 'Restore a backup' }))
     await userEvent.click(screen.getByRole('button', { name: 'Choose the backup…' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('has no manifest')
+    expect(await screen.findByRole('alert')).toHaveTextContent('its manifest cannot be read')
     expect(screen.queryByRole('button', { name: 'Restore' })).not.toBeInTheDocument()
   })
 })

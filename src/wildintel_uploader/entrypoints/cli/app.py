@@ -1,4 +1,4 @@
-"""WildINTEL Uploader — the command-line app, on the same modules (and the same settings.toml) as the web app: each module's commands are its
+"""Camtrap Flow — the command-line app, on the same modules (and the same settings.toml) as the web app: each module's commands are its
 entry point here, put together under one app.
 
     wildintel-uploader --help
@@ -10,6 +10,7 @@ from typing import Annotated
 import typer
 
 from wildintel_uploader.entrypoints import wiring  # the app put together
+from wildintel_uploader.shared.app_name import APP_TITLE
 from wildintel_uploader.shared.version import current_version
 from wildintel_uploader.entrypoints.cli.catalog import catalog_app
 from wildintel_uploader.entrypoints.cli.common import console
@@ -19,7 +20,7 @@ from wildintel_uploader.entrypoints.cli.uploaders import import_deployment, test
 
 app = typer.Typer(
     name="wildintel-uploader",
-    help="WildINTEL Uploader — import camera-trap deployments into TRAPPER.",
+    help=f"{APP_TITLE} — import camera-trap deployments into TRAPPER.",
     no_args_is_help=True,
     rich_markup_mode="rich",
 )

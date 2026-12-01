@@ -205,7 +205,7 @@ class SettingsReading(ABC):
         Example::
 
             places().collections
-            Path("/home/ana/Documents/WildINTEL Uploader/collections")
+            Path("/home/ana/Documents/camtrap-flow/collections")
         """
 
     @abstractmethod

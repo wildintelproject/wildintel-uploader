@@ -163,7 +163,7 @@ and sync are the web app's. See the [command-line manual](user-manual-cli.md).
 
 ## Differences from wildintel-tools
 
-| wildintel-tools | WildINTEL Uploader |
+| wildintel-tools | Camtrap Flow |
 |---|---|
 | The resized image only fed the identifier's hash; the original was what got copied. | The resized image is the one that is kept. |
 | Three commands to prepare, generate and upload a collection. | One upload — with a dry run, or just the files. |

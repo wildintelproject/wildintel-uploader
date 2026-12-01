@@ -56,7 +56,7 @@ class ValidationSettings(BaseModel):
     exif_fields: list[str] = Field(
         default_factory=lambda: ["Model"],
         description="The EXIF fields expected on every image, by the names ExifTool gives them (Make, Model, SerialNumber, ISO…), besides the capture date "
-                    "(DateTimeOriginal), which is always expected: WildINTEL Uploader needs it. (VALIDATION.exif_fields)",
+                    "(DateTimeOriginal), which is always expected: the app needs it. (VALIDATION.exif_fields)",
     )
 
     @field_validator("exif_fields", mode="before")

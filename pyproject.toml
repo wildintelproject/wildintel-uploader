@@ -8,7 +8,7 @@ where = ["src"]
 [project]
 name = "wildintel-uploader"
 version = "0.1.0"
-description = "WildINTEL Uploader — web and command-line app to import camera-trap deployments into Trapper"
+description = "Camtrap Flow (formerly WildINTEL Uploader) — web and command-line app to import camera-trap deployments into Trapper"
 readme = "README.md"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]

@@ -2,6 +2,7 @@ import { BadgeIcon, StatusIcon } from './Notice'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { formatInstant } from '../dateFormat'
+import { APP_NAME } from '../appName'
 
 export const btnPrimary = 'px-4 py-2 text-sm rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors'
 export const btnOutline = 'px-4 py-2 text-sm border border-zinc-300 dark:border-zinc-600 text-zinc-700 dark:text-zinc-300 rounded hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors disabled:opacity-50'
@@ -251,7 +252,7 @@ export function FilesReady({ collection, items, outputDir, startedAt, finishedAt
             )}
           </ul>
           <div className="rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50 dark:bg-blue-950/30 px-5 py-3 text-sm text-zinc-700 dark:text-zinc-300 mb-4">
-            <strong className="font-semibold">What next?</strong> You can send these files to TRAPPER yourself, or let WildINTEL Uploader do it with <strong className="font-semibold">Upload to TRAPPER</strong>.
+            <strong className="font-semibold">What next?</strong> You can send these files to TRAPPER yourself, or let {APP_NAME} do it with <strong className="font-semibold">Upload to TRAPPER</strong>.
           </div>
         </>
       )}

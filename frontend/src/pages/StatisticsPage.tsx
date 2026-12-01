@@ -16,6 +16,7 @@ import type { DayTotal } from '../statistics'
 import type { FieldDeployment, RepairCollection, StatisticsRow } from '../types'
 import { btnOutline, btnPrimary } from './ImportDeploymentPage'
 import { PAGE_CLASS } from '../components/PageBar'
+import { APP_NAME } from '../appName'
 
 interface Props {
   onBack: () => void
@@ -300,7 +301,7 @@ export default function StatisticsPage({ onBack, settingsOpen, focus }: Props) {
             {/* what the paper starts with: the report's own head */}
       <div className="mb-5 hidden border-b border-zinc-300 pb-3 print:block">
         <p className="text-xl font-semibold">Statistics report — {project?.acronym ?? defaultAcronym}{collectionName ? ` · Revision ${collectionName}` : ''}</p>
-        <p className="text-xs text-zinc-600">{isolated ? `Figures of ${isolated} alone` : `Figures of the ${all.length} deployments of the revision`} · {formatInstant(new Date().toISOString())} · WildINTEL Uploader</p>
+        <p className="text-xs text-zinc-600">{isolated ? `Figures of ${isolated} alone` : `Figures of the ${all.length} deployments of the revision`} · {formatInstant(new Date().toISOString())} · {APP_NAME}</p>
       </div>
       <div className="print:hidden"><DashboardHeader parent="Menu" onParent={onBack} icon={<path d="M3 3v18h18M7 15l4-4 3 3 5-6" />} title="Statistics" description="Each deployment of a revision against the previous revisions of its location."
         actions={<>

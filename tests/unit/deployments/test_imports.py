@@ -628,17 +628,18 @@ def test_default_collection_dir_is_research_project_then_collection(tmp_path: Pa
     assert built.importing().default_collection("DONA", "R0003-DONA_0007_B") == tmp_path / "DONA" / "R0003"
 
 
-def test_the_data_folder_defaults_to_a_folder_named_like_the_app_in_the_documents_folder():
+def test_the_data_folder_defaults_to_a_folder_named_like_the_app_in_the_documents_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     from wildintel_uploader.entrypoints import config
+    monkeypatch.setattr("platformdirs.user_documents_dir", lambda: str(tmp_path))   # a documents folder with no folder of before (#266)
     assert config.default_data_dir() == config.get_app_documents_dir()
-    assert config.default_data_dir().name == "wildintel-uploader"
-    assert config.default_data_dir().parent == Path(__import__("platformdirs").user_documents_dir())
+    assert config.default_data_dir() == tmp_path / "camtrap-flow"
 
 
-def test_the_collections_live_in_a_collections_folder_inside_the_data_folder():
+def test_the_collections_live_in_a_collections_folder_inside_the_data_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     from wildintel_uploader.entrypoints import config
+    monkeypatch.setattr("platformdirs.user_documents_dir", lambda: str(tmp_path))
     assert config.collections_dir() == config.data_dir() / "collections"
-    assert config.collections_dir().parts[-2:] == ("wildintel-uploader", "collections")
+    assert config.collections_dir().parts[-2:] == ("camtrap-flow", "collections")
 
 
 def test_a_different_data_folder_moves_the_collections_with_it(tmp_path: Path):

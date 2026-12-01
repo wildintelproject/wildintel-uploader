@@ -1,6 +1,6 @@
 # The Epicollect5 form this example expects
 
-WildINTEL Uploader can fill a deployment's period, camera, site and notes from an entry of an
+Camtrap Flow can fill a deployment's period, camera, site and notes from an entry of an
 [Epicollect5](https://five.epicollect.net) project (Settings › Epicollect5). This is the structure of the
 form it is built around — the one the project is defined with right now — and an entry for `wicp_0001`, a deployment of the example
 `session_examples/timestamp_log_wicp`.

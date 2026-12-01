@@ -17,7 +17,7 @@ SDK_REPO="https://github.com/wildintelproject/wildintelproject-trapper-sdk"
 cd "$ROOT_DIR"
 
 echo ""
-echo -e "${BOLD}==> WildINTEL Uploader — setup${NC}"
+echo -e "${BOLD}==> Camtrap Flow — setup${NC}"
 echo ""
 
 # ── git ───────────────────────────────────────────────────────────────────────

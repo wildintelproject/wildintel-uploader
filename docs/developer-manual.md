@@ -1,4 +1,4 @@
-# WildINTEL Uploader — Developer Manual
+# Camtrap Flow — Developer Manual
 
 ---
 
@@ -673,6 +673,14 @@ One executable per platform, with PyInstaller (`wildintel-uploader.spec`), conta
 runtime, the backend, the built frontend (as `static/`, served by `web/main.py`) and ExifTool.
 PyInstaller doesn't cross-compile: each platform builds on its own runner.
 
+**The name** (#266). What a person sees says **Camtrap Flow** — the texts take it from `APP_NAME` (`frontend/src/appName.ts`) and `APP_TITLE`
+(`shared/app_name.py`), and the `.desktop`, the dmg and the files of a release (`camtrap-flow-X.Y.Z-…`) say it too. Inside the app is still
+`wildintel-uploader`: the package, the command, `wildintel-uploader.spec`, the folders of the settings, the log, the state and the cache, the
+format of the backups and the variables `WILDINTEL_UPLOADER_*`, so an installation of before keeps finding everything. The folder of the
+documents folder is `camtrap-flow`, unless `wildintel-uploader` is there: that one, the folder of before, is used
+(`settings/infrastructure/app_dirs.py`). The notice of a new version finds the file of the system by its name (`linux`, `windows`, `macos`),
+whatever the name before it.
+
 ```bash
 uv run wucli package build              # this system's, into dist/
 uv run wucli package build -f appimage -v 0.1.0
@@ -680,9 +688,9 @@ uv run wucli package build -f appimage -v 0.1.0
 
 | Platform | Result |
 |---|---|
-| Linux | `wildintel-uploader-X.Y.Z-linux-x86_64.AppImage` (built on Ubuntu 22.04, an older glibc, so it runs on more distributions) |
-| Windows | `wildintel-uploader-X.Y.Z-windows-x64.exe`, portable |
-| macOS | `wildintel-uploader-X.Y.Z-macos-arm64.dmg`, Apple Silicon |
+| Linux | `camtrap-flow-X.Y.Z-linux-x86_64.AppImage` (built on Ubuntu 22.04, an older glibc, so it runs on more distributions) |
+| Windows | `camtrap-flow-X.Y.Z-windows-x64.exe`, portable |
+| macOS | `camtrap-flow-X.Y.Z-macos-arm64.dmg`, Apple Silicon |
 
 The command builds the frontend first. The version defaults to the git tag, or `0.0.0-dev` —
 written into `src/wildintel_uploader/_version.py` (not committed), which `shared/version.py` reads.

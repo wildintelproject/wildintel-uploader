@@ -1,8 +1,9 @@
 # About
 
-## WildINTEL Uploader and WildINTEL
+## Camtrap Flow and WildINTEL
 
-**WildINTEL Uploader** is part of the software the [WildINTEL project](https://wildintel.eu/)
+**Camtrap Flow** — called *WildINTEL Uploader* until its first release; its package and its command are still
+`wildintel-uploader` — is part of the software the [WildINTEL project](https://wildintel.eu/)
 develops to monitor wildlife with camera traps. Camera-trap images are managed in
 [TRAPPER](https://gitlab.com/trapper-project/trapper); this application is where they get there:
 it takes a deployment's images as they come from the camera, checks and prepares them, and
@@ -19,7 +20,7 @@ built the same way as the project's other desktop web applications,
 
 ## License
 
-WildINTEL Uploader is free software, licensed under the
+Camtrap Flow is free software, licensed under the
 [GNU General Public License v3.0 or later](https://github.com/wildintelproject/wildintel-uploader/blob/HEAD/LICENSE) —
 the same as wildintel-tools, whose rules it follows. You can redistribute it and/or modify it
 under the terms of that license.

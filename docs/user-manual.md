@@ -1,6 +1,6 @@
-# WildINTEL Uploader — User Manual
+# Camtrap Flow — User Manual
 
-**WildINTEL Uploader** is an application for camera-trap projects. It takes a set of images — copied off the camera's
+**Camtrap Flow** is an application for camera-trap projects. It takes a set of images — copied off the camera's
 SD card —, checks them, organizes them in a local folder with their metadata (renamed, resized, tagged with
 authorship and license and sealed), and sends them to different camera-trap projects like [TRAPPER](https://gitlab.com/trapper-project/trapper).
 It runs on your own computer; features such as TRAPPER uploads, Epicollect connections and background maps use external services. It comes in
@@ -27,25 +27,25 @@ Download the file for your system from the
 
 === "Linux"
 
-    Download `wildintel-uploader-X.Y.Z-linux-x86_64.AppImage`, make it executable and run it:
+    Download `camtrap-flow-X.Y.Z-linux-x86_64.AppImage`, make it executable and run it:
 
     <div class="termy">
 
     ```console
-    $ chmod +x wildintel-uploader-X.Y.Z-linux-x86_64.AppImage
-    $ ./wildintel-uploader-X.Y.Z-linux-x86_64.AppImage
+    $ chmod +x camtrap-flow-X.Y.Z-linux-x86_64.AppImage
+    $ ./camtrap-flow-X.Y.Z-linux-x86_64.AppImage
     ```
 
     </div>
 
 === "Windows"
 
-    Download `wildintel-uploader-X.Y.Z-windows-x64.exe` and double-click it. If Windows SmartScreen
+    Download `camtrap-flow-X.Y.Z-windows-x64.exe` and double-click it. If Windows SmartScreen
     warns that the publisher is unknown, choose **More info → Run anyway**.
 
 === "macOS"
 
-    Download `wildintel-uploader-X.Y.Z-macos-arm64.dmg` (Apple Silicon), open it and copy
+    Download `camtrap-flow-X.Y.Z-macos-arm64.dmg` (Apple Silicon), open it and copy
     `wildintel-uploader` out of it to a folder of your own (for example *Applications* or your home folder).
 
     !!! warning "The app isn't signed by an Apple developer"
@@ -455,7 +455,7 @@ As said before, the application runs locally and stores all the information it n
 ### The collections folder
 
 Imported deployments are kept in your **collections folder** until they are uploaded — by default
-`Documents/wildintel-uploader/collections`:
+`Documents/camtrap-flow/collections` — or `Documents/wildintel-uploader`, the folder of the versions before Camtrap Flow, when it is there:
 
 ```text
 collections/
@@ -489,11 +489,11 @@ resized and tagged.
 | What | Where |
 |---|---|
 | Settings | `settings.toml` in the app's config folder: `~/.config/wildintel-uploader/` (Linux), `%APPDATA%\wildintel-uploader\` (Windows), `~/Library/Application Support/wildintel-uploader/` (macOS). More configs in `configs/` there. |
-| Log | `logs/wildintel-uploader.log` next to it. |
-| Collections | `Documents/wildintel-uploader/collections/` (or the *Data folder* or *Collections folder* of the settings). |
-| Packages to upload | `Documents/wildintel-uploader/packages/`. |
-| Unfinished runs | `Documents/wildintel-uploader/sessions/`. |
-| Reports | `Documents/wildintel-uploader/reports/` — one JSON file each. |
+| Log | `wildintel-uploader.log` in the log folder of the system: `~/.local/state/wildintel-uploader/log/` (Linux). Settings › General says where. |
+| Collections | `Documents/camtrap-flow/collections/` — `Documents/wildintel-uploader/collections/` when the folder of a version before is there — (or the *Data folder* or *Collections folder* of the settings). |
+| Packages to upload | `Documents/camtrap-flow/packages/`. |
+| Unfinished runs | `sessions/` in the state folder of the system: `~/.local/state/wildintel-uploader/sessions/` (Linux). |
+| Reports | `Documents/camtrap-flow/reports/` — one JSON file each. |
 
 ## 4. Where to go next
 

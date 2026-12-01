@@ -47,6 +47,7 @@ import type {
 } from '../types'
 import { PAGE_CLASS } from '../components/PageBar'
 import { exifTagLabel } from '../exifTags'
+import { APP_NAME } from '../appName'
 
 export const inputClass = 'w-full px-3 py-2 text-sm rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-blue-500 font-mono'
 export const labelClass = 'block text-sm font-semibold mb-1.5 text-zinc-700 dark:text-zinc-300'
@@ -3083,7 +3084,7 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
                                 : <strong className="font-mono font-bold text-zinc-800 dark:text-zinc-100">{defaultProject!.acronym}</strong>}{' '}
                               the SD card that holds the images you want to link to the new deployment was installed.</>
                           : 'Pick the research project, then tell us in which of its visits the SD card that holds the images you want to link to the new deployment was installed.')
-                        : 'The research project and the location the images come from. They are kept in WildINTEL Uploader — pick one that is already there, or add a new one, by hand or from TRAPPER.'}
+                        : `The research project and the location the images come from. They are kept in ${APP_NAME} — pick one that is already there, or add a new one, by hand or from TRAPPER.`}
                       summary={selectedProject && selectedLocation && <>
                         {selectedProject.acronym} · {selectedLocation.location_id}{selectedLocation.name ? `, ${selectedLocation.name}` : ''}<br />
                         {linkedVisit && <>Collected visit: {visitLabel(linkedVisit)}<br /></>}
@@ -3634,7 +3635,7 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
                 <div>
                   <p className="text-lg font-semibold">Saving seals the deployment</p>
                   <p className="text-base leading-relaxed">Do you want to save the deployment <strong>{deployment.deployment_id}</strong>{selectedProject?.acronym ? <> in <strong>{selectedProject.acronym}</strong></> : null}?</p>
-                  <p className="text-base leading-relaxed">Its metadata is written and it can&rsquo;t be modified afterwards. WildINTEL Uploader notices if an image or its details change. Once saved, it can be uploaded.</p>
+                  <p className="text-base leading-relaxed">Its metadata is written and it can&rsquo;t be modified afterwards. {APP_NAME} notices if an image or its details change. Once saved, it can be uploaded.</p>
                 </div>
               </div>
               {importError && <p className="text-sm text-red-600 dark:text-red-400 mb-3">{importError}</p>}
@@ -3677,7 +3678,7 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
                           <p className="text-base text-zinc-900 dark:text-zinc-100">
                             {done ? `${(done.processed ?? 0).toLocaleString('en-US')} images${did.length ? ` · ${did.join(', ').replace(/, ([^,]*)$/, ' and $1')}` : ''}${done.skipped ? ` · ${done.skipped} skipped` : ''}` : 'Images saved'}
                           </p>
-                          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Metadata written and sealed. WildINTEL Uploader will notice if an image or its details change.</p>
+                          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Metadata written and sealed. {APP_NAME} will notice if an image or its details change.</p>
                           {linkedVisit && (
                             <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
                               Obtained from the SD card{(sdCard || linkedVisit.visit.sd) ? <> <strong>{sdCard || linkedVisit.visit.sd}</strong></> : ''} that was put in the camera in the field during the visit <strong>{linkedVisit.visit.session}</strong> at <strong>{linkedVisit.visit.location_id}</strong> (<strong>{formatVisitWhen(linkedVisit.visit)}</strong>) and collected from the field during the visit <strong>{linkedVisit.end.session}</strong> at <strong>{linkedVisit.end.location_id}</strong> (<strong>{formatVisitWhen(linkedVisit.end)}</strong>).

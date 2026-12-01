@@ -7,6 +7,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Changed
+- **The app is called Camtrap Flow** (#266), formerly WildINTEL Uploader: the window, the header, *About* (which says the name of before),
+  the texts, the documentation, and the files of a release (`camtrap-flow-X.Y.Z-linux-x86_64.AppImage`…). Inside nothing changes — the
+  command `wildintel-uploader`, the settings, the log, the backups —, and an installation of before keeps its data: the data folder by default
+  is `Documents/camtrap-flow`, unless `Documents/wildintel-uploader` is there, which is used as it was.
+
 ### Security
 - **Only the browser the app opens can use it** (#193): the server answered any request to `127.0.0.1`, and a page of another site made to
   resolve there (DNS rebinding) could read the settings file with the password of TRAPPER. Now it answers only the names of this computer, and

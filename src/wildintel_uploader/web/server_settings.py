@@ -1,5 +1,5 @@
 """
-Server settings for the WildINTEL Uploader web backend (not to be confused
+Server settings for the Camtrap Flow web backend (not to be confused
 with config.py, the app's own settings.toml).
 
 Priority order (highest to lowest):

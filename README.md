@@ -1,4 +1,6 @@
-# <img src="docs/img/wildIntel_logo_cropped.webp" alt="WildINTEL logo" height="52" align="absmiddle"> <img src="docs/img/wildintel-uploader-icon.svg" alt="wildintel-uploader icon" height="52" align="absmiddle"> wildintel-uploader
+# <img src="docs/img/wildIntel_logo_cropped.webp" alt="WildINTEL logo" height="52" align="absmiddle"> <img src="docs/img/wildintel-uploader-icon.svg" alt="wildintel-uploader icon" height="52" align="absmiddle"> Camtrap Flow
+
+*Formerly WildINTEL Uploader.* The package, the command and the repository are still `wildintel-uploader`.
 
 ![License](https://img.shields.io/badge/license-GPLv3-blue.svg)
 [![WildINTEL](https://img.shields.io/badge/WildINTEL-v1.0-blue)](https://wildintel.eu/)
@@ -56,7 +58,7 @@ create the project; you can add or change the remaining details later in Setting
 
 **Field work**
 
-WildINTEL Uploader controls the **life cycle** of the visits, the deployments, the SD cards and the cameras, to minimise the typical errors of the field sheets. Locations, cameras and SD cards
+Camtrap Flow controls the **life cycle** of the visits, the deployments, the SD cards and the cameras, to minimise the typical errors of the field sheets. Locations, cameras and SD cards
 are *planned*, *ready*, *active* or *archived*, and what a visit does moves them — an Installation makes the site, the camera and the card active; taking them away makes them ready again; a
 theft archives the camera and its card —, so where each camera and each card is, is always worked out from the visits. A visit — entered by hand, or read from a file — is refused, with the reason, when it
 breaks any of these controls:
