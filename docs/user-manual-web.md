@@ -25,7 +25,8 @@ first. Part of what the web app does can also be done from a terminal: see the
 ## 1. Getting started
 
 [Install](user-manual.md#1-installation) WildINTEL Uploader and run it with no arguments. It starts a small server on your computer
-and opens WildINTEL Uploader in your default browser (<http://127.0.0.1:8769>, or the next free port).
+and opens WildINTEL Uploader in your default browser (<http://127.0.0.1:8769>, or the next free port). Only the browser it opens can use it:
+the address it opens carries a key, used once, that no other page or program of your computer has.
 
 !!! info
     **Keep the window it opened until you finish** — closing it stops the app. Data is kept on your machine; connections to services such as TRAPPER, Epicollect and map providers depend on the features you use.
@@ -1086,8 +1087,12 @@ Press **🧰 Utils**, then **Rebuild the history of the states**. The [history o
     again, and look at the log (Settings › General) if it recurs.
 
 **The browser doesn't open**
-:   Open <http://127.0.0.1:8769> yourself. If that port was busy WildINTEL Uploader took the next free one:
-    the window that started it says which (`Server on http://127.0.0.1:8770`).
+:   Open the address the window that started WildINTEL Uploader prints yourself (`Server on http://127.0.0.1:8769 — open it at
+    http://127.0.0.1:8769/?token=…`): the whole address, with its key. If port 8769 was busy, it took the next free one, and says which.
+
+**"This page was not opened by the app"**
+:   The yellow bar at the top. The page was opened without the key the app gives it — from a bookmark, or the app was started again since. Close
+    it and start WildINTEL Uploader again, or open the address its window printed.
 
 **"Incorrect Trapper username or password"**
 :   The username is the **email** of your account. Check it in Settings › Uploader › Trapper and press

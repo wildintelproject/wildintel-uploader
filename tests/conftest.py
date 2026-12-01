@@ -17,6 +17,8 @@ os.environ["XDG_CACHE_HOME"] = str(_FAKE_HOME / ".cache")
 os.environ["LOCALAPPDATA"] = str(_FAKE_HOME / "AppData" / "Local")
 os.environ["XDG_DOCUMENTS_DIR"] = str(_FAKE_HOME / "Documents")
 os.environ["APPDATA"] = str(_FAKE_HOME / "AppData" / "Roaming")
+# TestClient says Host: testserver — a name the app answers only in the tests (#193, see web.access)
+os.environ["WILDINTEL_UPLOADER_WEB_ALLOWED_HOSTS"] = '["127.0.0.1", "localhost", "[::1]", "testserver"]'
 atexit.register(shutil.rmtree, _FAKE_HOME, True)
 
 

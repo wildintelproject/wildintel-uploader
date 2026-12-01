@@ -5,8 +5,12 @@ import type {
   AccessCheck, CardCopyEvent, GuessedDetails, ScanResult, SessionSummary, StatisticsParams, SyncCollection, SyncEvent, LogEntry, SessionScan, UploadCollection, UploadEvent, UploadMode, ValidationResult,
   ClosedVisit, StatusChange, VisitCheckInfo, VisitsCsvColumns, VisitsCsvFormat, VisitsCsvResult, ImportCsvOptions, Report, ReportSummary, RepairCollection, RepairEvent, Timeline, TimeFixTarget, RepairState, RevisionCreated, StatisticsRow, EpicollectForm, CollectionFoldersResult, FieldDeployment, BookVisit, BackupProjectInfo, BackupRead, BackupCreateRequest, BackupRestoreRequest, BackupEvent, RestoreEvent, Camera } from './types'
 
+/** Told on window when the API refuses the page because the app did not open it (#193): App says so above everything. */
+export const ACCESS_REFUSED = 'wildintel-access-refused'
+
 /** A failed response's message — FastAPI's `detail` when there is one. */
 async function errorMessage(r: Response): Promise<string> {
+  if (r.status === 401) window.dispatchEvent(new Event(ACCESS_REFUSED))
   const text = await r.text().catch(() => r.statusText)
   let message = text
   try { message = JSON.parse(text).detail ?? text } catch { /* not JSON */ }

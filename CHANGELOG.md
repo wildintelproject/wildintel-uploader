@@ -7,6 +7,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Security
+- **Only the browser the app opens can use it** (#193): the server answered any request to `127.0.0.1`, and a page of another site made to
+  resolve there (DNS rebinding) could read the settings file with the password of TRAPPER. Now it answers only the names of this computer, and
+  each time the app starts it opens the browser with a key, used once, that only that browser keeps; a page opened without it says so, and how
+  to open the app again.
+
 ### Fixed
 - **The folders of an import of visits** (*Import a revision*): the visit and the SD card of each folder are picked from a list with a box
   to filter it — each visit with the deployment it makes and when its card was collected, each card with its capacity and brand —, and a folder

@@ -44,6 +44,8 @@ class ServerSettings(BaseSettings):
         "http://localhost",
         "http://localhost:8769",
     ]
+    # The names a request may say in its Host header (#193, see web.access): this computer's, whatever the port.
+    allowed_hosts: list[str] = ["127.0.0.1", "localhost", "[::1]"]
 
     @field_validator("log_level")
     @classmethod

@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { api } from './api'
 import App from './App'
 import type { SessionSummary } from './types'
 
-vi.mock('./api', () => ({ api: { checkHealth: vi.fn(), checkVersion: vi.fn(), listSessions: vi.fn(), listResearchProjects: vi.fn(), getSettings: vi.fn() } }))
+vi.mock('./api', () => ({ ACCESS_REFUSED: 'wildintel-access-refused', api: { checkHealth: vi.fn(), checkVersion: vi.fn(), listSessions: vi.fn(), listResearchProjects: vi.fn(), getSettings: vi.fn() } }))
 vi.mock('./pages/SetupWizardPage', () => ({ default: ({ onRegisterVisit }: { onRegisterVisit?: () => void }) => <><p>the initial setup</p><button type="button" onClick={onRegisterVisit}>register the first visit</button></> }))
 vi.mock('./pages/VisitsHomePage', () => ({ default: ({ startBook }: { startBook?: boolean }) => <p>visits — {startBook ? 'dashboard' : 'register'}</p> }))
 vi.mock('./pages/ImportDeploymentsPage', () => ({
@@ -48,6 +48,13 @@ const getStarted = async () => userEvent.click(await screen.findByRole('button',
 const title = () => screen.findByRole('button', { name: 'Go to the welcome screen' })
 
 describe('App', () => {
+  it('says the page was not opened by the app when the API refuses it (#193)', async () => {
+    render(<App />)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    act(() => { window.dispatchEvent(new Event('wildintel-access-refused')) })
+    expect(await screen.findByRole('alert')).toHaveTextContent('This page was not opened by the app')
+  })
+
   it('starts with the initial setup when there is no research project', async () => {
     mockedApi.listResearchProjects.mockResolvedValue({ results: [] } as never)
     render(<App />)
