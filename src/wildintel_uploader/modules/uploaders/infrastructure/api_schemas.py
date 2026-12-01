@@ -1,11 +1,11 @@
 """The web API of the uploaders as JSON — what the requests send, for entrypoints/api/uploaders.py, with their fields and checks as they were."""
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from wildintel_uploader.shared.answers import ExactAnswer
 
-from typing import Literal, Optional
+from typing import Optional
 
 from pydantic import BaseModel, Field
 
@@ -255,7 +255,7 @@ class Check(ExactAnswer):
         message: What it found.
         found: For the collection: whether TRAPPER already has it; absent for the rest.
     """
-    check: str
+    check: Literal["research_project", "collection", "classification_project", "location", "uploader"]
     ok: bool
     message: str
     found: bool | None = None

@@ -78,7 +78,7 @@ class CameraFound(ExactAnswer):
     """
     model: str | None
     camera_id: str | None
-    values: dict[str, Any]
+    values: dict[str, str]
     count: int
     examples: list[str]
 

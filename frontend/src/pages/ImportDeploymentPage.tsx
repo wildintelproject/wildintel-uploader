@@ -2051,8 +2051,9 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
   // the deployment's details, if it had got as far as filling them in.
   useEffect(() => {
     if (!resumeSession) return
-    setSourceDir(resumeSession.source_dir); setImageSource('folder')  // a run that was resumed has its folder
-    setScan(resumeSession.scan)
+    if (resumeSession.source_dir) setSourceDir(resumeSession.source_dir)
+    setImageSource('folder')  // a run that was resumed has its folder
+    setScan(resumeSession.scan ?? null)
     if (resumeSession.deployment) {
       setDeployment(resumeSession.deployment)
       setRevision(revisionOf(resumeSession.deployment.deployment_id)); revisionTouched.current = true

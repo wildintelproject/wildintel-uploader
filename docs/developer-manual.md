@@ -207,7 +207,9 @@ Each module is a folder of `src/wildintel_uploader/modules/` with three layers, 
 FastAPI does not see its return annotation. A route never answers with a record or a view of a domain as it is (no `asdict` in a router): it is
 turned into an answer in `api_schemas`. An answer passes on a key its schema does not say yet rather than dropping it; the tests of
 `tests/unit/app/test_api_contract.py` keep all this, and the OpenAPI (`/docs`) says what each route answers. The schemas of every module are *exact* (#251): made of `shared.answers.ExactAnswer`, a key the route always answers is required, one it sometimes
-does has `= None`, and a key the schema does not say is refused — so the tests fail when a route answers one more or one less; a test holds every route to it.
+does has `= None`, and a key the schema does not say is refused — so the tests fail when a route answers one more or one less; a test holds every route to it. The frontend's types follow from them (#252): `wucli frontend types` makes `frontend/openapi.json` from the routes and `frontend/src/api.generated.ts`
+from that — both are committed, a test and CI fail when they are out of date —, and `frontend/src/api.contract.ts` says, for the answers the frontend has written types for, that what the
+backend answers can be used as them: add a line there when a type is written by hand for an answer.
 
 Each module says in its own `README.md` what it does, its contract and how it is used, with examples; a test keeps every part of each
 contract named there.
