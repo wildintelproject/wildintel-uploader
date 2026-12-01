@@ -1,10 +1,9 @@
 """The web API of the fixes of the dates as JSON — what the requests send, for entrypoints/api/timefix.py."""
 from __future__ import annotations
 
-from typing import Any
-from pydantic import Field
+from typing import Literal
 
-from wildintel_uploader.shared.answers import Answer
+from wildintel_uploader.shared.answers import ExactAnswer
 
 from typing import Optional
 
@@ -66,17 +65,102 @@ class RemoveRequest(FolderRequest):
     reason: str = ""
 
 
-# ── what the routes answer (#248) ──
+# ── what the routes answer (#248, #251) ──
 
 
-class TimelineAnswer(Answer):
+class Period(ExactAnswer):
+    """The period of a deployment.
+
+    Attributes:
+        start: When it started, ISO 8601.
+        end: When it ended.
+    """
+    start: str
+    end: str
+
+
+class TimelineImage(ExactAnswer):
+    """An image of the folder, in the camera's order.
+
+    Attributes:
+        name: Its file name.
+        time: When it says it was taken, ISO 8601; None when it has no date.
+    """
+    name: str
+    time: str | None
+
+
+class Suggestion(ExactAnswer):
+    """The shift suggested for a segment.
+
+    Attributes:
+        offset_seconds: By how many seconds.
+        why: Why.
+    """
+    offset_seconds: int
+    why: str
+
+
+class Segment(ExactAnswer):
+    """A run of images whose time never goes backwards.
+
+    Attributes:
+        first_index: The position of its first image.
+        first: Its first image.
+        first_time: Its time, ISO 8601.
+        last_index: The position of its last image.
+        last: Its last image.
+        last_time: Its time.
+        count: How many images it has.
+        inside: How many are inside the deployment's period.
+        state: ``ok``, ``partly`` or ``outside`` the period.
+        suggestion: What is suggested for it; None when nothing is.
+    """
+    first_index: int
+    first: str
+    first_time: str
+    last_index: int
+    last: str
+    last_time: str
+    count: int
+    inside: int
+    state: Literal["ok", "partly", "outside"]
+    suggestion: Suggestion | None
+
+
+class Correction(ExactAnswer):
+    """A fix made to the dates of the folder, as its corrections file keeps it.
+
+    Attributes:
+        at: When, UTC, ISO 8601.
+        by: Who.
+        action: ``shift`` or ``remove``.
+        count: How many images.
+        first: The first image of a shift.
+        last: Its last image.
+        offset_seconds: The offset of a shift.
+        names: The images a removal took out.
+        reason: Why.
+    """
+    at: str
+    by: str | None
+    action: Literal["shift", "remove"]
+    count: int
+    first: str | None = None
+    last: str | None = None
+    offset_seconds: int | None = None
+    names: list[str] | None = None
+    reason: str | None = None
+
+
+class TimelineAnswer(ExactAnswer):
     """What ``POST /api/timefix/timeline`` answers — and the shift and the removal, after them: the timeline of a folder.
 
     Attributes:
         folder: The folder.
-        period: ``{"start", "end"}`` of the deployment, or None.
+        period: The deployment's period, or None when no visit was chosen.
         tolerance_hours: How far out of the period an image may be.
-        images: ``{"name", "time"}`` of each, in the camera's order.
+        images: Each image, in the camera's order.
         segments: The runs whose time never goes backwards, and what is suggested for each.
         undated: The images with no date.
         outside: How many were taken outside the period.
@@ -88,13 +172,13 @@ class TimelineAnswer(Answer):
 
         {"folder": "…", "segments": [{"first": "IMG_0001.JPG", "state": "ok", …}], "problems": [], "ok": true, …}
     """
-    folder: str | None = None
-    period: dict[str, Any] | None = None
-    tolerance_hours: float | None = None
-    images: list[Any] | None = None
-    segments: list[Any] | None = None
-    undated: list[Any] | None = None
-    outside: int | None = None
-    problems: list[Any] | None = None
-    ok: bool | None = None
-    corrections: list[Any] | None = None
+    folder: str
+    period: Period | None
+    tolerance_hours: float
+    images: list[TimelineImage]
+    segments: list[Segment]
+    undated: list[str]
+    outside: int
+    problems: list[str]
+    ok: bool
+    corrections: list[Correction]
