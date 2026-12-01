@@ -8,7 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## Upcoming release
 
 ### Changed
-- **The schemas of the answers of the API say exactly what the routes answer** (#251), for health, the desktop, backup, timefix, reports and sources: the
+- **The schemas of the answers of the API say exactly what the routes answer** (#251), for health, the desktop, backup, timefix, reports, sources, prevalidation and postvalidation: the
   keys always answered are required, their kinds are exact, nested objects are schemas of their own, and a key a schema does not say is refused. The OpenAPI
   says more of them; the rest of the modules follow.
 - **Every module is under the type checker in CI** (#250): deployments, settings and uploaders join the rest. `Settings`, made at start, has its

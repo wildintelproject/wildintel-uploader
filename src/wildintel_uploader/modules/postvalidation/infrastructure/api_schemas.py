@@ -1,11 +1,9 @@
 """The web API of the postvalidation as JSON — what the requests send, for entrypoints/api/postvalidation.py."""
 from __future__ import annotations
 
-from typing import Any
-
-from wildintel_uploader.shared.answers import Answer
-
 from typing import Literal, Optional
+
+from wildintel_uploader.shared.answers import ExactAnswer
 
 from pydantic import BaseModel, Field
 
@@ -102,55 +100,171 @@ class ValidateDeploymentRequest(BaseModel):
     visit: Optional[VisitCheckInfo] = None
 
 
-# ── what the routes answer (#248) ──
+# ── what the routes answer (#248, #251) ──
 
 
-class ValidateDeploymentAnswer(Answer):
-    """What ``POST /api/deployment-import/validate-deployment`` answers: what each check found, and the report.
+class Verdict(ExactAnswer):
+    """What a check found, in a word and in words.
+
+    Attributes:
+        ok: Whether it passed.
+        message: What it found.
+    """
+    ok: bool
+    message: str
+
+
+class OutOfRange(ExactAnswer):
+    """An image whose date does not fit the deployment.
+
+    Attributes:
+        path: The image.
+        date: Its date, ISO 8601.
+        rule: Why: ``before_start``, ``after_end``…
+        expected: What was expected.
+    """
+    path: str
+    date: str
+    rule: str
+    expected: str
+
+
+class ImagesSpan(ExactAnswer):
+    """The first and the last date of the images.
+
+    Attributes:
+        first: The first, ISO 8601.
+        last: The last.
+        dated: How many images have a date.
+    """
+    first: str
+    last: str
+    dated: int
+
+
+class CameraMismatch(ExactAnswer):
+    """An image of another camera than the deployment's.
+
+    Attributes:
+        path: The image.
+        detected: What it says of its camera.
+    """
+    path: str
+    detected: str
+
+
+class CameraMake(ExactAnswer):
+    """A camera as the images or the catalog say it.
+
+    Attributes:
+        make: Its make.
+        model: Its model.
+    """
+    make: str | None
+    model: str | None
+
+
+class HistoryPoint(ExactAnswer):
+    """The value of a statistic in a previous revision of the location.
+
+    Attributes:
+        revision: The revision.
+        deployment_id: Its deployment.
+        value: The value.
+    """
+    revision: int
+    deployment_id: str
+    value: float
+
+
+class Statistic(ExactAnswer):
+    """A statistical check: this deployment against its previous revisions.
+
+    Attributes:
+        value: This deployment's.
+        previous: How many previous revisions there are.
+        reference: What it is compared with; None when there are too few revisions.
+        lower: The lowest value that is similar.
+        upper: The highest.
+        ok: Whether it is similar.
+        skipped: Whether it was not judged, for too few revisions.
+        message: What it found.
+        history: The values of the previous revisions.
+    """
+    value: float
+    previous: int
+    reference: float | None
+    lower: float | None
+    upper: float | None
+    ok: bool
+    skipped: bool
+    message: str
+    history: list[HistoryPoint]
+
+
+class StoppedEarly(ExactAnswer):
+    """The camera stopped before it was collected.
+
+    Attributes:
+        path: The last image.
+        date: Its date, ISO 8601.
+        collected: When it was collected.
+        days: How many days earlier it stopped.
+        reason: Why, when the visit says it (a full card, flat batteries).
+    """
+    path: str
+    date: str
+    collected: str
+    days: float
+    reason: str | None
+
+
+class ValidateDeploymentAnswer(ExactAnswer):
+    """What ``POST /api/deployment-import/validate-deployment`` answers: what each check found — only the checks that ran —, and the report.
 
     Attributes:
         checked_count: How many images were checked.
-        deployment_id: ``{"ok", "message"}``.
-        collection_prefix: ``{"ok", "message"}``.
-        collection_name: ``{"ok", "message"}``.
-        location: ``{"ok", "message"}``.
+        report_id: The id of the report; None when it could not be written.
+        deployment_id: The check of the deployment id.
+        collection_prefix: The check of the collection's prefix.
+        collection_name: The check of the collection's name.
+        location: The check of the location.
         tolerance_hours: The leeway the dates were checked with.
         out_of_range: The images whose date does not fit the deployment.
         images_span: The first and the last date of the images.
         camera_mismatches: The images of another camera.
         camera_models_found: The camera models the images say.
         camera_by: The EXIF fields the camera was told by.
-        camera_expected: The camera the record says.
+        camera_expected: What the record says, by EXIF field.
         camera_found: The camera the images say.
         camera_label: The label of the camera of the deployment.
         camera_record: Its record in the catalog.
-        sd_card: ``{"ok", "message"}`` of the card.
-        photo_count: ``{"ok", "message"}`` of the photos counted.
+        sd_card: The check of the card.
+        photo_count: The check of the photos counted.
         image_count: The statistical check of the number of images.
         sequence_count: Of the number of sequences.
         sequence_length: Of their length.
-        report_id: The id of the report; None when it could not be written.
         stopped_early: Why the camera stopped before it was collected, when the visit says it.
     """
-    checked_count: int | None = None
-    deployment_id: dict[str, Any] | None = None
-    collection_prefix: dict[str, Any] | None = None
-    collection_name: dict[str, Any] | None = None
-    location: dict[str, Any] | None = None
+    checked_count: int
+    report_id: str | None
+    deployment_id: Verdict | None = None
+    collection_prefix: Verdict | None = None
+    collection_name: Verdict | None = None
+    location: Verdict | None = None
     tolerance_hours: float | None = None
-    out_of_range: list[Any] | None = None
-    images_span: dict[str, Any] | None = None
-    camera_mismatches: list[Any] | None = None
-    camera_models_found: list[Any] | None = None
-    camera_by: list[Any] | None = None
-    camera_expected: dict[str, Any] | None = None
-    camera_found: dict[str, Any] | None = None
-    camera_label: Any = None
-    camera_record: Any = None
-    sd_card: dict[str, Any] | None = None
-    photo_count: dict[str, Any] | None = None
-    image_count: dict[str, Any] | None = None
-    sequence_count: dict[str, Any] | None = None
-    sequence_length: dict[str, Any] | None = None
-    report_id: str | None = None
-    stopped_early: dict[str, Any] | None = None
+    out_of_range: list[OutOfRange] | None = None
+    images_span: ImagesSpan | None = None
+    camera_mismatches: list[CameraMismatch] | None = None
+    camera_models_found: list[str] | None = None
+    camera_by: list[str] | None = None
+    camera_expected: dict[str, str | None] | None = None
+    camera_found: CameraMake | None = None
+    camera_label: str | None = None
+    camera_record: CameraMake | None = None
+    sd_card: Verdict | None = None
+    photo_count: Verdict | None = None
+    image_count: Statistic | None = None
+    sequence_count: Statistic | None = None
+    sequence_length: Statistic | None = None
+    stopped_early: StoppedEarly | None = None
