@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Fixed
+- **A repair of a deployment whose timestamp log row lacks a column** (#256) says that the row can't be read, instead of failing with a bare `KeyError`.
+  The sources a repair rebuilds from, and their priority, are told in the README of the deployments module, with a test for each case.
+
 ### Changed
 - **The schemas of the answers of the API say exactly what the routes answer** (#251), for every module: the keys always answered are required, their kinds
   are exact, nested objects are schemas of their own, and a key a schema does not say is refused. The OpenAPI says all of it.

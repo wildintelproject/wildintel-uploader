@@ -76,6 +76,27 @@ Every deployment is kept in the collections folder, whatever its destination, be
 Valid is what the seal says — nothing else decides it (`domain/repair.py`, `inspection`). The seal protects against changes by mistake: it
 is not a signature.
 
+## What a repair rebuilds, and from what
+
+A repair (`repair`) rebuilds the files of a deployment that are missing or wrong from what its own folder still has. For each thing it needs,
+several sources can say it; **the first that says it wins** (`domain/repair.py`; `tests/unit/deployments/test_repair.py` has a case for each row).
+
+| What is rebuilt | Sources, from the one that prevails | If none says it |
+|---|---|---|
+| **The period** (`start_date`, `end_date` of `deployment.json`) — `period` | 1. its row of the old `FileTimestampLog.csv` of the collection · 2. the `deployment.json` that was left, if it has both dates and they can be read · 3. the first and last capture date of its images | It is refused: *no row in the timestamp log, no dates in its deployment.json and no images* |
+| **The preprocessing options** (`preprocessing.json`) — `options_of` | 1. the `options` of the `preprocessing.json` that was left (only the ones the preprocessing knows) · 2. the location's `timezone` and `ignore_dst` · 3. the options of the preprocessing in the settings · and, for the timezone only, the one the name of the folder says | It is refused when there is no timezone to read the capture dates in |
+| **The rest of `deployment.json`** — `deployment_record` | 1. what was left of it (a field that is `None` says nothing) · 2. the location's name, coordinates and uncertainty · 3. the camera model and the serial number the images say, when they all say one | A field no one says stays out |
+| **`images.json`** | what the images in the folder are | — |
+| **`seal.json`** | it is made again over the images, the `deployment.json` and the checks of the settings, and says it was `recovered` | — |
+
+Some rules that follow:
+
+- The **id** and the **period** of the `deployment.json` are always the ones the repair works out, whatever was left of it.
+- A timestamp log row that **prevails** over the images is said so when the images were taken outside it.
+- A row of the log that **can't be read** — a date that is not one, or a column it lacks — stops the repair: the log prevails, so it is not skipped.
+- A file that is **there and is not JSON** counts as unreadable, and is rebuilt as if it were missing.
+- A deployment **synced from TRAPPER** is never repaired.
+
 ## Bringing one in
 
 1. **The card, if the images are on one** (`copy_card`). It is copied — only read — to a folder of its own inside the temporary folder of the
