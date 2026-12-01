@@ -102,7 +102,12 @@
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href=".." title="WildINTEL Uploader — Documentation" class="md-header__button md-logo" aria-label="WildINTEL Uploader — Documentation" data-md-component="logo">
       
-  <img src="../img/wildIntel_logo.webp" alt="logo">
+  <span class="md-logos">
+    <img class="md-logos__wildintel" src="../img/wildIntel_logo_cropped.webp" alt="WildINTEL">
+    
+      <img src="../img/wildintel-uploader-icon.svg" alt="WildINTEL Uploader">
+    
+  </span>
 
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -365,7 +370,12 @@
   <label class="md-nav__title" for="__drawer">
     <a href=".." title="WildINTEL Uploader — Documentation" class="md-nav__button md-logo" aria-label="WildINTEL Uploader — Documentation" data-md-component="logo">
       
-  <img src="../img/wildIntel_logo.webp" alt="logo">
+  <span class="md-logos">
+    <img class="md-logos__wildintel" src="../img/wildIntel_logo_cropped.webp" alt="WildINTEL">
+    
+      <img src="../img/wildintel-uploader-icon.svg" alt="WildINTEL Uploader">
+    
+  </span>
 
     </a>
     WildINTEL Uploader — Documentation
@@ -1435,12 +1445,12 @@ verify…"). Either:</p>
 </tbody>
 </table>
 </div>
-<p>The diagram shows the main transitions. Settings can also change non-archived states, subject to the visits and the restrictions described below.</p>
+<p>The diagram shows the transitions. <strong>A new site is pending</strong> — or planned, when it is not to be used yet —: it cannot be made ready or active, which only a visit does. In Settings a site can be set <strong>Pending, Planned or Archived</strong>, as the visits allow; <em>Ready</em> and <em>Active</em> are made by a visit.</p>
 <p><img alt="The life of a location: planned, pending, ready, active and archived, and the transitions between them" src="../img/location.svg" /></p>
 <p>The <strong>actions done in a visit</strong> (see <a href="#the-actions-of-a-visit">the actions of a visit</a>) can change the state of a site, and so can the <strong>settings</strong> of the application, where you can set it by hand. In particular, what moves a location from one state to another:</p>
 <ul>
 <li><strong>Planned → Pending</strong>: you say so in Settings, when the site is ready to be used.</li>
-<li><strong>Pending → Ready or Active</strong>: a visit starts the site; if it also installs a camera, the site becomes active.</li>
+<li><strong>Pending → Ready or Active</strong>: a visit starts the site (<em>Location start</em>); if it also installs a camera, the site becomes active. It cannot be set to ready by hand: a site made ready by hand would be waited for in every revision before, as if it had always been there.</li>
 <li><strong>Ready → Active</strong>: a visit does an <strong>Installation</strong>, which puts a camera up. Only a visit makes a site active: it cannot be set by hand.</li>
 <li><strong>Active → Ready</strong>: a visit takes the camera away (<strong>Desinstallation</strong>) or finds it stolen (<strong>Stolen</strong>), and puts no other one up. A replacement — the camera is taken away and another put up — keeps it active.</li>
 <li><strong>Ready or Pending → Planned</strong>: in Settings, to take the site out of the app again.</li>
@@ -1724,13 +1734,10 @@ verify…"). Either:</p>
 <td><code>camera_id</code>, <code>camera_model</code>, <code>camera_interval</code>, <code>camera_height</code>, <code>camera_depth</code>, <code>camera_tilt</code>, <code>camera_heading</code>, <code>detection_distance</code>, <code>bait_use</code>, <code>feature_type</code>, <code>habitat</code>, <code>camera_status</code>, <code>battery_status</code>, <code>date_time_ok</code>, <code>timestamp_issues</code>, <code>calibration</code></td>
 <td>The state of the batteries (<code>battery_status</code>) is <em>OK</em> or <em>NoBatteries</em> (there were none). A CSV that has one column for both, <code>card_batteries_ok</code> (<em>OK</em>, <em>CarFull</em>, <em>NoBatteries</em>, <em>CarFullNoBatteries</em>, or <em>SinPilas</em>), is read as the two. The status of the camera (<code>camera_status</code>; a CSV may call its column <em>Status of the camera</em> or <em>status</em>) is one of <em>OK</em>, <em>Altered</em> (moved or changed), <em>Stolen</em>, <em>Not revised</em> (the visit could not be made), and, from the field form, <em>New site</em> and <em>Inactive site</em>. The interval, the height, the depth and the detection distance are zero or more; the tilt is between -90 and 90 degrees and the heading between 0 and 360; the bait use and the calibration are yes or no; the feature type is one of the values of Camtrap DP.</td>
 </tr>
-<tr>
-<td><strong>The site and the notes</strong></td>
-<td><code>latitude</code>, <code>longitude</code>, <code>deployment_groups</code>, <code>tags</code>, <code>comments</code></td>
-<td>The latitude is between -90 and 90 and the longitude between -180 and 180 (WGS84 decimal degrees). The groups, the tags and the notes are free text.</td>
-</tr>
 </tbody>
 </table>
+<p><strong>Which camera</strong> (#231). A visit says only <strong>which camera</strong> it was: it is kept pointing to the record of the camera in the research project — by its id, so renaming it changes nothing —, and is told by its <strong>label</strong>. What the camera is — its make, model and serial number — is the record's: the deployment a visit leaves gets them copied, the serial number as <code>cameraID</code> and <em>make-model</em> as <code>cameraModel</code>. A file names the camera by its label (<code>camera</code>, or the <em>Camera name</em> of the form of Epicollect5), or by its serial number when it gives only that; its make, model and serial number (<code>camera_make</code>, <code>camera_model</code>, <code>camera_serial</code>) create the camera, or complete what its record lacks — a record is never overwritten, and a serial number or make that differs is said. A camera with no record keeps the model the visit wrote, until it has one.
+| <strong>The site and the notes</strong> | <code>latitude</code>, <code>longitude</code>, <code>deployment_groups</code>, <code>tags</code>, <code>comments</code> | The latitude is between -90 and 90 and the longitude between -180 and 180 (WGS84 decimal degrees). The groups, the tags and the notes are free text. |</p>
 <p>Two things are checked on the <strong>whole visit</strong>, with several fields together:</p>
 <ul>
 <li><strong>A visit does something.</strong> It has at least one action: only a visit that could not be made (<em>Not revised</em>) has none.</li>
@@ -1760,10 +1767,10 @@ verify…"). Either:</p>
 <li>A <strong>Revision</strong>, a <strong>Desinstallation</strong> or a <strong>Stolen</strong> visit is of <strong>the camera that is at the site</strong>. If it was replaced, the visit adds a Desinstallation and an Installation.</li>
 <li>A site has <strong>one camera at a time</strong>: another is not put up where one is, until it is taken away (a Desinstallation, or a Stolen visit).</li>
 <li>Where the camera was taken away or found stolen, the site has <strong>none</strong>: there is nothing to look at, to take away or to find stolen. Only an <strong>Installation</strong>, an <strong>Archive</strong> or a <strong>visit that is not made</strong> can follow.</li>
-<li>A camera is <strong>not put up where it already is</strong>, nor while it is at <strong>another site</strong>: it has to be uninstalled there first.</li>
+<li>A camera is <strong>not put up where it already is</strong>, nor while it is at <strong>another site</strong>: it has to be uninstalled there first. At the <strong>same instant</strong>, what is taken away is taken away first: a camera taken from one site and put up at another at the same minute — as the field form often has it — is accepted, whatever the order of the rows.</li>
 </ul>
 <p><strong>Where the SD card is</strong></p>
-<p>A card is in a camera from the visit that leaves it until a visit collects it. So the card a visit leaves cannot be <strong>archived</strong>, nor be <strong>in the camera of another site</strong> (it has to be collected first), nor be <strong>the one the same visit collects</strong> (the card left has to be another), nor have been <strong>collected in the same revision</strong>.</p>
+<p>A card is in a camera from the visit that leaves it until a visit collects it. So the card a visit leaves cannot be <strong>archived</strong>, nor be <strong>in the camera of another site</strong> (it has to be collected first), nor have been <strong>collected in the same revision</strong>. It can be <strong>the one the same visit collects</strong> — the card was empty, or it was downloaded in the field and put back —, but that is asked: a file says it among its warnings, with the row, and the form under the card.</p>
 <p><strong>What exists</strong></p>
 <p>The camera, the SD card and who went have to <strong>exist</strong> in the research project and in the settings, unless the import is asked to create the camera or the card.</p>
 <p>What the app only <strong>questions</strong> — it asks the one who knows the field, it does not refuse the visit — is: a Revision with no images (no deployment comes out of it); an Installation while the card left before was not collected (no Revision or Desinstallation closed that deployment); a camera or a card at two sites in the same revision; a visit whose time is not after the one of an earlier revision; and a jump in the numbers of the revisions (a trip is missing).</p>
@@ -1840,14 +1847,13 @@ verify…"). Either:</p>
 <a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>    ├── unknown_visits.json                 ← the revisions of a site of which nothing is known
 <a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>    └── R0003/                              ← collection (one revision)
 <a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>        ├── collection.json
-<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>        ├── R0003_FileTimestampLog.csv      ← the start and end of each deployment
-<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>        └── R0003-DONA_01/                  ← deployment
-<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>            ├── R0003-DONA_01__20240904_1.JPEG …    the images
-<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>            ├── deployment.json             ← its details
-<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>            ├── images.json                 ← what is known of each image
-<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>            ├── preprocessing.json          ← what was done to each image
-<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>            ├── seal.json                   ← what was checked, tied to the content
-<a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a>            └── upload.json                 ← written once it has been uploaded
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>        └── R0003-DONA_01/                  ← deployment
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>            ├── R0003-DONA_01__20240904_1.JPEG …    the images
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>            ├── deployment.json             ← its details
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>            ├── images.json                 ← what is known of each image
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>            ├── preprocessing.json          ← what was done to each image
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>            ├── seal.json                   ← what was checked, tied to the content
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>            └── upload.json                 ← written once it has been uploaded
 </code></pre></div>
 <p>Your <strong>source folder is never touched</strong>: the images are copied, and the copy is what gets renamed,
 resized and tagged.</p>

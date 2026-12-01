@@ -102,7 +102,12 @@
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href=".." title="WildINTEL Uploader — Documentation" class="md-header__button md-logo" aria-label="WildINTEL Uploader — Documentation" data-md-component="logo">
       
-  <img src="../img/wildIntel_logo.webp" alt="logo">
+  <span class="md-logos">
+    <img class="md-logos__wildintel" src="../img/wildIntel_logo_cropped.webp" alt="WildINTEL">
+    
+      <img src="../img/wildintel-uploader-icon.svg" alt="WildINTEL Uploader">
+    
+  </span>
 
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -365,7 +370,12 @@
   <label class="md-nav__title" for="__drawer">
     <a href=".." title="WildINTEL Uploader — Documentation" class="md-nav__button md-logo" aria-label="WildINTEL Uploader — Documentation" data-md-component="logo">
       
-  <img src="../img/wildIntel_logo.webp" alt="logo">
+  <span class="md-logos">
+    <img class="md-logos__wildintel" src="../img/wildIntel_logo_cropped.webp" alt="WildINTEL">
+    
+      <img src="../img/wildintel-uploader-icon.svg" alt="WildINTEL Uploader">
+    
+  </span>
 
     </a>
     WildINTEL Uploader — Documentation
@@ -680,10 +690,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#services" class="md-nav__link">
+  <a href="#modules" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Services
+        Modules
       
     </span>
   </a>
@@ -1145,10 +1155,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#services" class="md-nav__link">
+  <a href="#modules" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Services
+        Modules
       
     </span>
   </a>
@@ -1474,14 +1484,14 @@
 </ol>
 <hr />
 <h2 id="1-architecture">1. Architecture<a class="headerlink" href="#1-architecture" title="Permanent link">&para;</a></h2>
-<p>One Python package, <code>wildintel_uploader</code>, with a <strong>core</strong> and two faces on top of it:</p>
+<p>One Python package, <code>wildintel_uploader</code>, built as a <strong>hexagonal architecture</strong> (ports and adapters, #248): <strong>modules</strong> that do the
+work, each behind a contract, and two faces that drive them:</p>
 <ul>
 <li><strong>web</strong> — a <strong>FastAPI</strong> backend serving a <strong>React</strong> frontend, both on the user's own computer;</li>
-<li><strong>cli</strong> — the <code>wildintel-uploader</code> command (<strong>Typer</strong> + rich), a smaller flow over the same core.</li>
+<li><strong>cli</strong> — the <code>wildintel-uploader</code> command (<strong>Typer</strong> + rich), a smaller flow over the same modules.</li>
 </ul>
-<p>The core's services do the work and know nothing of either: long operations return <strong>generators
-of event dicts</strong>, which the web routers stream to the browser as NDJSON and the command line
-prints. Both use the same <code>settings.toml</code> and log. Released as a single executable (PyInstaller)
+<p>The modules know nothing of either (see <a href="#modules">Modules</a>): long operations return <strong>generators of event dicts</strong>, which the web entry points
+stream to the browser as NDJSON and the command line prints. Both use the same <code>settings.toml</code> and log. Released as a single executable (PyInstaller)
 that runs the web app — starting the server and opening the browser — or, given any argument, the
 command line.</p>
 <p>It is a sibling of <a href="https://github.com/wildintelproject/wildintel-zooniverse">wildintel-zooniverse</a>
@@ -1493,8 +1503,8 @@ and built the same way, so what you know of one carries over.</p>
         SRC[("Source folder&lt;br/&gt;(read only)")] --&gt; API
     end
     API -- "wildintel-trapper-sdk (httpx)" --&gt; T["TRAPPER"]</code></pre>
-<p>(The command line takes the backend's place in the diagram: it calls the same services
-directly, in the same process, without HTTP.)</p>
+<p>(The command line takes the backend's place in the diagram: it calls the same modules, through the same contracts, in the same process,
+without HTTP.)</p>
 <ul>
 <li><strong>Local first.</strong> The app's own data — the <strong>collections folder</strong> — is plain files and JSON
   (see the <a href="../user-manual/#the-collections-folder">user manual</a>); there is no database. TRAPPER
@@ -1577,53 +1587,54 @@ install order. Hence <code>wucli</code>.</p>
 <p>The backend port is <code>WILDINTEL_UPLOADER_WEB_PORT</code> (8769 — one above wildintel-zooniverse's, so
 every WildINTEL app runs side by side); the log level <code>WILDINTEL_UPLOADER_WEB_LOG_LEVEL</code>, which
 wins over the settings page's. Both can also go in <code>src/wildintel_uploader/web/.env</code> or
-<code>~/.config/wildintel_uploader_web/.env</code> (see <code>web/settings.py</code>).</p>
+<code>~/.config/wildintel_uploader_web/.env</code> (see <code>web/server_settings.py</code>).</p>
 <div class="admonition note">
 <p class="admonition-title">Two kinds of settings</p>
-<p><code>web/settings.py</code> is the <strong>server's</strong> (port, log level, CORS — environment variables).
-<code>core/config.py</code> is the <strong>app's</strong> own <code>settings.toml</code> (TRAPPER account, the data folder,
+<p><code>web/server_settings.py</code> is the <strong>server's</strong> (port, log level, CORS — environment variables).
+<code>entrypoints/config.py</code> reads the <strong>app's</strong> own <code>settings.toml</code> (TRAPPER account, the data folder,
 checks, preprocessing — the ⚙️ page, and <code>wildintel-uploader config</code>).</p>
 </div>
 <h2 id="3-repository-layout">3. Repository layout<a class="headerlink" href="#3-repository-layout" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>wildintel-uploader/
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>├── src/wildintel_uploader/
-<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>│   ├── core/
-<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>│   │   ├── config.py            # the app's settings.toml (pydantic + Dynaconf), several configs
-<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>│   │   ├── logging_setup.py     # the log file and console
-<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>│   │   ├── parallel.py          # a bounded thread pool, for validating/preprocessing images
-<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>│   │   ├── version.py
-<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>│   │   ├── schemas/requests.py  # request models — DeploymentFields is Camtrap DP's deployments row
-<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>│   │   ├── storage/             # where the records are kept: the ProjectStore interface, the JSON backend, the registry (see Storage)
-<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>│   │   └── services/            # the actual work (see below)
-<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>│   ├── web/
-<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>│   │   ├── main.py              # FastAPI app: routers + the built frontend as static files
-<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>│   │   ├── app_entry.py         # executable entry point: the web app — or, with arguments, the CLI
-<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a>│   │   ├── settings.py          # the server's settings (env vars / .env)
-<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a>│   │   └── api/routers/         # one router per area — thin: resolve credentials, map errors, stream
-<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a>│   ├── cli/
-<a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a>│   │   ├── app.py               # the Typer app: config, trapper lookups, import-deployment
-<a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a>│   │   └── common.py            # the console, credentials, errors
-<a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a>│   └── wucli.py                 # the development CLI (uv run wucli …)
-<a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a>├── tests/unit/                  # pytest — TRAPPER always faked
-<a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a>├── frontend/
-<a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a>│   └── src/
-<a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a>│       ├── api.ts               # every backend call, and the NDJSON stream reader
-<a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a>│       ├── types.ts             # the backend's models, in TypeScript
-<a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a>│       ├── pages/               # one per task, plus Settings, Menu, Welcome and Resume
-<a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a>│       ├── components/          # Combobox, OptionCards, pickers… shared by pages
-<a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a>│       ├── deploymentValidation.ts  # the details form's rules, mirroring DeploymentFields
-<a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a>│       └── test/                # Vitest setup and fixtures
-<a id="__codelineno-1-29" name="__codelineno-1-29" href="#__codelineno-1-29"></a>├── tools/
-<a id="__codelineno-1-30" name="__codelineno-1-30" href="#__codelineno-1-30"></a>│   ├── make_example_deployment.py   # a deployment of sample images, with camera EXIF
-<a id="__codelineno-1-31" name="__codelineno-1-31" href="#__codelineno-1-31"></a>│   ├── make_screenshots.py  # the manual's screenshots, driving a copy of the real app
-<a id="__codelineno-1-32" name="__codelineno-1-32" href="#__codelineno-1-32"></a>│   └── screenshots/         # the manual's screenshots with a faked backend: capture.py + mock_api.js
-<a id="__codelineno-1-33" name="__codelineno-1-33" href="#__codelineno-1-33"></a>├── examples/                    # small folders of images for trying the wizard (see below)
-<a id="__codelineno-1-34" name="__codelineno-1-34" href="#__codelineno-1-34"></a>├── docs/                        # this documentation (MkDocs Material)
-<a id="__codelineno-1-35" name="__codelineno-1-35" href="#__codelineno-1-35"></a>├── .github/workflows/           # CI, docs, release
-<a id="__codelineno-1-36" name="__codelineno-1-36" href="#__codelineno-1-36"></a>├── wildintel-uploader.spec      # PyInstaller
-<a id="__codelineno-1-37" name="__codelineno-1-37" href="#__codelineno-1-37"></a>├── setup.sh                     # installs everything for development
-<a id="__codelineno-1-38" name="__codelineno-1-38" href="#__codelineno-1-38"></a>├── mkdocs.yml
-<a id="__codelineno-1-39" name="__codelineno-1-39" href="#__codelineno-1-39"></a>└── CHANGELOG.md
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>│   ├── modules/                 # what the app does, one module per concern (see Modules)
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>│   │   └── &lt;module&gt;/
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>│   │       ├── domain/          # plain Python: its records, its rules, its contract and its ports (ports.py), its settings (settings.py)
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>│   │       ├── application/     # its use cases: the contract implemented over the ports
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a>│   │       └── infrastructure/  # its adapters: files, ExifTool, TRAPPER…, its web API models (api_schemas.py), the format of its settings
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a>│   ├── shared/                  # the shared kernel: ids, identity, audit, storage, camtrap (Camtrap DP), desktop, parallel, logs, version
+<a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>│   ├── entrypoints/
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>│   │   ├── wiring/              # where the modules are put together (Dishka): the one place that chooses each adapter — a factory per context
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>│   │   ├── config.py            # the settings file (settings.toml), for the wiring and the settings page — no module asks for it
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a>│   │   ├── api/                 # FastAPI routers, one per module — thin: a request into a call to the contract, and its answer or error back
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a>│   │   └── cli/                 # the Typer app (app.py) and the commands of each module
+<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a>│   ├── web/
+<a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a>│   │   ├── main.py              # the FastAPI app: the routers of entrypoints/api + the built frontend as static files
+<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a>│   │   ├── app_entry.py         # executable entry point: the web app — or, with arguments, the CLI
+<a id="__codelineno-1-17" name="__codelineno-1-17" href="#__codelineno-1-17"></a>│   │   └── settings.py          # the server's settings (env vars / .env)
+<a id="__codelineno-1-18" name="__codelineno-1-18" href="#__codelineno-1-18"></a>│   └── wucli.py                 # the development CLI (uv run wucli …)
+<a id="__codelineno-1-19" name="__codelineno-1-19" href="#__codelineno-1-19"></a>├── tests/
+<a id="__codelineno-1-20" name="__codelineno-1-20" href="#__codelineno-1-20"></a>│   ├── unit/&lt;module&gt;/           # pytest, a folder for each module (and app/, shared/) — TRAPPER always faked
+<a id="__codelineno-1-21" name="__codelineno-1-21" href="#__codelineno-1-21"></a>│   └── support/built.py         # the use cases and adapters put together for a test's own collections folder
+<a id="__codelineno-1-22" name="__codelineno-1-22" href="#__codelineno-1-22"></a>├── frontend/
+<a id="__codelineno-1-23" name="__codelineno-1-23" href="#__codelineno-1-23"></a>│   └── src/
+<a id="__codelineno-1-24" name="__codelineno-1-24" href="#__codelineno-1-24"></a>│       ├── api.ts               # every backend call, and the NDJSON stream reader
+<a id="__codelineno-1-25" name="__codelineno-1-25" href="#__codelineno-1-25"></a>│       ├── types.ts             # the backend's models, in TypeScript
+<a id="__codelineno-1-26" name="__codelineno-1-26" href="#__codelineno-1-26"></a>│       ├── pages/               # one per task, plus Settings, Menu, Welcome and Resume
+<a id="__codelineno-1-27" name="__codelineno-1-27" href="#__codelineno-1-27"></a>│       ├── components/          # Combobox, OptionCards, pickers… shared by pages
+<a id="__codelineno-1-28" name="__codelineno-1-28" href="#__codelineno-1-28"></a>│       ├── deploymentValidation.ts  # the details form's rules, mirroring DeploymentFields
+<a id="__codelineno-1-29" name="__codelineno-1-29" href="#__codelineno-1-29"></a>│       └── test/                # Vitest setup and fixtures
+<a id="__codelineno-1-30" name="__codelineno-1-30" href="#__codelineno-1-30"></a>├── tools/
+<a id="__codelineno-1-31" name="__codelineno-1-31" href="#__codelineno-1-31"></a>│   ├── make_example_deployment.py   # a deployment of sample images, with camera EXIF
+<a id="__codelineno-1-32" name="__codelineno-1-32" href="#__codelineno-1-32"></a>│   ├── make_screenshots.py  # the manual's screenshots, driving a copy of the real app
+<a id="__codelineno-1-33" name="__codelineno-1-33" href="#__codelineno-1-33"></a>│   └── screenshots/         # the manual's screenshots with a faked backend: capture.py + mock_api.js
+<a id="__codelineno-1-34" name="__codelineno-1-34" href="#__codelineno-1-34"></a>├── examples/                    # small folders of images for trying the wizard (see below)
+<a id="__codelineno-1-35" name="__codelineno-1-35" href="#__codelineno-1-35"></a>├── docs/                        # this documentation (MkDocs Material)
+<a id="__codelineno-1-36" name="__codelineno-1-36" href="#__codelineno-1-36"></a>├── .github/workflows/           # CI, docs, release
+<a id="__codelineno-1-37" name="__codelineno-1-37" href="#__codelineno-1-37"></a>├── wildintel-uploader.spec      # PyInstaller
+<a id="__codelineno-1-38" name="__codelineno-1-38" href="#__codelineno-1-38"></a>├── setup.sh                     # installs everything for development
+<a id="__codelineno-1-39" name="__codelineno-1-39" href="#__codelineno-1-39"></a>├── mkdocs.yml
+<a id="__codelineno-1-40" name="__codelineno-1-40" href="#__codelineno-1-40"></a>└── CHANGELOG.md
 </code></pre></div>
 <p><code>examples/</code> holds folders to try each case with: a good deployment (<code>deployment_examples/valid</code>) and
 ones with corrupted images, duplicates, missing EXIF, mixed cameras, subfolders and unordered
@@ -1640,103 +1651,164 @@ problems for every validation to find, about 14 % of them: corrupted images (cut
 a second camera (a Bushnell) and some images in a <code>backup/</code> subfolder. Run through the wizard, the validation report has
 something to say for each check.</p>
 <h2 id="4-backend">4. Backend<a class="headerlink" href="#4-backend" title="Permanent link">&para;</a></h2>
-<h3 id="services">Services<a class="headerlink" href="#services" title="Permanent link">&para;</a></h3>
-<p><code>core/services/</code>, one module per concern:</p>
+<h3 id="modules">Modules<a class="headerlink" href="#modules" title="Permanent link">&para;</a></h3>
+<p>Each module is a folder of <code>src/wildintel_uploader/modules/</code> with three layers, and the rule that <strong>a layer only looks inwards</strong>:</p>
+<ul>
+<li><strong><code>domain/</code></strong> — plain Python, no framework: the module's records (dataclasses) and their rules, its <strong>contract</strong> — the abstract class or
+  protocol the rest of the app asks it through (<code>ports.py</code>: <code>CatalogService</code>, <code>VisitsService</code>…) — and its <strong>ports out</strong>, what it needs from
+  outside (a repository, ExifTool, TRAPPER…). Its settings, if it has any, are its <code>settings.py</code> (see below).</li>
+<li><strong><code>application/</code></strong> — the <strong>use cases</strong>: the class that implements the contract over the ports (<code>CatalogUseCases(CatalogService)</code>).</li>
+<li><strong><code>infrastructure/</code></strong> — the <strong>adapters</strong>: each implements a port (JSON files, a SQL database, ExifTool, Pillow, pyepicollect, the TRAPPER SDK…),
+  the models of its web API (<code>api_schemas.py</code>) and the format of its settings in <code>settings.toml</code>.</li>
+</ul>
+<p><strong>What a route answers.</strong> Every JSON route declares it — <code>response_model=</code> a schema of its module's <code>api_schemas.py</code> (made from
+<code>shared.answers.Answer</code>), and <code>response_model_exclude_unset=True</code>, so a key the route leaves out stays out —; the routes of the app itself
+(health, version, the desktop) take theirs from <code>entrypoints/api/api_schemas.py</code>. The model goes in the decorator: Dishka wraps the function, so
+FastAPI does not see its return annotation. A route never answers with a record or a view of a domain as it is (no <code>asdict</code> in a router): it is
+turned into an answer in <code>api_schemas</code>. An answer passes on a key its schema does not say yet rather than dropping it; the tests of
+<code>tests/unit/app/test_api_contract.py</code> keep all this, and the OpenAPI (<code>/docs</code>) says what each route answers.</p>
+<p>Each module says in its own <code>README.md</code> what it does, its contract and how it is used, with examples; a test keeps every part of each
+contract named there.</p>
 <table>
 <thead>
 <tr>
 <th>Module</th>
 <th>Does</th>
+<th>More</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>deployment_import_service</code></td>
-<td>The wizard's backbone: scan a folder (EXIF dates, camera), the image <strong>validations</strong> and deployment <strong>postvalidations</strong>, the deployment id and revisions, copying, and the import streams.</td>
+<td><code>settings</code></td>
+<td><code>settings.toml</code> and its configs: reading, checking and saving the settings, by sections that each module registers.</td>
+<td><a href="https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/settings/README.md">README</a></td>
 </tr>
 <tr>
-<td><code>preprocessing_service</code></td>
-<td>Dates, rename, resize and XMP metadata; writes <code>preprocessing.json</code>. Drives the import.</td>
+<td><code>catalog</code></td>
+<td>The research projects, their locations, cameras, SD cards, the people and their roles, the history of their states — kept as JSON files or in SQLite.</td>
+<td><a href="https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/catalog/README.md">README</a></td>
 </tr>
 <tr>
-<td><code>statistics_service</code></td>
-<td>The statistical postvalidation: sequences, and whether this revision is like the earlier ones of the location. Also the statistics of a whole revision (<code>collection_statistics</code>, <code>POST /api/statistics/revision</code>, the CLI's <code>statistics</code>), with each deployment's metrics kept in <code>statistics.json</code> beside its <code>images.json</code>.</td>
+<td><code>fileinfo</code></td>
+<td>What is known of each image while the file is the same — what ExifTool reads, whether it decodes, its hashes —, in memory and in a cache on disk; and <code>MediaFolder</code>, the images of a folder.</td>
+<td><a href="https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/fileinfo/README.md">README</a></td>
 </tr>
 <tr>
-<td><code>report_service</code></td>
-<td>The reports: builds them from a validation's, a postvalidation's or a preprocessing's results, keeps them as JSON in <code>&lt;data dir&gt;/reports/</code>, lists, deletes and exports them to CSV.</td>
+<td><code>prevalidation</code></td>
+<td>The checks of the images of a folder — each a validator in <code>domain/checks/</code>. Settings: <code>VALIDATION</code>.</td>
+<td><a href="https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/prevalidation/README.md">README</a></td>
 </tr>
 <tr>
-<td><code>seal_service</code></td>
-<td>Runs the checks over the source images and writes/verifies <code>seal.json</code>.</td>
+<td><code>postvalidation</code></td>
+<td>The checks of a deployment, the statistical ones too — each a validator in <code>domain/checks/</code>. Settings: <code>POSTVALIDATION</code>.</td>
+<td><a href="https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/postvalidation/README.md">README</a></td>
 </tr>
 <tr>
-<td><code>local_folder_service</code></td>
-<td>The collections folder: research projects, locations, visits, cameras and SD cards (the <em>rules</em> of the records, which are kept through <code>core/storage</code>), collections, deployments, <code>images.json</code>, the timestamp log.</td>
+<td><code>preprocessing</code></td>
+<td>Dates, names, resizing, hashes and XMP, each a step in <code>infrastructure/steps/</code>; preparing in <code>.staging</code>, saving and sealing. Settings: <code>PREPROCESSING</code>.</td>
+<td><a href="https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/preprocessing/README.md">README</a></td>
 </tr>
 <tr>
-<td><code>audit</code></td>
-<td>The two dates every visit, camera and SD card keeps — <code>created_at</code> and <code>updated_at</code> — written by the app when it is kept, as an ORM does.</td>
+<td><code>sources</code></td>
+<td>Where the visits come from: the Epicollect5 API and the CSV downloaded from it, each a source in <code>infrastructure/sources/</code>. Settings: <code>EPICOLLECT5</code>, <code>EPICOLLECTCSV</code>.</td>
+<td><a href="https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/sources/README.md">README</a></td>
 </tr>
 <tr>
-<td><code>camera_info</code></td>
-<td>The camera's model and id, through ExifTool when it's there (bundled or on the <code>PATH</code>), else Pillow.</td>
+<td><code>visits</code></td>
+<td>The visits and their rules, files of visits, the deployments they say and the visit book. Settings: <code>FIELDLOG</code>.</td>
+<td><a href="https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/visits/README.md">README</a></td>
 </tr>
 <tr>
-<td><code>trapper_service</code></td>
-<td>Thin wrapper over the SDK for lookups; registers a deployment through the classic import form.</td>
+<td><code>deployments</code></td>
+<td>A memory card, a folder of images, the collections, importing a deployment, its seal, its photos, repairing it, the statistics of a revision, the sessions of the wizard.</td>
+<td><a href="https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/deployments/README.md">README</a></td>
 </tr>
 <tr>
-<td><code>trapper_upload_service</code></td>
-<td>Uploading a deployment: location, deployment, packing in zips + yaml, upload, wait. Also the access check.</td>
+<td><code>timefix</code></td>
+<td>Checking and fixing the dates of the images of a folder.</td>
+<td><a href="https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/timefix/README.md">README</a></td>
 </tr>
 <tr>
-<td><code>repair_service</code></td>
-<td>Looks at a deployment folder (valid as its <code>seal.json</code> says) and rebuilds its metadata files from the folder's own contents; the timestamp log prevails over the images.</td>
+<td><code>uploaders</code></td>
+<td>TRAPPER: the account, uploading the deployments kept, importing one from the wizard, syncing. Settings: <code>TRAPPER</code>, <code>AGOUTI</code>.</td>
+<td><a href="https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/uploaders/README.md">README</a></td>
 </tr>
 <tr>
-<td><code>sync_service</code></td>
-<td>Fills the collections folder from a TRAPPER classification project.</td>
+<td><code>backup</code></td>
+<td>Backups of the settings and of a research project, and restoring them.</td>
+<td><a href="https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/backup/README.md">README</a></td>
 </tr>
 <tr>
-<td><code>session_store</code></td>
-<td>The wizard's resumable runs.</td>
-</tr>
-<tr>
-<td><code>folder_picker</code>, <code>file_manager</code></td>
-<td>The OS's native folder dialog and file explorer — this is a local tool, so the backend can open them on the user's screen.</td>
+<td><code>reports</code></td>
+<td>The reports of what each module did.</td>
+<td><a href="https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/reports/README.md">README</a></td>
 </tr>
 </tbody>
 </table>
+<p><strong>How they meet.</strong> A module uses another <strong>only through its domain</strong> — its contract —, never its infrastructure. <code>entrypoints/wiring/</code> is
+the one place that puts them together — a factory for each context (settings, catalog, files, deployments, visits, uploaders, backup) —:
+<code>build_&lt;module&gt;()</code> chooses each adapter and gives each module the contracts of the others it uses, and
+the Dishka providers there give them to the entry points (<code>FromDishka[CatalogService]</code> in a router, <code>@inject</code> in a command). <strong>A module never
+imports the entry points</strong>: what it needs comes in. An adapter that is a class is given it when it is made (<code>StoredVisits(store, visits)</code>,
+<code>TrapperClient(settings)</code>). An adapter that is still a function of the code of before has no constructor: its module says what it needs in
+<code>infrastructure/plugs.py</code> — <code>catalog_of</code>, <code>visits_of</code>, <code>file_info</code>, <code>config</code> (the settings as <code>settings.toml</code> keeps them)… —, each a
+<code>shared.plugs.Plug</code> typed with a contract, and <code>wiring.plug_the_modules()</code> plugs into each what it is when the app is put together. A test patches
+what is plugged in (<code>entrypoints.config</code>), never the plug, which refuses it.</p>
+<p><strong>Settings by module.</strong> A module with settings says which sections it owns, as data: <code>domain/settings.py</code> ends with
+<code>SECTIONS = (Section("VALIDATION", "validation", 70, ValidationSettings),)</code> (the dataclass, with its rules) and <code>infrastructure/settings.py</code> with
+<code>SCHEMAS = {"VALIDATION": ValidationSettings}</code> (its format in <code>settings.toml</code>). The module <code>settings</code> imports each by name — <code>domain/models.py</code>
+and <code>infrastructure/schema.py</code> — and puts them together (<code>registry.put_together</code>), in the order the file has always had. There is no registry
+to fill and nothing is found by looking at the packages: a new module with settings is added to those two lists, and a test fails until it is.</p>
+<p><strong>ABC or Protocol.</strong> A port that classes of the app implement is an <code>ABC</code>: the class names it (<code>class TomlSettingsStore(SettingsStore)</code>), and
+a method it lacks fails when it is made, not when it is first used. A <code>Protocol</code> is only for a narrow view of what was not written for that
+port, met by its shape: a module (<code>StoredSettings</code>, which <code>entrypoints.config</code> is), a Pydantic model (<code>DeploymentRecord</code>), a part of another
+contract (<code>ImageDates</code>, of <code>FileInfoService</code>). A test fails when a class implements a <code>Protocol</code> by name.</p>
+<p><strong>Shape and rules.</strong> The schema of a section (Pydantic, <code>infrastructure/settings.py</code>) says the shape of the file — what kind each setting is, its
+description, what an older file is migrated from —, and never a rule: no bound (<code>ge</code>, <code>le</code>…) and no set of choices (<code>Literal</code>). The rules are the
+domain's (<code>domain/settings.py</code>, checked when a section is made), and they are checked on every read and every write of a settings file
+(<code>toml_files</code>: what breaks one is not read — <code>UnreadableSettings</code> — nor written — <code>SettingsError</code>). A test keeps the rules out of the schema.</p>
+<p><strong>Secrets.</strong> A password or a key of the settings is declared with <code>secret()</code> and kept as a <code>Secret</code> (<code>settings/domain/rules.py</code>): it prints,
+logs and formats as <code>********</code>, and what it holds is asked for with <code>reveal()</code> — or <code>revealed(x)</code>, none when there is none — only where it is used
+(a request to Epicollect5, the login to TRAPPER). It is written as it is only to <code>settings.toml</code>; in the file's model (Pydantic) it is a text
+marked <code>json_schema_extra={"secret": True}, repr=False</code>, which a test checks of every secret.</p>
+<p><strong>Checks and steps as classes</strong> (#246). A check of the images is a class of <code>prevalidation/domain/checks/</code> with its <code>key</code>, <code>label</code>
+and <code>description</code>, run over a <code>MediaFolder</code> that asks what is known of the files once, whatever check asks; the registry in the package's
+<code>__init__.py</code> gives their order. The same for the checks of a deployment (<code>postvalidation/domain/checks/</code>) and the steps of the preprocessing.
+The checks are rules — plain Python over what <code>MediaFolder</code> and the context say, so they are of the domain; the steps of the preprocessing
+read and write the images (Pillow, ExifTool, the disk), so they are adapters (<code>preprocessing/infrastructure/steps/</code>), and the rules they apply
+(the name of an image…) are of its domain.</p>
+<p><strong>Tests of the architecture</strong> (<code>tests/unit/app/test_architecture.py</code>): a domain is plain Python, a use case uses its domain only, the new code
+takes no models of the code before, a module uses another only through its domain, no module imports the entry points, every plug is plugged,
+and nothing of the app imports what was <code>core</code>.</p>
 <h3 id="the-record-of-a-visit">The record of a visit<a class="headerlink" href="#the-record-of-a-visit" title="Permanent link">&para;</a></h3>
-<p>A visit is kept as a <strong><code>VisitRecord</code></strong>, the Pydantic class in <code>core/schemas/requests.py</code> that validates every visit — the one typed in the form and each row of a file alike: a visit that does not pass it is not kept. It checks <strong>each field on its own</strong> (its type, its range, the values it may take: the status of the camera is one of <code>visit_rules.CAMERA_STATUSES</code>, the card and the batteries one of four codes) and two things on the <strong>whole</strong> visit: it does at least one action (only a visit that could not be made — status <em>Not revised</em> — has none), and it has a height or a depth, not both.</p>
+<p>A visit is kept as a <strong><code>VisitRecord</code></strong>, the Pydantic class in <code>modules/visits/infrastructure/records.py</code> that validates every visit — the one typed in the form and each row of a file alike: a visit that does not pass it is not kept. It checks <strong>each field on its own</strong> (its type, its range, the values it may take: the status of the camera is one of <code>visit_rules.CAMERA_STATUSES</code>, the card and the batteries one of four codes) and then asks the rules a visit keeps to by itself, which are of the domain (<code>modules/visits/domain/integrity.py</code>): it does at least one action (only a visit that could not be made — status <em>Not revised</em> — has none), a Stolen visit and the status of its camera agree, no SD card is left where the camera is taken away, the photos of a full card are not counted, and it has a height or a depth, not both.</p>
 <p>Six fields are not typed, the app fills them in: <code>id</code> (a UUID that never changes), <code>when</code> (the instant, ISO 8601 in UTC with a <code>Z</code>, worked out from the day and the time of the wall clock of the location), <code>state</code> (<code>deployed</code>, <code>collected</code>, <code>stolen</code>, <code>not_visited</code> or <code>no_camera</code>, worked out by <code>visit_deployments.visit_states</code> and refreshed whenever a visit is added), <code>deployment_id</code> (the deployment the visit closed, once its images are imported) and <code>created_at</code> / <code>updated_at</code> (written each time the visit is kept, as an ORM does: a visit saved again with nothing changed keeps both). What a visit points to — location, camera, SD card, trappers — is kept by id: see <em>Storage</em>.</p>
-<p>What the visits do to the <strong>entities</strong> is <code>visit_rules.entity_changes</code>, applied by the visits router when visits are kept (by hand and from a file): the camera and the card put in the field are <em>active</em>, the ones taken away are <em>ready</em>, and a camera found stolen is archived with its card.</p>
+<p>What the visits do to the <strong>entities</strong> is <code>rules.entity_changes</code> (<code>modules/visits/domain/rules.py</code>), applied by the use cases of the visits when they are kept (by hand and from a file): the camera and the card put in the field are <em>active</em>, the ones taken away are <em>ready</em>, and a camera found stolen is archived with its card.</p>
 <h3 id="storage">Storage<a class="headerlink" href="#storage" title="Permanent link">&para;</a></h3>
 <p>The <strong>records</strong> — the research projects and, for each, its locations, visits, unknown visits, planned revisions, cameras, SD cards and failed uploads — are kept through a <strong>layer of
-abstraction</strong>, <code>core/storage</code>: today they are JSON files in the collections folder, and a database can be added later <strong>without changing the code that uses them</strong>.</p>
+abstraction</strong>, <code>shared/storage</code>: today they are JSON files in the collections folder, and a database can be added later <strong>without changing the code that uses them</strong>.</p>
 <ul>
 <li><code>storage.base.ProjectStore</code> is the interface — a few methods: the research projects (<code>list_projects</code>, <code>has_project</code>, <code>get_project</code>, <code>add_project</code>, <code>save_project</code>,
   <code>delete_project</code>) and the records of one of them by kind (<code>read_records</code>, <code>write_records</code>, <code>delete_records</code>). A record is a plain <code>dict</code>; the kinds are <code>RECORD_KINDS</code>.</li>
 <li><code>storage.json_files.JsonFolderStore</code> is the backend called <code>json</code>, the default: <code>&lt;collections folder&gt;/&lt;research project&gt;/visits.json</code> and its companions, each put in place
   at once, so a file is never left half written.</li>
-<li>The <strong>rules</strong> are not the store's. <code>local_folder_service</code> has them — the instants of the visits, which location can be removed, the dates <code>created_at</code> and <code>updated_at</code> (see
-  <code>services/audit.py</code>) —, and only asks the store to keep or give back. That is why a new backend is small, and why it cannot change what the app does.</li>
+<li>The <strong>rules</strong> are not the store's. The modules have them — the instants of the visits, which location can be removed, the dates <code>created_at</code> and <code>updated_at</code> (see
+  <code>shared/audit.py</code>) —, and only asks the store to keep or give back. That is why a new backend is small, and why it cannot change what the app does.</li>
 <li>What is not a record stays a file of the collections folder: the images and what is written beside them (<code>deployment.json</code>, <code>images.json</code>, the logs of a collection…).
   Nor the settings (<code>settings.toml</code>), which have their own place.</li>
 <li>
 <p>The settings choose the backend: <code>DATA.storage</code> (<code>json</code> by default), read the first time it is needed and applied again when the settings are saved.</p>
 </li>
 <li>
-<p><strong>The records point to each other by internal id</strong> (<code>services/ids.py</code>). Every record that others refer to has an <code>id</code> — a UUID the app generates (<code>ids.new_id</code>); a record kept before the ids existed gets one made from what called it (<code>ids.legacy_id</code>, the same one everywhere) the first time it is read, and keeps it. A visit is <strong>kept</strong> with <code>location_ref</code>, <code>camera_ref</code>, <code>sd_ref</code>, <code>trapper_refs</code> and <code>setup_by_ref</code>, and <strong>told</strong> with what they are called (<code>local_folder_service._kept</code> and <code>_told</code>, as with the instant <code>when</code>); a role is kept with <code>trapper_ref</code>; an unknown visit with <code>location_ref</code>. What is not registered (a card nobody has) is kept as it was said and linked when it is. A backup says the visits and the roles by name, so it is restored where the ids are others. What the page sends back for an item — its <code>id</code> — tells it from a new one, so a rename is not a deletion plus an addition; an id the page makes up is not taken.</p>
+<p><strong>The records point to each other by internal id</strong> (<code>shared/ids.py</code>). Every record that others refer to has an <code>id</code> — a UUID the app generates (<code>ids.new_id</code>); a record kept before the ids existed gets one made from what called it (<code>ids.legacy_id</code>, the same one everywhere) the first time it is read, and keeps it. A visit is <strong>kept</strong> with <code>location_ref</code>, <code>camera_ref</code>, <code>sd_ref</code>, <code>trapper_refs</code> and <code>setup_by_ref</code>, and <strong>told</strong> with what they are called (<code>modules/visits/infrastructure/kept_visits.py</code>: <code>_kept</code> and <code>_told</code>, as with the instant <code>when</code>); a role is kept with <code>trapper_ref</code>; an unknown visit with <code>location_ref</code>. What is not registered (a card nobody has) is kept as it was said and linked when it is. A backup says the visits and the roles by name, so it is restored where the ids are others. What the page sends back for an item — its <code>id</code> — tells it from a new one, so a rename is not a deletion plus an addition; an id the page makes up is not taken.</p>
 </li>
-<li><strong>Nothing is deleted for good</strong>: a record that is removed gets <code>deleted_at</code> (<code>services/audit.py</code>) and is no longer listed; it comes back when it is added again. <code>ProjectStore.delete_project</code> is a purge the app does not use.</li>
+<li><strong>Nothing is deleted for good</strong>: a record that is removed gets <code>deleted_at</code> (<code>shared/audit.py</code>) and is no longer listed; it comes back when it is added again. <code>ProjectStore.delete_project</code> is a purge the app does not use.</li>
 <li><strong>The trappers</strong> are global records (<code>ProjectStore.read_global</code> / <code>write_global</code>, <code>trappers.json</code> beside the projects): the people belong to no research project. Those an earlier version kept in the settings are moved to the store the first time they are asked for.</li>
 <li><strong>What is not in the layer yet.</strong> With a database, <em>all</em> the information should go to it, except the images. For now the layer has the records of the research projects and the trappers; the metadata of collections and deployments (<code>deployment.json</code>, <code>images.json</code>…) and the settings themselves (which say where the records are, so they stay a file) are not through it. The reports and the sessions stay files, for now.</li>
 </ul>
-<p><strong>Not planned for now</strong> — it has no effect until a database is used, and that is not foreseen. What was decided for when it is, so it is not lost: the metadata of collections and deployments would be <em>documents</em> of the store (by research project, collection, deployment and name; the JSON backend would keep them in the same files and paths as now, so nothing would be migrated); the modules that read them (<code>seal_service</code>, <code>repair_service</code>, <code>preprocessing_service</code>, <code>trapper_upload_service</code>, <code>statistics_service</code>, <code>sync_service</code>, <code>timefix_service</code>, <code>backup_service</code>) would be converted one by one, from paths to those names. The CSV logs of a collection (<code>FileTimestampLog</code>, <code>FieldworkLog</code>) and the packages to upload stay files: they are what <code>wildintel-tools</code> and TRAPPER ask for. <strong>The seal is made over the content of the documents</strong>, not over their files: <code>deployment.json</code> is hashed as <code>json.dumps(document, indent=2, ensure_ascii=False)</code>, which is what its file holds today, so the seals already made still verify.</p>
+<p><strong>Not planned for now</strong> — it has no effect until a database is used, and that is not foreseen. What was decided for when it is, so it is not lost: the metadata of collections and deployments would be <em>documents</em> of the store (by research project, collection, deployment and name; the JSON backend would keep them in the same files and paths as now, so nothing would be migrated); the modules that read them (<code>seal_service</code>, <code>repair_service</code>, <code>preprocessing_service</code>, <code>trapper_upload_service</code>, <code>statistics_service</code>, <code>sync_service</code>, the corrections of <code>timefix</code>, the folders of <code>backup</code>) would be converted one by one, from paths to those names. The CSV logs of a collection (<code>FileTimestampLog</code>, <code>FieldworkLog</code>) and the packages to upload stay files: they are what <code>wildintel-tools</code> and TRAPPER ask for. <strong>The seal is made over the content of the documents</strong>, not over their files: <code>deployment.json</code> is hashed as <code>json.dumps(document, indent=2, ensure_ascii=False)</code>, which is what its file holds today, so the seals already made still verify.</p>
 <p>To keep the records somewhere else — a database, say — <strong>add a backend</strong>; nothing else is touched:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">wildintel_uploader.core</span><span class="w"> </span><span class="kn">import</span> <span class="n">storage</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">wildintel_uploader.shared</span><span class="w"> </span><span class="kn">import</span> <span class="n">storage</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="k">class</span><span class="w"> </span><span class="nc">SqliteStore</span><span class="p">(</span><span class="n">storage</span><span class="o">.</span><span class="n">ProjectStore</span><span class="p">):</span>
 <a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">root</span><span class="p">):</span> <span class="o">...</span>                       <span class="c1"># the collections folder; the connection is the backend's own business</span>
@@ -1744,20 +1816,43 @@ abstraction</strong>, <code>core/storage</code>: today they are JSON files in th
 <a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>
 <a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a><span class="n">storage</span><span class="o">.</span><span class="n">register</span><span class="p">(</span><span class="s2">"sqlite"</span><span class="p">,</span> <span class="n">SqliteStore</span><span class="p">)</span>                 <span class="c1"># then: DATA.storage = "sqlite"</span>
 </code></pre></div>
-<p><code>tests/unit/test_storage.py</code> does exactly that with a backend in memory, and runs the projects, locations, visits and cameras of the app on it. A backup (<code>backup_service</code>) goes through
+<p><code>tests/unit/shared/test_storage.py</code> does exactly that with a backend in memory, and runs the projects, locations, visits and cameras of the app on it. A backup (<code>modules.backup</code>) goes through
 the store too, and its <code>.zip</code> holds JSON whatever the records are kept in, so a backup made on one backend is restored on another.</p>
+<p><strong>The tables of the catalog in a database</strong> (<code>DATA.catalog_storage = "sqlite"</code>, <code>catalog/infrastructure/sql_repository.py</code>) keep their version
+in <code>schema_version</code>, and <code>sql_migrations.migrate</code> brings a database of a version before to the last one when it is opened — each migration in a
+transaction of its own, so one that fails leaves the database at the version before. To change a table: change its model, and add a <code>Migration</code>
+at the end of <code>sql_migrations.MIGRATIONS</code> (the next number, and what it does to a database of the one before — <code>ALTER TABLE …</code>); never change one
+already there. <code>tests/unit/catalog/test_sql_migrations.py</code> fails until a database of version 1, migrated, has the tables the models say.</p>
 <h3 id="threads">Threads<a class="headerlink" href="#threads" title="Permanent link">&para;</a></h3>
 <p>Validating and preprocessing images is CPU-bound (decoding, hashing, resizing), so it runs on a
-pool of threads — <code>GENERAL.workers</code> of them, default the CPUs up to 4 (<code>core/parallel.py</code>).
+pool of threads — <code>GENERAL.workers</code> of them, default the CPUs up to 4 (<code>shared/parallel.py</code>, told how many by <code>wiring</code>).
 Pillow and ExifTool, which is a subprocess, release the GIL for the heavy parts. Events are still
 yielded in order, from the generator's own thread.</p>
 <h3 id="camera-and-exiftool">Camera and ExifTool<a class="headerlink" href="#camera-and-exiftool" title="Permanent link">&para;</a></h3>
 <p>The serial number of a camera trap lives in the maker's own MakerNotes, which only ExifTool
-decodes across brands. <code>camera_info.exiftool_path()</code> finds the copy bundled with the executable
+decodes across brands. <code>exiftool_path()</code> (<code>modules/fileinfo/infrastructure/exiftool.py</code>) finds the copy bundled with the executable
 (<code>exiftool/</code> inside the PyInstaller bundle — the release workflow unpacks it into
 <code>build/exiftool</code>), then the one on the <code>PATH</code>. Without it, Pillow gives the make and model, and the
 result says which reader was used so the UI can say "may be incomplete". ExifTool also writes the
 XMP metadata of the preprocessing, which is why that step is disabled without it.</p>
+<p><strong>Each image is read once</strong> (#140). <code>cameras</code>, <code>dates</code> and <code>tags</code> of the contract of <code>fileinfo</code> (<code>FileInfoService</code>) all go through
+<code>FileInfoUseCases.metadata</code>: one ExifTool run asks for the camera (make, model, serial-number tags) and
+the capture dates (<code>DateTimeOriginal</code>, <code>CreateDate</code>, <code>ModifyDate</code>) besides whatever tags the caller
+wants, so the steps after it (the checks of the deployment, the statistics, the preprocessing, the
+seal) find what they need already read. What was read is kept by the stamp of the file — its path,
+size and modification time, see <code>fileinfo/infrastructure/files.py</code> — in memory (<code>fileinfo/infrastructure/memory.py</code>) and on disk
+(<code>fileinfo/infrastructure/store.py</code>: a SQLite database <code>exif.sqlite3</code> in the cache folder of the system, e.g.
+<code>~/.cache/wildintel-uploader</code>, at most <code>store.LIMIT</code> images, the oldest written forgotten
+first), so a restart in the middle of an import does not read the images again. A changed file has
+another stamp and is read again; a file ExifTool could not read is not kept. The store is only a
+cache: it can be deleted at any time, and when it cannot be opened it is as if it were empty. The
+tests point the cache folder to their throwaway home and clear it before each test (<code>conftest.py</code>).</p>
+<p><strong>Read ahead.</strong> Scanning a folder (<code>POST /scan-folder</code>) also starts reading its images' EXIF in a background thread
+(<code>deployment_import_service.prefetch_metadata</code> → <code>FileInfoService.prefetch</code>), with the extra fields of
+<code>VALIDATION.exif_fields</code>: while the user chooses the checks, ExifTool is already reading. Only one ExifTool reading runs
+at a time (a lock of <code>FileInfoUseCases</code>): a step that asks while the reading ahead is under way waits for it and then finds
+its result, rather than reading the same images again. Nothing is read ahead without ExifTool. The tests turn it off
+(<code>fileinfo.application.use_cases.PREFETCH = False</code> in <code>conftest.py</code>), so that no reading started by one test is still running in the next.</p>
 <h3 id="scan-and-guess">Scan and guess<a class="headerlink" href="#scan-and-guess" title="Permanent link">&para;</a></h3>
 <p><code>scan_folder</code> only counts — files, and images by extension — and never opens an image, so it is instant. What the
 images say of the deployment is <code>guess_details</code>: the earliest and latest capture date (Pillow, on <code>GENERAL.workers</code>
@@ -1775,7 +1870,8 @@ themselves.</p>
 <li><code>POST /api/deployment-import/consolidate</code> — <code>preprocessing_service.consolidate_stream</code>: writes <code>deployment.json</code> and seals it
   (<code>sealing</code>, <code>done</code>), reading what the seal needs (originals, source hashes, options) from <code>preprocessing.json</code>. A sealed
   deployment is refused (<code>already consolidated</code>), and so is one never preprocessed.</li>
-<li><code>POST /api/deployment-import/import-local</code> does both at once (the session wizard uses it), or, without preprocessing options,
+<li><code>POST /api/deployment-import/import-local</code> does both at once — the two wizards no longer use it: both prepare, let the result be reviewed, then
+  save —, or, without preprocessing options,
   <code>deployment_import_service.import_local_stream</code> (a plain copy). It yields:</li>
 </ul>
 <table>
@@ -1812,7 +1908,7 @@ themselves.</p>
 <strong>uploaded</strong>. <code>/api/deployment-import/import</code> — copy, then register it through TRAPPER's classic
 deployment form — is the command line's flow.</p>
 <p>The <strong>timezone</strong> is read from the location, in the research project's <code>locations.json</code>
-(<code>local_folder_service.location_time</code>), never from the request: <code>import-local</code> refuses a location
+(the location's time, from the catalog), never from the request: <code>import-local</code> refuses a location
 with none. This is deliberate — see the <a href="../user-manual/#23-locations">user manual</a>.</p>
 <h3 id="reports">Reports<a class="headerlink" href="#reports" title="Permanent link">&para;</a></h3>
 <p><code>report_service</code> turns the results the checks already return into one JSON shape:</p>
@@ -1847,12 +1943,12 @@ The validation step is a dashboard: <code>ValidationDashboard</code> (header, fi
 <tbody>
 <tr>
 <td><code>deployment.json</code></td>
-<td><code>local_folder_service.write_deployment_metadata</code></td>
+<td><code>deployments/infrastructure/collections.py</code>: <code>write_deployment_metadata</code></td>
 <td>A <code>DeploymentFields</code>.</td>
 </tr>
 <tr>
 <td><code>images.json</code></td>
-<td><code>local_folder_service.write_images_file</code></td>
+<td><code>deployments/infrastructure/collections.py</code>: <code>write_images_file</code></td>
 <td><code>{deployment_id, source, image_count, first, last, images: [{name, local_time, source, extra}]}</code>. <code>source</code> is <code>local</code> or <code>trapper</code>; <code>extra</code> holds what each source knows. <code>local_time</code> is the camera's wall clock — what the statistics read.</td>
 </tr>
 <tr>
@@ -1873,7 +1969,7 @@ The validation step is a dashboard: <code>ValidationDashboard</code> (header, fi
 </tbody>
 </table>
 <p>A deployment whose <code>images.json</code> says <code>"source": "trapper"</code> was <strong>synced</strong>: its images were never
-here, and it isn't modified (<code>local_folder_service.is_synced</code>).</p>
+here, and it isn't modified (<code>collections.is_synced</code>).</p>
 <h3 id="the-upload">The upload<a class="headerlink" href="#the-upload" title="Permanent link">&para;</a></h3>
 <p><code>trapper_upload_service.upload_stream</code> runs these steps, each a <code>{"type": "step", "step",
 "status": running|done|skipped, "message"}</code> event: <code>connect</code> → <code>classification</code> → <code>location</code> →
@@ -1895,7 +1991,7 @@ are found ignoring case: TRAPPER keeps its ids in lower case, the collections fo
 <p><code>repair_service.inspect</code> is the state of a deployment: <em>valid</em> is <code>seal_service.verify</code> saying so, nothing else. <code>repair_stream</code>
 rebuilds, in this order: the dates (<code>pre._camera_time</code> of every image — the camera's wall clock — then the period: the
 deployment's row in <code>&lt;collection&gt;_FileTimestampLog.csv</code> if there is one, else the <code>deployment.json</code> that is left, else the
-images; the row is added when missing), <code>deployment.json</code> (what is left + the location's record + the camera +
+images; the log is only read, never written — #213), <code>deployment.json</code> (what is left + the location's record + the camera +
 the period, validated as <code>DeploymentFields</code>), <code>preprocessing.json</code> and <code>images.json</code> (one entry per image; the options are
 the old file's, else the settings' with the location's timezone), and <code>seal_service.seal(dest, dest, …, recovered=True)</code>,
 which runs the validation and postvalidation over the folder's own images. <code>report_service.repair_report</code> joins what it wrote,
@@ -1913,11 +2009,11 @@ in <code>failed</code>, not raised.</p>
 <h3 id="sessions">Sessions<a class="headerlink" href="#sessions" title="Permanent link">&para;</a></h3>
 <p>A <strong>session</strong> is one wizard run's own directory under <code>&lt;Documents&gt;/wildintel-uploader/sessions/&lt;task_id&gt;/</code>,
 holding a <code>session.json</code>, in the phases <code>scanned</code> → <code>selected</code> → <code>ready</code>
-(<code>services/session_store.py</code>). Each writer merges its own section into what is on disk, writes
+(<code>modules/deployments/infrastructure/session_store.py</code>). Each writer merges its own section into what is on disk, writes
 atomically (<code>.tmp</code> then replace), and no phase erases another's. The session is offered back on
 start-up until the import reaches <code>done</code>, which discards it. Credentials never reach this module.</p>
 <h3 id="logging">Logging<a class="headerlink" href="#logging" title="Permanent link">&para;</a></h3>
-<p><code>core/logging_setup.py</code>: console and a rotating file (<code>wildintel-uploader.log</code>, 5 MB × 5, in <code>platformdirs.user_log_dir</code> — <code>~/.local/state/wildintel-uploader/log</code> on Linux; the sessions are in <code>user_state_dir()/sessions</code>; neither is configurable, and what an earlier version left beside <code>settings.toml</code> or in Documents is moved at start) at
+<p><code>modules/settings/infrastructure/activity_log.py</code>: console and a rotating file (<code>wildintel-uploader.log</code>, 5 MB × 5, in <code>platformdirs.user_log_dir</code> — <code>~/.local/state/wildintel-uploader/log</code> on Linux; the sessions are in <code>user_state_dir()/sessions</code>; neither is configurable, and what an earlier version left beside <code>settings.toml</code> or in Documents is moved at start) at
 <code>GENERAL.log_level</code>, changed on the fly when the settings are saved. At <code>DEBUG</code> each file and each
 TRAPPER query is logged, and tracebacks are kept; the libraries' byte-level chatter stays at INFO.
 The command line only prints warnings unless given <code>-v</code>.</p>
@@ -2092,11 +2188,6 @@ bodies are JSON, and every <code>POST</code> that talks to TRAPPER takes optiona
 </tr>
 <tr>
 <td></td>
-<td><code>…/timestamp-log</code></td>
-<td>Add a deployment to the collection's timestamp log.</td>
-</tr>
-<tr>
-<td></td>
 <td><code>…/seal</code></td>
 <td>Whether a kept deployment still matches its seal.</td>
 </tr>
@@ -2118,7 +2209,7 @@ bodies are JSON, and every <code>POST</code> that talks to TRAPPER takes optiona
 <tr>
 <td></td>
 <td><code>…/import-local</code></td>
-<td><strong>Streams</strong> both at once (the collection wizard's import).</td>
+<td><strong>Streams</strong> both at once (the wizards prepare and save in two steps instead).</td>
 </tr>
 <tr>
 <td></td>
@@ -2216,31 +2307,38 @@ bodies are JSON, and every <code>POST</code> that talks to TRAPPER takes optiona
 (<code>trapper.http_exc</code>): bad credentials → 401, forbidden → 403, not found → 404, connection or
 timeout → 502/504. The command line has its own <code>describe()</code> with the same wording.</p>
 <h2 id="7-adding-a-check">7. Adding a check<a class="headerlink" href="#7-adding-a-check" title="Permanent link">&para;</a></h2>
-<p>A check runs in three places — a service, the API and the UI — and has a setting. To add, say,
-an image check <code>x</code>:</p>
+<p>A check is a class, and has a setting. To add, say, an image check <code>x</code>:</p>
 <ol>
-<li><strong>The service.</strong> In <code>deployment_import_service</code>, add <code>"x"</code> to <code>IMAGE_CHECKS</code> and its logic in
-   <code>validate_images</code> (<code>DEPLOYMENT_CHECKS</code> and <code>validate_deployment_consistency</code> for a
-   postvalidation; a statistical one goes in <code>statistics_service</code>'s <code>STATISTIC_CHECKS</code>). It returns its findings in the
-   result, under its own key.</li>
-<li><strong>The seal.</strong> <code>seal_service.run_checks</code> turns the same results into what <code>seal.json</code> records for
-   each image — add what <code>x</code> found there, or the seal will say <code>ok</code> for it.</li>
-<li><strong>The API.</strong> Add <code>"x"</code> to the <code>ImageCheck</code> literal in <code>schemas/requests.py</code> (or
-   <code>DeploymentCheck</code>), so a request can ask for it.</li>
-<li><strong>The setting.</strong> Add <code>x: bool = True</code> to <code>ValidationSettings</code> (or <code>PostvalidationSettings</code>) in
-   <code>core/config.py</code> — the switch in the settings page — and to the page's list.</li>
-<li><strong>The UI.</strong> Add it to <code>IMAGE_CHECK_OPTIONS</code> (or <code>DEPLOYMENT_CHECK_OPTIONS</code>), its type in
-   <code>types.ts</code>, and render its findings in <code>ValidationReport</code> (or <code>DeploymentCheckReport</code>).</li>
+<li><strong>The validator.</strong> A file <code>modules/prevalidation/domain/checks/x.py</code> with a class <code>X(ImageValidator)</code> — <code>key = "x"</code>, its <code>label</code>
+   and <code>description</code> — whose <code>run(folder, options)</code> returns its findings under its own key, asking the <code>MediaFolder</code> for what it needs. Add it to
+   <code>VALIDATORS</code> in that package's <code>__init__.py</code>, where it should run. (A check of a deployment is a <code>DeploymentValidator</code> of
+   <code>modules/postvalidation/domain/checks/</code>; <code>of_the_visit</code> or <code>statistical</code> say which kind.)</li>
+<li><strong>The setting.</strong> Add <code>"x"</code> to <code>IMAGE_CHECKS</code> and <code>x: bool = True</code> to <code>ValidationSettings</code> in <code>modules/prevalidation/domain/settings.py</code>, and
+   the field to its format in <code>modules/prevalidation/infrastructure/settings.py</code> — the switch in the settings page — and to the page's list.</li>
+<li><strong>The API.</strong> Add <code>"x"</code> to the <code>ImageCheck</code> literal in <code>modules/prevalidation/infrastructure/api_schemas.py</code> (or <code>DeploymentCheck</code> in the
+   postvalidation's), so a request can ask for it.</li>
+<li><strong>The seal.</strong> <code>seal_service.run_checks</code> turns the results into what <code>seal.json</code> records for each image — add what <code>x</code> found there, or the
+   seal will say <code>ok</code> for it.</li>
+<li><strong>The UI.</strong> Add it to <code>IMAGE_CHECK_OPTIONS</code> (or <code>DEPLOYMENT_CHECK_OPTIONS</code>), its type in <code>types.ts</code>, and render its findings in
+   <code>ValidationReport</code> (or <code>DeploymentCheckReport</code>).</li>
 <li><strong>The report.</strong> Add its entries to the report of its phase in <code>report_service</code>, and its label to <code>LABELS</code>.</li>
-<li><strong>Tests</strong> — see below — and a line in the user manual's table of checks.</li>
+<li><strong>Tests</strong> — the validator on its own, over a fake <code>FileInfoService</code> (see <code>tests/unit/prevalidation/test_prevalidation.py</code>) — and a line in the user
+   manual's table of checks.</li>
 </ol>
 <h2 id="8-testing">8. Testing<a class="headerlink" href="#8-testing" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>uv<span class="w"> </span>run<span class="w"> </span>wucli<span class="w"> </span>backend<span class="w"> </span><span class="nb">test</span><span class="w">              </span><span class="c1"># pytest; -v, -k NAME</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>uv<span class="w"> </span>run<span class="w"> </span>wucli<span class="w"> </span>frontend<span class="w"> </span><span class="nb">test</span><span class="w">             </span><span class="c1"># vitest (frontend/)</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>uv<span class="w"> </span>run<span class="w"> </span>wucli<span class="w"> </span>frontend<span class="w"> </span>lint
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>uv<span class="w"> </span>run<span class="w"> </span>mypy<span class="w">                            </span><span class="c1"># the type checker, over the modules listed in [tool.mypy] (pyproject.toml) — run by CI too</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>uv<span class="w"> </span>run<span class="w"> </span>wucli<span class="w"> </span>frontend<span class="w"> </span><span class="nb">test</span><span class="w">             </span><span class="c1"># vitest (frontend/)</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>uv<span class="w"> </span>run<span class="w"> </span>wucli<span class="w"> </span>frontend<span class="w"> </span>lint
 </code></pre></div>
+<p><strong>Types.</strong> The modules listed in <code>[tool.mypy]</code> keep to their types, and CI checks it: the shared kernel, and backup, catalog, fileinfo,
+postvalidation, prevalidation, preprocessing, reports, sources, timefix and visits — the visits with shapes of their own (a visit, a location, a camera… as
+<code>TypedDict</code>s of <code>domain.shapes</code>), the record of a deployment as <code>shared.deployment_record.DeploymentRecord</code>. Not yet: deployments,
+settings and uploaders. A module joins the list when mypy finds nothing in it.</p>
 <ul>
-<li><strong>Backend</strong> — <code>tests/unit/</code>: services directly and the routers through FastAPI's <code>TestClient</code>.
+<li><strong>Backend</strong> — <code>tests/unit/&lt;module&gt;/</code>, a folder for each module, <code>app/</code> for the whole app (the architecture, the routes) and <code>shared/</code> for
+  the shared kernel: the use cases over ports in memory, or built for the test's collections folder by <code>tests/support/built.py</code>, and the
+  routers through FastAPI's <code>TestClient</code>.
   <strong>TRAPPER is always faked</strong> — nothing needs a server or an account. Tests that need ExifTool are
   skipped without it (CI installs it). Image fixtures are generated into <code>tmp_path</code>; the folders
   in <code>examples/</code> are for trying the wizard by hand.</li>
@@ -2280,10 +2378,10 @@ PyInstaller doesn't cross-compile: each platform builds on its own runner.</p>
 </tbody>
 </table>
 <p>The command builds the frontend first. The version defaults to the git tag, or <code>0.0.0-dev</code> —
-written into <code>src/wildintel_uploader/_version.py</code> (not committed), which <code>core/version.py</code> reads.
+written into <code>src/wildintel_uploader/_version.py</code> (not committed), which <code>shared/version.py</code> reads.
 ExifTool is taken from <code>build/exiftool</code> when there is one: the release workflow downloads and
 unpacks it there. The spec excludes tkinter — which is why the folder picker
-(<code>services/folder_picker.py</code>) uses the platform's own dialog tool instead.</p>
+(<code>shared/desktop/folder_picker.py</code>) uses the platform's own dialog tool instead.</p>
 <p><code>web/app_entry.py</code> is the executable's entry point: with no arguments it picks a free port from
 8769, starts uvicorn and opens the browser; with any, it runs the command line.</p>
 <h2 id="10-documentation">10. Documentation<a class="headerlink" href="#10-documentation" title="Permanent link">&para;</a></h2>
@@ -2321,7 +2419,7 @@ a new endpoint the UI calls needs its answer in <code>mock_api.js</code>, in the
 <p>Not <code>npm run build</code>, which also runs <code>tsc -b</code> — the screenshots only need the bundle.</p>
 </div>
 <p>The user manuals describe what the UI says: when a label, step or default changes, update them in
-the same commit — settings defaults are in <code>core/config.py</code>.</p>
+the same commit — settings defaults are in the modules' <code>domain/settings.py</code> and <code>infrastructure/settings.py</code>.</p>
 <h2 id="11-cicd-and-releases">11. CI/CD and releases<a class="headerlink" href="#11-cicd-and-releases" title="Permanent link">&para;</a></h2>
 <p>The repository is <a href="https://github.com/wildintelproject/wildintel-uploader">https://github.com/wildintelproject/wildintel-uploader</a>. For now it has a
 single branch, <strong><code>development</code></strong>; the workflows already handle a <code>main</code> branch for when there is

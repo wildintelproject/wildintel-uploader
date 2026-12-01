@@ -100,7 +100,12 @@
   <nav class="md-header__inner md-grid" aria-label="Header">
     <a href="." title="WildINTEL Uploader — Documentation" class="md-header__button md-logo" aria-label="WildINTEL Uploader — Documentation" data-md-component="logo">
       
-  <img src="img/wildIntel_logo.webp" alt="logo">
+  <span class="md-logos">
+    <img class="md-logos__wildintel" src="img/wildIntel_logo_cropped.webp" alt="WildINTEL">
+    
+      <img src="img/wildintel-uploader-icon.svg" alt="WildINTEL Uploader">
+    
+  </span>
 
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -363,7 +368,12 @@
   <label class="md-nav__title" for="__drawer">
     <a href="." title="WildINTEL Uploader — Documentation" class="md-nav__button md-logo" aria-label="WildINTEL Uploader — Documentation" data-md-component="logo">
       
-  <img src="img/wildIntel_logo.webp" alt="logo">
+  <span class="md-logos">
+    <img class="md-logos__wildintel" src="img/wildIntel_logo_cropped.webp" alt="WildINTEL">
+    
+      <img src="img/wildintel-uploader-icon.svg" alt="WildINTEL Uploader">
+    
+  </span>
 
     </a>
     WildINTEL Uploader — Documentation
@@ -947,7 +957,8 @@
 
 
 <h1 id="wildintel-uploader">WildINTEL Uploader<a class="headerlink" href="#wildintel-uploader" title="Permanent link">&para;</a></h1>
-<p><img alt="WildINTEL" src="img/wildIntel_logo.webp" style="display: block; margin: 0 auto;" /></p>
+<p><img alt="WildINTEL" class="logo" src="img/wildIntel_logo_cropped.webp" />
+<img alt="WildINTEL Uploader" class="logo" src="img/wildintel-uploader-icon.svg" /></p>
 <p><strong>WildINTEL Uploader</strong> is an open-source desktop web application that takes the images of a
 camera-trap deployment — copied off the camera's SD card — checks them, organizes them in a
 local collections folder, and sends them to <a href="https://gitlab.com/trapper-project/trapper">TRAPPER</a>,
@@ -956,8 +967,8 @@ the WildINTEL project's camera-trap platform.</p>
 quick jobs:</p>
 <ul>
 <li><strong>Register the visits</strong> — the visits to the camera traps (who went, when, to which site and what was done), by hand
-  or from a CSV file. A <strong>revision</strong> is one visit to every site of a research project, and each visit is checked
-  against the rules of a field trip: a revision does not start until the one before it is finished, a camera is
+  or from a CSV file. A <strong>revision</strong> is one visit to every location of a research project, and each visit is checked
+  against the rules of a revision: a revision does not start until the one before it is finished, a camera is
   not put up where it already is, a card is not left in two cameras… The deployments are worked out from the
   visits (one goes from the visit that left a camera to the one that collected its card), and the <strong>visit
   dashboard</strong> shows, revision by revision, what is planned and what is done.</li>
@@ -977,7 +988,7 @@ quick jobs:</p>
 <h2 id="documentation-map">Documentation Map<a class="headerlink" href="#documentation-map" title="Permanent link">&para;</a></h2>
 <h3 id="user-manual"><a href="user-manual/">User Manual</a><a class="headerlink" href="#user-manual" title="Permanent link">&para;</a></h3>
 <p>What the web app and the command line have in common: installation, the general concepts
-(deployment, revision, location, collection) and the folders and files the app creates. Start here.</p>
+(deployment, revision, location, collection) and the folders and files WildINTEL Uploader creates. Start here.</p>
 <h3 id="user-manual-web-app"><a href="user-manual-web/">User Manual — web app</a><a class="headerlink" href="#user-manual-web-app" title="Permanent link">&para;</a></h3>
 <p>Settings, and a step-by-step guide to every task in the web interface: registering and following the
 visits, importing a deployment or several deployments at once, uploading to TRAPPER and syncing.</p>
