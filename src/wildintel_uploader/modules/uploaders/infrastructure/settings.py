@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, field_validator
 
 
 class TrapperSettings(BaseModel):
+    """The section TRAPPER of settings.toml as Pydantic reads and writes it. What each field means is in its ``description``."""
     enabled: bool = Field(default=True, description="Whether TRAPPER is used as a place to upload deployments to. (TRAPPER.enabled)")
     base_url: Optional[str] = Field(default=None, description="TRAPPER server URL. (TRAPPER.base_url)")
     user_name: Optional[str] = Field(default=None, description="TRAPPER username (its email — the import form only accepts that). (TRAPPER.user_name)")
@@ -21,7 +22,7 @@ class TrapperSettings(BaseModel):
 
 
 class AgoutiSettings(BaseModel):
-    """What an upload to Agouti needs (its public API: https://docs.agouti.eu/api/endpoints.html) — kept here; nothing is uploaded to Agouti yet."""
+    """The section AGOUTI of settings.toml as Pydantic reads and writes it — kept; nothing is uploaded to Agouti yet."""
 
     enabled: bool = Field(default=False, description="Whether Agouti is used as a place to upload deployments to. (AGOUTI.enabled)")
     base_url: Optional[str] = Field(default=None, description="The address of Agouti's API (https://api.agouti.eu). (AGOUTI.base_url)")
@@ -33,6 +34,7 @@ class AgoutiSettings(BaseModel):
     @field_validator("base_url", "project_id")
     @classmethod
     def _stripped(cls, value: Optional[str]) -> Optional[str]:
+        """A text without the spaces around it; blank is none."""
         return (value.strip() or None) if isinstance(value, str) else value
 
 

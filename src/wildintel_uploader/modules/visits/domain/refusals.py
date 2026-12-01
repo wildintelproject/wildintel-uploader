@@ -7,7 +7,24 @@ from wildintel_uploader.modules.visits.domain.shapes import Camera, Location, Sd
 
 
 def site_status_refusal(visits: list[Visit], unknown: list[UnknownVisit], locations: list[Location], location: Location, wanted: str) -> str | None:
-    """Why the status of a site cannot be set by hand to `wanted` — None when it can. The visits say what is there: a camera that is out, and the visits still to be made."""
+    """Why the status of a site cannot be set by hand — None when it can. The visits say what is there: a camera out, and the visits still to be
+    made. A site is active only when a visit puts a camera up; it can't be ready, planned or archived while a camera is out; it is ready only when
+    a visit says Location start; and it can't be planned or archived while a revision still has a visit to make to it.
+
+    Args:
+        visits: The visits kept.
+        unknown: The visits not known.
+        locations: The locations.
+        location: The site.
+        wanted: The status asked for.
+
+    Returns:
+        Why not, for the person; None when it can.
+
+    Examples:
+        >>> site_status_refusal([], [], [], {"location_id": "DONA_01", "status": "pending"}, "active")
+        'DONA_01 is active when it has a camera: a visit puts it up (an Installation); the status cannot be set to active by hand.'
+    """
     site = str(location.get("location_id", ""))
     camera = rules.camera_at_site(visits, site, "9999-12-31T23:59:59Z")
     if wanted == "active" and camera is None:
@@ -25,8 +42,21 @@ def site_status_refusal(visits: list[Visit], unknown: list[UnknownVisit], locati
 
 
 def camera_status_refusal(camera: Camera, wanted: str, visits: list[Visit]) -> str | None:
-    """Why the status of a camera cannot be set by hand to `wanted` — None when it can. A camera is active when a visit puts it up at a site (an Installation): it cannot be made so by
-    hand, and it cannot leave the field — back to ready, to planned, or archived — while it is put up: a visit takes it away (a Desinstallation) or finds it stolen first."""
+    """Why the status of a camera cannot be set by hand — None when it can. A camera is active when a visit puts it up: it can't be made so by hand,
+    and it can't leave the field — back to ready, to planned, or archived — while it is put up: a visit takes it away, or finds it stolen, first.
+
+    Args:
+        camera: The camera.
+        wanted: The status asked for.
+        visits: The visits kept.
+
+    Returns:
+        Why not, for the person; None when it can.
+
+    Examples:
+        >>> camera_status_refusal({"label": "C7"}, "archived", []) is None
+        True
+    """
     name = str(camera.get("label") or camera.get("camera_id") or "")
     if wanted == "active":
         return f"The camera {name} is active when it is put up at a location: a visit does it (an Installation); its status cannot be set to active by hand."
@@ -39,8 +69,17 @@ def camera_status_refusal(camera: Camera, wanted: str, visits: list[Visit]) -> s
 
 
 def card_status_refusal(card: SdCard, wanted: str, visits: list[Visit]) -> str | None:
-    """Why the status of an SD card cannot be set by hand to `wanted` — None when it can. A card is active when a visit leaves it in a camera (an Installation, or a Revision that
-    changes it): it cannot be made so by hand, and it cannot leave the field — back to ready, to planned, or archived — while it is in a camera: a visit collects it first."""
+    """Why the status of an SD card cannot be set by hand — None when it can. A card is active when a visit leaves it in a camera: it can't be made
+    so by hand, and it can't leave the field while it is in a camera: a visit collects it first.
+
+    Args:
+        card: The SD card.
+        wanted: The status asked for.
+        visits: The visits kept.
+
+    Returns:
+        Why not, for the person; None when it can.
+    """
     name = str(card.get("label") or "")
     if wanted == "active":
         return f"The SD card {name} is active when it is in a camera: a visit leaves it there (an Installation, or a Revision); its status cannot be set to active by hand."

@@ -40,7 +40,16 @@ _NO_DATE = {"", "0000:00:00 00:00:00", "    :  :     :  :  "}
 
 @dataclass(frozen=True)
 class CameraInfo:
-    """The camera that took an image: its make and model, and its id (its serial number)."""
+    """The camera that took an image, as its metadata say it.
+
+    Attributes:
+        model: Its make and model (``Browning BTC-8A``), or None.
+        camera_id: Its id — its serial number —, or None.
+
+    Examples:
+        >>> CameraInfo(model="Browning BTC-8A", camera_id="BR5071").camera_id
+        'BR5071'
+    """
     model: str | None = None
     camera_id: str | None = None
 

@@ -17,18 +17,45 @@ from wildintel_uploader.modules.settings.infrastructure.mapping import to_domain
 
 
 class NewConfigRequest(BaseModel):
+    """A new config.
+
+    Attributes:
+        name: Its name.
+
+    Example::
+
+        {"name": "Field season 2027"}
+    """
     name: str
 
 
 class ShowWelcomeRequest(BaseModel):
+    """Whether the welcome page is shown when the app opens.
+
+    Attributes:
+        show: Whether it is.
+    """
     show: bool
 
 
 class DataDirRequest(BaseModel):
+    """The data folder.
+
+    Attributes:
+        dir: The folder; none for the default one.
+    """
     dir: str | None = None
 
 
 class FoldersRequest(BaseModel):
+    """The folders of the app; none is the default one.
+
+    Attributes:
+        dir: The data folder.
+        collections_dir: The collections folder.
+        reports_dir: The reports folder.
+        packages_dir: The packages folder.
+    """
     dir: str | None = None
     collections_dir: str | None = None
     reports_dir: str | None = None
@@ -36,6 +63,19 @@ class FoldersRequest(BaseModel):
 
 
 class GeneralRequest(BaseModel):
+    """The General section, as the settings page sends it.
+
+    Attributes:
+        log_level: How much the app logs.
+        workers: How many images are worked on at once.
+        default_research_project: The one that comes filled in.
+        show_welcome: Whether the welcome page is shown.
+        folders: The folders; left out, they stay as they are.
+
+    Example::
+
+        {"log_level": "INFO", "workers": 4, "show_welcome": true}
+    """
     log_level: str
     workers: int
     default_research_project: str | None = None
@@ -45,14 +85,31 @@ class GeneralRequest(BaseModel):
 
 
 def settings_of(page: schema.Settings) -> models.Settings:
-    """The settings the page sends — all of them, validated as settings.toml keeps them —, as the domain of the settings has them."""
+    """The settings the page sends — all of them, validated as settings.toml keeps them —, as the domain has them.
+
+    Args:
+        page: The settings the page sends.
+
+    Returns:
+        The settings of the domain.
+
+    Raises:
+        SettingsError: A value the domain does not take.
+    """
     return to_domain(page)
 
 
 # ── what the answers say ──
 
 class ConfigShown(BaseModel):
-    """A config: its id, its name, its file, and whether it is the one in use."""
+    """A config, as it is shown.
+
+    Attributes:
+        id: Its id.
+        name: Its name.
+        path: Its file.
+        active: Whether it is the one in use.
+    """
     id: str
     name: str
     path: str
@@ -60,10 +117,26 @@ class ConfigShown(BaseModel):
 
     @classmethod
     def of(cls, config: ConfigInfo) -> "ConfigShown":
+        """A config, as it is shown.
+
+        Args:
+            config: The config.
+
+        Returns:
+            It, shown.
+        """
         return cls(id=config.id, name=config.name, path=config.path, active=config.active)
 
 
 class GeneralSettingsShown(BaseModel):
+    """The settings of the General section, as they are shown.
+
+    Attributes:
+        log_level: How much the app logs.
+        workers: How many images are worked on at once.
+        default_research_project: The one that comes filled in.
+        show_welcome: Whether the welcome page is shown.
+    """
     log_level: str
     workers: int
     default_research_project: str | None
@@ -71,7 +144,18 @@ class GeneralSettingsShown(BaseModel):
 
 
 class FoldersShown(BaseModel):
-    """The folders the settings say — none: the default — and the default of each, where the settings say none."""
+    """The folders the settings say — none: the default — and the default of each.
+
+    Attributes:
+        dir: The data folder said.
+        collections_dir: The collections folder said.
+        reports_dir: The reports folder said.
+        packages_dir: The packages folder said.
+        default_dir: The data folder by default.
+        default_collections_dir: The collections folder by default.
+        default_reports_dir: The reports folder by default.
+        default_packages_dir: The packages folder by default.
+    """
     dir: str | None
     collections_dir: str | None
     reports_dir: str | None
@@ -83,6 +167,14 @@ class FoldersShown(BaseModel):
 
 
 class SystemShown(BaseModel):
+    """What the computer has and where the log is.
+
+    Attributes:
+        cpu_count: How many CPUs.
+        max_workers: The most workers the settings take.
+        log_file: The log file.
+        log_level_override: A level the environment forces, or None.
+    """
     cpu_count: int
     max_workers: int
     log_file: str
@@ -90,13 +182,27 @@ class SystemShown(BaseModel):
 
 
 class GeneralShown(BaseModel):
-    """The General section: its settings, the folders and what the system says."""
+    """The General section: its settings, the folders and what the system says.
+
+    Attributes:
+        general: Its settings.
+        folders: The folders.
+        system: What the system says.
+    """
     general: GeneralSettingsShown
     folders: FoldersShown
     system: SystemShown
 
     @classmethod
     def of(cls, view: GeneralView) -> "GeneralShown":
+        """The General section, as it is shown.
+
+        Args:
+            view: The section.
+
+        Returns:
+            It, shown.
+        """
         g, f, s = view.general, view.folders, view.system
         return cls(general=GeneralSettingsShown(log_level=g.log_level, workers=g.workers, default_research_project=g.default_research_project,
                                                 show_welcome=g.show_welcome),
@@ -107,17 +213,36 @@ class GeneralShown(BaseModel):
 
 
 class SectionShown(BaseModel):
-    """One section: its settings — the secrets left out — and, of each secret, whether one is saved."""
+    """One section: its settings — the secrets left out — and, of each secret, whether one is saved.
+
+    Attributes:
+        section: Its name, as settings.toml names it.
+        values: Its settings.
+        secrets: Of each secret, whether one is saved.
+    """
     section: str
     values: dict[str, Any]
     secrets: dict[str, bool]
 
     @classmethod
     def of(cls, view: SectionView) -> "SectionShown":
+        """A section, as it is shown.
+
+        Args:
+            view: The section.
+
+        Returns:
+            It, shown.
+        """
         return cls(section=view.section, values=dict(view.values), secrets=dict(view.secrets))
 
 
 class LogDeleted(BaseModel):
+    """What clearing the log did.
+
+    Attributes:
+        deleted: How many files were deleted.
+    """
     deleted: int
 
 
@@ -125,7 +250,21 @@ class LogDeleted(BaseModel):
 
 
 class GetSettingsAnswer(Answer):
-    """What GET /api/settings answers."""
+    """What ``GET /api/settings`` answers: every section of the settings, by its name in settings.toml — the secrets left blank.
+
+    Attributes:
+        GENERAL: The section GENERAL.
+        TRAPPER: The section TRAPPER.
+        EPICOLLECT5: The section EPICOLLECT5.
+        AGOUTI: The section AGOUTI.
+        EPICOLLECTCSV: The section EPICOLLECTCSV.
+        DATA: The section DATA.
+        VALIDATION: The section VALIDATION.
+        POSTVALIDATION: The section POSTVALIDATION.
+        PREPROCESSING: The section PREPROCESSING.
+        FIELDWORK: The section FIELDWORK.
+        FIELDLOG: The section FIELDLOG.
+    """
     GENERAL: dict[str, Any] | None = None
     TRAPPER: dict[str, Any] | None = None
     EPICOLLECT5: dict[str, Any] | None = None
@@ -140,7 +279,21 @@ class GetSettingsAnswer(Answer):
 
 
 class SaveSettingsAnswer(Answer):
-    """What PUT /api/settings answers."""
+    """What ``PUT /api/settings`` answers: the settings as they were kept — the secrets left blank.
+
+    Attributes:
+        GENERAL: The section GENERAL.
+        TRAPPER: The section TRAPPER.
+        EPICOLLECT5: The section EPICOLLECT5.
+        AGOUTI: The section AGOUTI.
+        EPICOLLECTCSV: The section EPICOLLECTCSV.
+        DATA: The section DATA.
+        VALIDATION: The section VALIDATION.
+        POSTVALIDATION: The section POSTVALIDATION.
+        PREPROCESSING: The section PREPROCESSING.
+        FIELDWORK: The section FIELDWORK.
+        FIELDLOG: The section FIELDLOG.
+    """
     GENERAL: dict[str, Any] | None = None
     TRAPPER: dict[str, Any] | None = None
     EPICOLLECT5: dict[str, Any] | None = None
@@ -155,15 +308,27 @@ class SaveSettingsAnswer(Answer):
 
 
 class OpenConfigFolderAnswer(Answer):
-    """What POST /api/settings/configs/{config_id}/open-folder answers."""
+    """What ``POST /api/settings/configs/{config_id}/open-folder`` answers.
+
+    Attributes:
+        ok: Whether the folder was opened.
+    """
     ok: bool | None = None
 
 
 class SetDataDirAnswer(Answer):
-    """What PUT /api/settings/data-dir answers."""
+    """What ``PUT /api/settings/data-dir`` answers.
+
+    Attributes:
+        dir: The data folder now.
+    """
     dir: str | None = None
 
 
 class SetShowWelcomeAnswer(Answer):
-    """What PUT /api/settings/show-welcome answers."""
+    """What ``PUT /api/settings/show-welcome`` answers.
+
+    Attributes:
+        show_welcome: Whether the welcome page is shown.
+    """
     show_welcome: bool | None = None

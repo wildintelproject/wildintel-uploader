@@ -13,20 +13,37 @@ from wildintel_uploader.shared import storage
 
 
 class UploadFailures:
-    """Those of the research projects of a collections folder (`root`, asked each time); the catalog of it says which research projects are kept."""
+    """The uploads that were tried and failed, of the research projects of a collections folder — one record for each deployment and destination: an
+    upload is planned until it is done, and a failed one is tried again.
+
+    Args:
+        root: The collections folder, asked each time.
+        catalog_of: The catalog of a collections folder: which research projects are kept.
+    """
 
     def __init__(self, root: Callable[[], Path], catalog_of: Callable[[Path], CatalogProjects]) -> None:
         self._root, self._catalog_of = root, catalog_of
 
     def of(self, research_project_id: str) -> list[dict]:
-        """{"deployment_id", "destination", "note", "at"} for each upload that was tried and failed."""
+        """The uploads of a research project that were tried and failed.
+
+        Args:
+            project: The research project.
+
+        Returns:
+            ``[{"deployment_id", "destination", "note", "at"}, …]``.
+        """
         return storage.open_store(self._root()).read_records(research_project_id, "upload_failures")
 
     def note(self, research_project_id: str, deployment_id: str, destination: str, note: str | None) -> None:
-        """Keeps that the upload of a deployment to a destination failed, with why — or, with no note, takes the failure away.
+        """Keeps that the upload of a deployment to a destination failed, with why — or, with no note, takes it away: it worked.
 
-        Raises:
-            storage.StorageError: the research project isn't there."""
+        Args:
+            project: The research project.
+            deployment_id: The deployment.
+            destination: Where it was sent.
+            note: Why it failed; None when it worked.
+        """
         root = self._root()
         try:
             self._catalog_of(root).require_project(research_project_id)

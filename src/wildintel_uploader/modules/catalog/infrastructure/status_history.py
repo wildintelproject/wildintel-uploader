@@ -22,21 +22,44 @@ _rebuilding = threading.Lock()
 
 
 class KeptStatusHistory(StatusHistory):
-    """The history of the research projects of a collections folder; `repository` is where their records are kept, `visits` the visits of that
-    folder as they are kept (infrastructure.visits.VisitsAsKept)."""
+    """The history of the states of the research projects of a collections folder, kept in the ``status_history`` of each (StatusHistory).
+
+    Args:
+        collections_dir: The collections folder.
+        repository: Where the records of the catalog are kept.
+        visits: The visits of that folder as they are kept.
+    """
 
     def __init__(self, collections_dir: Path, repository: Callable[[], CatalogRepository], visits: Callable[[], VisitsAsKept]) -> None:
         self._root, self._repository, self._visits = collections_dir, repository, visits
 
     def _store(self) -> storage.ProjectStore:
+        """The records of the collections folder.
+
+        Returns:
+            The store.
+        """
         return storage.open_store(self._root)
 
     def checkpoint(self, project: str) -> Callable[[], None]:
+        """See StatusHistory.checkpoint."""
         return storage.checkpoint(self._store, project, ["status_history"])
 
     def record_changes(self, project: str, kind: str, before: list[dict], after: list[dict], name_of: Callable[[dict], str],
                        match: Callable[[dict, list[dict]], dict | None]) -> int:
-        """Writes a line for each of `after` whose status is not the one it had in `before`; says how many."""
+        """Writes a line for each record whose status is not the one it had (domain.history.changed_lines).
+
+        Args:
+            project: The research project.
+            kind: ``"locations"``, ``"cameras"`` or ``"sd_cards"``.
+            before: The records as they were.
+            after: The records as they are.
+            name_of: The name of a record, as the history says it.
+            match: Finds a record in ``before``; None when it is new.
+
+        Returns:
+            How many lines were written.
+        """
         lines = history.changed_lines(kind, before, after, name_of, match, audit.now())
         if lines:
             store = self._store()
@@ -44,17 +67,18 @@ class KeptStatusHistory(StatusHistory):
         return len(lines)
 
     def record_location(self, project: str, before: Location | None, after: Location) -> None:
+        """See StatusHistory.record_location."""
         self.record_changes(project, "locations", [location_to_record(before)] if before else [], [location_to_record(after)],
                             lambda record: str(record["location_id"]), (lambda item, old: old[0]) if before else (lambda item, old: None))
 
     def record_equipment(self, project: str, kind: str, before: list, after: list) -> None:
+        """See StatusHistory.record_equipment."""
         self.record_changes(project, kind, [equipment_to_record(i, kind) for i in before], [equipment_to_record(i, kind) for i in after],
                             lambda r: str(r.get("label") or r.get("camera_id") or ""),
                             lambda item, old: next((r for r in old if r.get("id") and r.get("id") == item.get("id")), None))
 
     def lines(self, project: str, kind: str | None = None, name: str | None = None) -> list[dict[str, Any]]:
-        """The lines of the history, the oldest first, of a kind and of one of them when they are given (the name is found ignoring case). A
-        research project that has no history yet has it rebuilt from its visits first."""
+        """See StatusHistory.lines: the name is found ignoring case; a research project with no history yet has it rebuilt from its visits first."""
         store = self._store()
         if not store.has_records(project, "status_history"):
             self.rebuild(project, only_if_missing=True)
@@ -62,9 +86,18 @@ class KeptStatusHistory(StatusHistory):
                 if (kind is None or line.get("kind") == kind) and (name is None or str(line.get("name", "")).lower() == name.lower())]
 
     def rebuild(self, project: str, only_if_missing: bool = False) -> int:
-        """Adds to the history what the visits kept say and it lacks — marked `reconstructed` —: nothing of it is overwritten nor deleted, and a
-        line it already has is not written again, so it can be done again. The history is written even when there is nothing to add, so the first
-        time is done once. `only_if_missing` does nothing when there is one. Says how many lines it added."""
+        """Adds to the history what the visits kept say and it lacks — marked ``reconstructed`` (see StatusHistory.rebuild).
+
+        Nothing of it is overwritten nor deleted, and a line it has already is not written again, so it can be done again. The history is written even
+        when there is nothing to add, so the first time is done once. Only one runs at a time.
+
+        Args:
+            project: The research project.
+            only_if_missing: Whether nothing is done when it has a history already.
+
+        Returns:
+            How many lines were added.
+        """
         store = self._store()
         with _rebuilding:
             if only_if_missing and store.has_records(project, "status_history"):

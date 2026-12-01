@@ -26,26 +26,70 @@ _saving_guard = threading.Lock()
 
 
 def save_lock(project: str) -> threading.Lock:
+    """The lock of the saves of a research project: one save at a time — two saves of the same file, run together, would each keep what the other is
+    keeping.
+
+    Args:
+        project: The research project, in any case.
+
+    Returns:
+        Its lock, the same each time.
+    """
     with _saving_guard:
         return _saving.setdefault(project.lower(), threading.Lock())
 
 
 def _location_of(locations: list[Location], location_id) -> Location | None:
+    """A location, by its id, ignoring case.
+
+    Args:
+        locations: The locations.
+        location_id: The id.
+
+    Returns:
+        The location, or None.
+    """
     return next((loc for loc in locations if str(loc.get("location_id", "")).lower() == str(location_id or "").lower()), None)
 
 
 def _zones(locations: list[Location]) -> dict[str, str | None]:
+    """The timezone of each location.
+
+    Args:
+        locations: The locations.
+
+    Returns:
+        ``{location in lower case: timezone or None}``.
+    """
     return {str(loc.get("location_id", "")).lower(): loc.get("timezone") for loc in locations}
 
 
 def _wall_clock(visit: Visit) -> str:
-    """The day and the time of a visit on the wall clock of its location (2026-09-14T08:30:00) — what the visit says, not the instant."""
+    """The day and the time of a visit on the wall clock of its location — what the visit says, not the instant.
+
+    Args:
+        visit: The visit, told.
+
+    Returns:
+        ``YYYY-MM-DDThh:mm:ss``.
+    """
     return f"{visit.get('date')}T{visit.get('time')}"
 
 
 def with_location_coordinates(text: str) -> str:
-    """The CSV of the visits of Epicollect5 with two columns more, the coordinates of the location: the form says only the place of the visit, which
-    a new location takes."""
+    r"""The CSV of the visits of Epicollect5 with two columns more, the coordinates of the location: the form says only the place of the visit, which a
+    new location takes.
+
+    Args:
+        text: The CSV.
+
+    Returns:
+        The CSV, with ``location_latitude`` and ``location_longitude``.
+
+    Examples:
+        >>> with_location_coordinates("a,latitude,longitude\n1,37.0,-6.4\n").splitlines()[1]
+        '1,37.0,-6.4,37.0,-6.4'
+    """
     rows = list(csv.DictReader(io.StringIO(text)))
     if not rows:
         return text
@@ -62,6 +106,21 @@ T = TypeVar("T")
 
 
 class VisitsUseCases(VisitsService):
+    """The visits (VisitsService): kept, saved and edited by hand, read from files and sources, their revisions, the deployments they say and their
+    book — every save all or nothing, and one at a time for a research project.
+
+    Args:
+        repository: Where the visits are kept.
+        catalog: The catalog, as the visits see it.
+        deployments: The folders of the collections.
+        file: A file of visits, as text.
+        sources: Where the visits come from (modules.sources).
+        uploads: Where the deployments were uploaded.
+        reports: Where the report of an import is kept.
+        history: Why the states change, for the history of the catalog.
+        settings: The section FIELDLOG in use.
+        clock: The day.
+    """
     def __init__(self, repository: VisitRepository, catalog: VisitCatalog, *, deployments: VisitDeployments, file: VisitFile, sources: SourcesVisits,
                  uploads: Uploads, reports: VisitReports, history: StateHistory, settings: VisitSettings, clock: Clock) -> None:
         self._visits, self._catalog, self._deployments, self._file, self._sources = repository, catalog, deployments, VisitFiles(file), sources
@@ -70,17 +129,45 @@ class VisitsUseCases(VisitsService):
     # ── what the visits kept do ──
 
     def _cameras(self, project: str) -> list[Camera]:
+        """The cameras of a research project.
+
+        Args:
+            project: The research project.
+
+        Returns:
+            Them.
+        """
         return cast(list[Camera], self._catalog.equipment(project, "cameras"))
 
     def _cards(self, project: str) -> list[SdCard]:
+        """The SD cards of a research project.
+
+        Args:
+            project: The research project.
+
+        Returns:
+            Them.
+        """
         return cast(list[SdCard], self._catalog.equipment(project, "sd_cards"))
 
     def _refresh_states(self, project: str) -> None:
-        """A visit that left a camera is collected once a later one took its card, and the one just added has its own."""
+        """Writes the state of the visits again: a visit that left a camera is collected once a later one took its card, and one just added has its own.
+
+        Args:
+            project: The research project.
+        """
         self._visits.write_states(project, visit_deployments.visit_states(self._visits.list(project), self._settings.keep_seconds()))
 
     def _make_folders(self, project: str, new: list[Visit]) -> dict:
-        """The folders of the collections the new visits change — made when a visit is registered, not when its deployment is imported."""
+        """Makes the folders of the collections some new visits change — made when a visit is registered, not when its deployment is imported.
+
+        Args:
+            project: The research project.
+            new: The new visits.
+
+        Returns:
+            ``{"collections": [the folders made]}``.
+        """
         if not new:
             return {"collections": []}
         self._catalog.require_project(project)
@@ -97,7 +184,15 @@ class VisitsUseCases(VisitsService):
         return {"collections": made}
 
     def _archive_locations(self, project: str, new: list[Visit]) -> list[str]:
-        """The locations that the visits with an Archive action give up: archived from the day of the visit, with a note that says which visit did it."""
+        """Archives the locations the visits with an Archive action give up: from the day of the visit, with a note that says which visit did it.
+
+        Args:
+            project: The research project.
+            new: The new visits.
+
+        Returns:
+            The locations archived.
+        """
         done = []
         for v in new:
             if "Archive" not in (v.get("actions") or []):
@@ -112,8 +207,14 @@ class VisitsUseCases(VisitsService):
         return done
 
     def _apply_to_entities(self, project: str, new: list[Visit], before: list[Visit]) -> None:
-        """What the visits just kept do to the locations, the cameras and the SD cards (rules.entity_changes): in the field, back to ready, or archived
-        when stolen. What is archived is for good, and is never changed; what the research project does not keep is left alone."""
+        """Does what the visits just kept do to the locations, the cameras and the SD cards (rules.entity_changes): in the field, back to ready, or
+        archived when stolen. What is archived is for good, and never changed; what the research project does not keep is left alone.
+
+        Args:
+            project: The research project.
+            new: The visits just kept.
+            before: The visits kept before them.
+        """
         history = list(before)
         changes: list[tuple[Visit, dict]] = []
         for visit in sorted(new, key=rules.visit_stamp):
@@ -151,8 +252,17 @@ class VisitsUseCases(VisitsService):
                     self._catalog.keep_equipment(project, kind, items)
 
     def _not_entities(self, project: str, old: Visit | None, visit: Visit) -> list[str]:
-        """What a visit says that is not an entity: a camera or an SD card that is not one of the research project's, a trapper that is not one. Only
-        what changed from `old` is said — what the visit already had stays, as it may have been kept without being listed."""
+        """What a visit says that is not an entity: a camera or an SD card that is not one of the research project's, a person that is not one. Only what
+        changed from ``old`` is said — what the visit had already stays, as it may have been kept without being listed.
+
+        Args:
+            project: The research project.
+            old: The visit as it was, or None.
+            visit: The visit as it is.
+
+        Returns:
+            Why not, for the person; none when it says only entities.
+        """
         reasons = []
         cameras = {str(x) for c in self._catalog.equipment(project, "cameras") if c.get("status") != "planned" for x in (c.get("camera_id"), c.get("label")) if x}
         cards = {str(c.get("label")) for c in self._catalog.equipment(project, "sd_cards") if c.get("status") != "planned"}
@@ -170,18 +280,23 @@ class VisitsUseCases(VisitsService):
     # ── one visit ──
 
     def visits(self, project: str, location_id: str | None = None) -> list[Visit]:
+        """See VisitsKept.visits."""
         return self._visits.list(project, location_id)
 
     def unknown(self, project: str) -> list[UnknownVisit]:
+        """See VisitsKept.unknown."""
         return self._visits.unknown(project)
 
     def kept_count(self, project: str) -> int:
+        """See VisitsKept.kept_count."""
         return self._visits.kept_count(project)
 
     def replace_all(self, project: str, visits: list[Visit]) -> None:
+        """See VisitsKept.replace_all."""
         self._visits.replace_all(project, visits)
 
     def save(self, project: str, visit: Visit) -> SavedVisit:
+        """See VisitsByHand.save."""
         self._catalog.require_project(project, active=True)
         visit = cast(Visit, dict(visit))
         locations = self._catalog.locations(project)
@@ -207,6 +322,7 @@ class VisitsUseCases(VisitsService):
         return self._all_or_nothing(project, write)
 
     def update(self, project: str, location_id: str, session: str, visit: Visit) -> SavedVisit:
+        """See VisitsByHand.update."""
         self._catalog.require_project(project)
         kept_visits = self._visits.list(project)
         old = next((v for v in kept_visits if v["location_id"].lower() == location_id.lower() and str(v.get("session") or "").upper() == session.upper()), None)
@@ -236,8 +352,9 @@ class VisitsUseCases(VisitsService):
     # ── the revisions ──
 
     def create_revision(self, project: str) -> dict:
-        """A revision is one trip to every location, so the one before has to be finished for visits to be made in the new one: when it is not, the
-        answer says which locations are still to be visited in it (`previous`). A revision planned with no visit yet is the last."""
+        """See VisitsRevisions.create_revision: a revision is one trip to every location, so the one before has to be finished for visits to be made in
+        the new one — when it is not, ``previous`` says which locations are still to be visited in it. A revision planned with no visit yet is the last.
+        """
         self._catalog.require_project(project, active=True)
         visits, locations = self._visits.list(project), self._catalog.locations(project)
         unknown, planned = self._visits.unknown(project), self._visits.planned_revisions(project)
@@ -258,6 +375,7 @@ class VisitsUseCases(VisitsService):
         return {"session": session, "planned": sorted(sites, key=str.lower), "previous": previous}
 
     def mark_not_visited(self, project: str, session: str) -> dict:
+        """See VisitsRevisions.mark_not_visited."""
         self._catalog.require_project(project)
         locations, kept = self._catalog.locations(project), self._visits.list(project)
         number = int(session[1:])
@@ -273,7 +391,7 @@ class VisitsUseCases(VisitsService):
     # ── a file of visits ──
 
     def import_file(self, options: ImportOptions) -> dict:
-        """Only one save at a time for a research project: another one is refused while it runs."""
+        """See VisitsFiles.import_file: only one save at a time for a research project — another one is refused while it runs."""
         if not options.save:
             return self._import(options)
         lock = save_lock(options.research_project_id)
@@ -285,7 +403,17 @@ class VisitsUseCases(VisitsService):
             lock.release()
 
     def _source_rows(self, options: ImportOptions) -> tuple[str, str, dict | None, str]:
-        """The text to read, its format, its mapping and where the time of a visit comes from — the rows of a source, when the file is one."""
+        """What an import reads: the text, its format, its mapping and where the time of a visit comes from — the rows of a source, when the file is one.
+
+        Args:
+            options: How the file is read.
+
+        Returns:
+            ``(text, format, mapping, time_source)``.
+
+        Raises:
+            VisitsFailed: The source can't give them.
+        """
         text, fmt, mapping, time_source = options.csv, options.format, options.mapping, self._settings.time_source()
         if fmt in ("epicollect-api", "epicollect-csv"):
             try:
@@ -301,6 +429,14 @@ class VisitsUseCases(VisitsService):
         return text, fmt, mapping, time_source
 
     def _import(self, options: ImportOptions) -> dict:
+        """An import (see ``import_file``), once its lock is taken: the file read, and what can be kept kept when asked.
+
+        Args:
+            options: How the file is read, and whether it is kept.
+
+        Returns:
+            What ``import_file`` gives.
+        """
         project = options.research_project_id
         if options.save:
             self._catalog.require_project(project, active=True)
@@ -330,14 +466,33 @@ class VisitsUseCases(VisitsService):
         return {**result, "visits": visits, "saved": saved, "collection_folders": collection_folders, "report": report}
 
     def _keep(self, project: str, result: dict, kept: list[Visit], cameras: list[Camera], cards: list[SdCard]) -> tuple[int, dict, str | None]:
-        """All or nothing, as the file is (#206): a save is many writes — the catalog's, then the visits' —, and if one fails what the others wrote is
-        put back as it was, so the research project is never left half imported; the error is told as it came."""
+        """Keeps what a file gives — all or nothing, as the file is (#206): if a write fails, what the others wrote is put back as it was, so the research
+        project is never left half imported; the error is told as it came.
+
+        Args:
+            project: The research project.
+            result: What the reading of the file gave.
+            kept: The visits kept before.
+            cameras: The cameras of the research project.
+            cards: Its SD cards.
+
+        Returns:
+            ``(how many visits were kept, the folders made, the id of the report)``.
+        """
         return self._all_or_nothing(project, lambda: self._write(project, result, kept, cameras, cards))
 
     def _all_or_nothing(self, project: str, write: Callable[[], T]) -> T:
-        """`write` — the many writes of saving a visit or a file of them: the catalog's, then the visits' — whole or not at all: if one fails, what
-        the others wrote is put back as it was (the checkpoints of the catalog and of the visits), and the error is told as it came. A folder of a
-        collection made before the failure stays: it is empty, and the next save finds it there."""
+        """Does the many writes of saving a visit or a file of them — the catalog's, then the visits' — whole or not at all: if one fails, what the others
+        wrote is put back as it was (the checkpoints of the catalog and of the visits), and the error is told as it came. A folder of a collection made
+        before the failure stays: it is empty, and the next save finds it there.
+
+        Args:
+            project: The research project.
+            write: The writes.
+
+        Returns:
+            What they give.
+        """
         put_back = [self._catalog.checkpoint(project), self._visits.checkpoint(project)]
         try:
             return write()
@@ -350,7 +505,18 @@ class VisitsUseCases(VisitsService):
             raise
 
     def _write(self, project: str, result: dict, kept: list[Visit], cameras: list[Camera], cards: list[SdCard]) -> tuple[int, dict, str | None]:
-        """What the visits need is created first — the trappers who went, their locations, cameras and SD cards —, then the visits."""
+        """The writes of an import: what the visits need is created first — the people who went, their locations, cameras and SD cards —, then the visits.
+
+        Args:
+            project: The research project.
+            result: What the reading of the file gave.
+            kept: The visits kept before.
+            cameras: The cameras of the research project.
+            cards: Its SD cards.
+
+        Returns:
+            ``(how many visits were kept, the folders made, the id of the report)``.
+        """
         if result["create"]["trappers"]:
             self._catalog.add_trappers(result["create"]["trappers"])
         for location in result["create"]["locations"]:
@@ -375,12 +541,14 @@ class VisitsUseCases(VisitsService):
         return saved, folders, self._reports.import_report(project, result, saved)
 
     def export_file(self, project: str, location_id: str | None = None) -> dict:
+        """See VisitsFiles.export_file."""
         visits = self._visits.list(project)
         if location_id:
             visits = [v for v in visits if str(v.get("location_id", "")).lower() == location_id.lower()]
         return {"csv": self._file.export(visits), "filename": f"{project}_visits.csv", "count": len(visits)}
 
     def epicollect_download(self) -> dict:
+        """See VisitsFiles.epicollect_download."""
         try:
             text = self._sources.visits("epicollect-api").csv
         except SourceError as exc:
@@ -388,6 +556,7 @@ class VisitsUseCases(VisitsService):
         return {"csv": text, "count": max(text.count("\n") - 1, 0)}
 
     def file_columns(self, text: str) -> dict:
+        """See VisitsFiles.file_columns."""
         form = self._sources.form_columns(text)
         return {**self._file.columns(text), "kind": "form" if form else "other", "form_columns": form,
                 "form_error": None if form else self._sources.form_error(text)}
@@ -395,6 +564,7 @@ class VisitsUseCases(VisitsService):
     # ── the deployments the visits say ──
 
     def closed(self, project: str) -> list[ClosedDeployment]:
+        """See VisitsAndDeployments.closed."""
         closed = self._visits.closed(project)
         # each visit is told on the wall clock of its location: the timezone of the location goes with it
         zones = _zones(self._catalog.locations(project, include_deleted=True))
@@ -405,11 +575,13 @@ class VisitsUseCases(VisitsService):
                  "details": visit_deployments.merged_details(c["visit"], c["end"])} for c in closed]
 
     def link(self, project: str, location_id: str, date: str, time: str, deployment_id: str) -> Visit:
+        """See VisitsAndDeployments.link."""
         linked = self._visits.link(project, location_id, date, time, deployment_id)
         self._refresh_states(project)
         return linked
 
     def deployments(self, project: str, location_id: str | None = None) -> list[dict]:
+        """See VisitsAndDeployments.deployments."""
         self._catalog.require_project(project)
         found = visit_deployments.deployments(self._visits.list(project, location_id), self._settings.keep_seconds())
         zones = _zones(self._catalog.locations(project, include_deleted=True))
@@ -430,6 +602,7 @@ class VisitsUseCases(VisitsService):
         return results
 
     def book(self, project: str, location_id: str | None = None) -> list[dict]:
+        """See VisitsBook.book."""
         self._catalog.require_project(project)
         self._refresh_states(project)  # what was kept before the states were is given its own
         visits = self._visits.list(project, location_id)
@@ -443,6 +616,7 @@ class VisitsUseCases(VisitsService):
         return book
 
     def has_deployment(self, project: str, deployment_id: str) -> bool:
+        """See VisitsAndDeployments.has_deployment."""
         visits = self._visits.list(project)
         if any(v.get("deployment_id") == deployment_id for v in visits):
             return True

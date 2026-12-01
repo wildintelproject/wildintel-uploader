@@ -21,6 +21,18 @@ from wildintel_uploader.shared import ids
 
 
 class CatalogUseCases(CatalogService):
+    """The catalog (CatalogService), over its ports.
+
+    Args:
+        repository: Where the records are kept.
+        folders: The folders of the research projects.
+        legacy_trappers: The people versions before kept in the settings.
+        visits: What the visits say.
+        status_history: Where the changes of status are written down.
+        clock: The instant and the day.
+        legacy_fieldwork: The cameras, SD cards and roles versions before kept in the settings; None when there are none to take.
+        new_id: Makes a new id.
+    """
     def __init__(self, repository: CatalogRepository, *, folders: ProjectFolders, legacy_trappers: LegacyTrappers, visits: VisitHistory,
                  status_history: StatusHistory, clock: Clock, legacy_fieldwork: LegacyFieldwork | None = None, new_id: Callable[[], str] = ids.new_id) -> None:
         self.repository, self.folders, self.legacy_trappers, self.visits, self._history = repository, folders, legacy_trappers, visits, status_history
@@ -29,7 +41,12 @@ class CatalogUseCases(CatalogService):
     # ── the people ──
 
     def _all_trappers(self) -> list[Trapper]:
-        """All the people kept — the first time, the ones versions before left in the settings come into the catalog."""
+        """All the people kept — the first time, those versions before left in the settings come into the catalog, with the ids they had: the roles and
+        the visits point to them.
+
+        Returns:
+            The people, the removed ones too.
+        """
         kept = self.repository.read_trappers()
         if kept:
             return kept
@@ -41,16 +58,19 @@ class CatalogUseCases(CatalogService):
 
 
     def trappers(self, include_deleted: bool = False) -> list[Trapper]:
+        """See CatalogPeople.trappers."""
         everyone = self._all_trappers()
         return everyone if include_deleted else [t for t in everyone if not t.deleted]
 
     def save_trappers(self, trappers: list[Trapper]) -> list[Trapper]:
+        """See CatalogPeople.save_trappers."""
         wanted = rules.checked_trappers(trappers)
         kept = rules.saved_trappers(self._all_trappers(), wanted, self.clock.now(), self.new_id)
         self.repository.write_trappers(kept)
         return [t for t in kept if not t.deleted]
 
     def add_trappers(self, trappers: list[Trapper]) -> AddedTrappers:
+        """See CatalogPeople.add_trappers: those added are active."""
         alive = self.trappers()
         taken = {t.username.lower() for t in alive}
         added, skipped, new = [], [], []
@@ -68,11 +88,22 @@ class CatalogUseCases(CatalogService):
     # ── the research projects ──
 
     def projects(self, include_deleted: bool = False) -> list[ResearchProject]:
+        """See CatalogProjects.projects."""
         kept = self.repository.read_projects()
         return kept if include_deleted else [p for p in kept if not p.deleted]
 
     def _kept(self, acronym: str) -> ResearchProject:
-        """The research project kept by that acronym — whatever its case — and not removed. UnknownProject."""
+        """The research project kept by an acronym — whatever its case — and not removed.
+
+        Args:
+            acronym: Its acronym.
+
+        Returns:
+            The research project.
+
+        Raises:
+            UnknownProject: It is not kept, or was removed.
+        """
         project = self.repository.read_project(acronym)
         if project is None:
             project = next((p for p in self.repository.read_projects() if p.acronym.lower() == acronym.lower()), None)
@@ -81,9 +112,11 @@ class CatalogUseCases(CatalogService):
         return project
 
     def project(self, acronym: str) -> ResearchProject:
+        """See CatalogProjects.project."""
         return self._kept(acronym)
 
     def add_project(self, project: ResearchProject) -> ResearchProject:
+        """See CatalogProjects.add_project."""
         before = self.repository.read_project(project.acronym)
         if before is not None and not before.deleted:
             raise ProjectExists(project.acronym)
@@ -96,6 +129,7 @@ class CatalogUseCases(CatalogService):
         return kept
 
     def update_project(self, acronym: str, changes: Mapping[str, Any]) -> ResearchProject:
+        """See CatalogProjects.update_project."""
         project = self._kept(acronym)
         if project.status == "archived":
             raise ProjectArchived(acronym)
@@ -107,6 +141,7 @@ class CatalogUseCases(CatalogService):
         return kept
 
     def delete_project(self, acronym: str) -> None:
+        """See CatalogProjects.delete_project."""
         project = self._kept(acronym)
         if project.status == "archived":
             raise ProjectArchived(acronym)
@@ -116,6 +151,7 @@ class CatalogUseCases(CatalogService):
         self.repository.save_project(rules.removed(project, self.clock.now()))
 
     def require_project(self, acronym: str, *, active: bool = False, modifiable: bool = False) -> ResearchProject:
+        """See CatalogProjects.require_project."""
         project = self._kept(acronym)
         if active and project.status != "active":
             raise ProjectNotActive(acronym, project.status)
@@ -126,20 +162,40 @@ class CatalogUseCases(CatalogService):
     # ── the locations ──
 
     def _require_modifiable(self, acronym: str) -> None:
-        """An archived research project can't be modified — nor its locations. One that is not kept is not refused here: it has no locations."""
+        """Checks that a research project can be modified — nor can its locations, when it is archived. One that is not kept is not refused here: it has
+        no locations.
+
+        Args:
+            acronym: Its acronym.
+
+        Raises:
+            ProjectArchived: It is archived.
+        """
         project = self.repository.read_project(acronym) or next((p for p in self.repository.read_projects() if p.acronym.lower() == acronym.lower()), None)
         if project is not None and project.status == "archived":
             raise ProjectArchived(acronym)
 
     @staticmethod
     def _index(locations: list[Location], location_id: str, deleted: bool = False) -> int | None:
+        """Where a location is in a list.
+
+        Args:
+            locations: The locations.
+            location_id: Its id, in any case.
+            deleted: Whether the one looked for is removed.
+
+        Returns:
+            Its index; None when it is not there.
+        """
         return next((i for i, loc in enumerate(locations) if loc.location_id.lower() == location_id.lower() and loc.deleted == deleted), None)
 
     def locations(self, project: str, include_deleted: bool = False) -> list[Location]:
+        """See CatalogLocations.locations."""
         kept = self.repository.read_locations(project)
         return kept if include_deleted else [loc for loc in kept if not loc.deleted]
 
     def location(self, project: str, location_id: str) -> Location:
+        """See CatalogLocations.location."""
         locations = self.repository.read_locations(project)
         index = self._index(locations, location_id)
         if index is None:
@@ -147,6 +203,7 @@ class CatalogUseCases(CatalogService):
         return locations[index]
 
     def add_location(self, project: str, location: Location, *, by_hand: bool = False) -> Location:
+        """See CatalogLocations.add_location."""
         self._require_modifiable(project)
         self.require_project(project)
         if by_hand and location.status not in ("pending", "planned"):
@@ -166,6 +223,9 @@ class CatalogUseCases(CatalogService):
         return kept
 
     def update_location(self, project: str, location_id: str, changes: Mapping[str, Any], *, by_visit: bool = False) -> Location:
+        """See CatalogLocations.update_location: a timezone or a summer time that says the same as it did is not a change (UTC has no summer time: what it
+        says of it does not count).
+        """
         self._require_modifiable(project)
         locations = self.repository.read_locations(project)
         index = self._index(locations, location_id)
@@ -197,6 +257,7 @@ class CatalogUseCases(CatalogService):
         return kept
 
     def delete_location(self, project: str, location_id: str) -> None:
+        """See CatalogLocations.delete_location."""
         self._require_modifiable(project)
         locations = self.repository.read_locations(project)
         index = self._index(locations, location_id)
@@ -211,6 +272,7 @@ class CatalogUseCases(CatalogService):
         self.repository.write_locations(project, locations)
 
     def location_time(self, project: str, location_id: str | None) -> dict[str, Any]:
+        """See CatalogLocations.location_time."""
         if not location_id:
             return {}
         found = next((loc for loc in self.repository.read_locations(project) if loc.location_id.lower() == location_id.lower()), None)
@@ -220,18 +282,32 @@ class CatalogUseCases(CatalogService):
 
     @staticmethod
     def _kind(kind: str) -> str:
+        """Checks a kind of equipment.
+
+        Args:
+            kind: ``"cameras"`` or ``"sd_cards"``.
+
+        Returns:
+            The same kind.
+
+        Raises:
+            CatalogError: It is not one of them.
+        """
         if kind not in EQUIPMENT_KINDS:
             raise CatalogError("kind", f"must be one of {', '.join(EQUIPMENT_KINDS)}")
         return kind
 
     def equipment(self, project: str, kind: str, include_deleted: bool = False) -> list[Equipment]:
+        """See CatalogEquipment.equipment."""
         kept = self.repository.read_equipment(project, self._kind(kind))
         return kept if include_deleted else [i for i in kept if not i.deleted]
 
     def all_equipment(self, kind: str) -> list[tuple[str, Equipment]]:
+        """See CatalogEquipment.all_equipment."""
         return [(p.acronym, item) for p in self.projects() for item in self.equipment(p.acronym, kind)]
 
     def save_equipment(self, project: str, kind: str, items: list[Equipment], *, by_hand: bool = False) -> list[Equipment]:
+        """See CatalogEquipment.save_equipment."""
         self._kind(kind)
         self._require_modifiable(project)
         self.require_project(project)
@@ -251,6 +327,7 @@ class CatalogUseCases(CatalogService):
         return [i for i in saved if not i.deleted]
 
     def camera(self, project: str | None, key: str | None):
+        """See CatalogEquipment.camera: a research project that can't be read has none."""
         if not project or not str(key or "").strip():
             return None
         try:
@@ -262,10 +339,18 @@ class CatalogUseCases(CatalogService):
                 or next((c for c in cameras if (c.camera_id or "").strip().casefold() == wanted), None))
 
     def _cameras(self, project: str) -> list[Camera]:
-        """The cameras of a research project — those of equipment(…, "cameras"), which are cameras."""
+        """The cameras of a research project.
+
+        Args:
+            project: The research project.
+
+        Returns:
+            Those of ``equipment(…, "cameras")``, which are cameras.
+        """
         return cast(list[Camera], self.equipment(project, "cameras"))
 
     def set_camera_identity(self, project: str, label: str, make: str | None, model: str | None):
+        """See CatalogEquipment.set_camera_identity."""
         cameras = self._cameras(project)
         record = next((c for c in cameras if c.label.strip() == label.strip()), None)
         if record is None:
@@ -275,6 +360,7 @@ class CatalogUseCases(CatalogService):
         return next(c for c in saved if c.audit.id == record.audit.id)
 
     def add_equipment(self, project: str, kind: str, items: list[Equipment]) -> AddedTrappers:
+        """See CatalogEquipment.add_equipment."""
         kept = self.equipment(project, kind)
         have = {i.label for i in kept}   # as written: 7b and 7B are two
         added, skipped, new = [], [], []
@@ -290,6 +376,7 @@ class CatalogUseCases(CatalogService):
         return AddedTrappers(added=added, skipped=skipped)
 
     def retire_equipment(self, project: str, kind: str, key: str, reason: str, day: str | None, note: str | None) -> bool:
+        """See CatalogEquipment.retire_equipment."""
         items = self.equipment(project, kind)
         wanted, retired = key.strip(), False   # as written: 7b and 7B are two
         out = []
@@ -305,14 +392,17 @@ class CatalogUseCases(CatalogService):
     # ── the roles ──
 
     def roles(self, project: str, include_deleted: bool = False) -> list[Role]:
+        """See CatalogRoles.roles."""
         people = {t.audit.id: t for t in self.trappers(include_deleted=True) if t.audit.id}
         told = [replace(r, trapper=people[r.trapper_ref].name) if r.trapper_ref in people else r for r in self.repository.read_roles(project)]
         return told if include_deleted else [r for r in told if not r.deleted]
 
     def all_roles(self) -> list[tuple[str, Role]]:
+        """See CatalogRoles.all_roles."""
         return [(p.acronym, role) for p in self.projects() for role in self.roles(p.acronym)]
 
     def add_roles(self, project: str, roles: list[tuple[str, str]]) -> list[tuple[str, str]]:
+        """See CatalogRoles.add_roles."""
         self.require_project(project)
         people = {t.name.strip().lower(): t.name for t in self.trappers()}
         kept = self.roles(project)
@@ -331,9 +421,18 @@ class CatalogUseCases(CatalogService):
 
     @staticmethod
     def _role_key(role: Role) -> tuple:
+        """How a role is known when it says no id: its trapper — by its id, else by its name in lower case — and the role.
+
+        Args:
+            role: The role.
+
+        Returns:
+            The key.
+        """
         return (role.trapper_ref or (role.trapper or "").strip().lower(), role.role or "contributor")
 
     def save_roles(self, project: str, roles: list[Role]) -> list[Role]:
+        """See CatalogRoles.save_roles."""
         self._require_modifiable(project)
         self.require_project(project)
         by_name = {t.name.strip().lower(): t for t in self.trappers(include_deleted=True)}
@@ -349,16 +448,19 @@ class CatalogUseCases(CatalogService):
     # ── the history of the states ──
 
     def status_history(self, project: str, kind: str | None = None, name: str | None = None) -> list[dict[str, Any]]:
+        """See CatalogHistory.status_history."""
         self.require_project(project)
         return self._history.lines(project, kind, name)
 
     def rebuild_status_history(self, project: str) -> int:
+        """See CatalogHistory.rebuild_status_history."""
         self.require_project(project)
         return self._history.rebuild(project)
 
     def checkpoint(self, project: str) -> Callable[[], None]:
         # the people versions before left in the settings are taken in first — taking them is for good, and putting the catalog back must not
         # leave them out of both
+        """See CatalogCheckpoints.checkpoint."""
         self._all_trappers()
         records, history = self.repository.checkpoint(project), self._history.checkpoint(project)
 
@@ -370,8 +472,9 @@ class CatalogUseCases(CatalogService):
     # ── the field work of the settings page ──
 
     def _adopt_legacy_fieldwork(self) -> None:
-        """What versions before left in the settings goes to its research project, when it is kept: what can't be moved — of a research project that
-        is not kept yet, or of none — stays there, to wait. Nothing is done once there is nothing left."""
+        """Takes what versions before left in the settings to its research project, when it is kept. What can't be moved — of a research project that is
+        not kept yet, or of none — stays there, to wait. Nothing is done once there is nothing left.
+        """
         if self.legacy_fieldwork is None:
             return
         known = {p.acronym.lower(): p.acronym for p in self.projects()}
@@ -397,6 +500,7 @@ class CatalogUseCases(CatalogService):
                 self.legacy_fieldwork.keep(kind, left)
 
     def fieldwork(self) -> Fieldwork:
+        """See CatalogFieldwork.fieldwork."""
         self._adopt_legacy_fieldwork()
         legacy = self.legacy_fieldwork
         return Fieldwork(
@@ -407,6 +511,7 @@ class CatalogUseCases(CatalogService):
         )
 
     def save_fieldwork(self, trappers, cameras, sd_cards, roles) -> Fieldwork:
+        """See CatalogFieldwork.save_fieldwork."""
         self.save_trappers(trappers)
         known = {p.acronym for p in self.projects()}
         left: dict[str, list] = {}

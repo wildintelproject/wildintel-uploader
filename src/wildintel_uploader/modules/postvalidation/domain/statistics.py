@@ -18,19 +18,46 @@ _DEPLOYMENT_RE = re.compile(r"^R(\d{4})-(.+)$")
 
 @dataclass(frozen=True)
 class DeploymentTimes:
-    """One deployment's images: how many there are, and when each dated one was taken."""
+    """The images of one deployment: how many there are, and when each dated one was taken.
+
+    Attributes:
+        image_count: How many images.
+        times: When each dated one was taken, in seconds since the epoch, sorted.
+
+    Examples:
+        >>> DeploymentTimes(4, [0, 10, 100, 105]).sequences(60)
+        [2, 2]
+    """
 
     image_count: int
     times: list[float]  # seconds since the epoch, sorted
 
     def sequences(self, gap_seconds: float) -> list[int]:
-        """The images in each sequence — a new one starts when the gap to the previous image is at least gap_seconds."""
+        """The images in each sequence.
+
+        Args:
+            gap_seconds: A new sequence starts when the gap to the image before is at least this.
+
+        Returns:
+            How many images each sequence has.
+        """
         return sequence_lengths(self.times, gap_seconds)
 
 
 def sequence_lengths(times: list[float], gap_seconds: float) -> list[int]:
-    """The number of images in each sequence of the (sorted) times. A gap of exactly
-    gap_seconds starts a new one: "at least X seconds"."""
+    """The number of images in each sequence of some times. A gap of exactly ``gap_seconds`` starts a new one: "at least X seconds".
+
+    Args:
+        times: The times, in seconds.
+        gap_seconds: The gap that starts a new sequence.
+
+    Returns:
+        How many images each sequence has.
+
+    Examples:
+        >>> sequence_lengths([0, 59, 119, 500], 60)   # 119 is exactly 60 after 59: a new sequence
+        [2, 1, 1]
+    """
     lengths: list[int] = []
     previous: float | None = None
     for t in sorted(times):
@@ -44,21 +71,60 @@ def sequence_lengths(times: list[float], gap_seconds: float) -> list[int]:
 
 @dataclass(frozen=True)
 class Revision:
-    """A previous revision of the location: its number, its deployment, and when its images were taken."""
+    """A previous revision of the location.
+
+    Attributes:
+        revision: Its number.
+        deployment_id: Its deployment.
+        times: When its images were taken.
+    """
     revision: int
     deployment_id: str
     times: DeploymentTimes
 
 
 def fmt(value: float) -> str:
+    """A number as it is said: whole without decimals, else with one.
+
+    Args:
+        value: The number.
+
+    Returns:
+        The text.
+
+    Examples:
+        >>> fmt(12.0), fmt(2.34)
+        ('12', '2.3')
+    """
     return f"{value:.1f}".rstrip("0").rstrip(".") if value != int(value) else str(int(value))
 
 
 def compare(value: float, previous: list[float], *, method: str, tolerance_percent: float, min_revisions: int) -> dict:
-    """Whether `value` is similar to the `previous` revisions' values, and why.
+    """Whether a value is similar to the values of the previous revisions, and why.
 
-    Returns {"ok", "skipped", "value", "reference", "lower", "upper", "previous"}: skipped
-    (and ok) when there aren't min_revisions previous values to go by.
+    Similar is within ``tolerance_percent`` of the reference — the median, the mean or the last of the previous values — or, with the ``range``
+    method, within the range they span, each end widened by the tolerance.
+
+    Args:
+        value: The value of this revision.
+        previous: The values of the previous revisions, oldest first.
+        method: ``median``, ``mean``, ``last`` or ``range``.
+        tolerance_percent: The tolerance, in percent.
+        min_revisions: How many previous values are needed to judge.
+
+    Returns:
+        ``{"ok", "skipped", "value", "reference", "lower", "upper", "previous"}`` — ``skipped`` (and ``ok``) when there are fewer than
+        ``min_revisions`` previous values.
+
+    Raises:
+        PostvalidationError: The method is not one.
+
+    Examples:
+        >>> r = compare(312, [1150, 1200, 1310], method="median", tolerance_percent=50, min_revisions=2)
+        >>> r["ok"], r["reference"], r["lower"], r["upper"]
+        (False, 1200, 600.0, 1800.0)
+        >>> compare(312, [1200], method="median", tolerance_percent=50, min_revisions=2)["skipped"]
+        True
     """
     if method not in METHODS:
         raise PostvalidationError(f"Unknown method '{method}' — use one of {', '.join(METHODS)}.")
@@ -78,6 +144,25 @@ def compare(value: float, previous: list[float], *, method: str, tolerance_perce
 
 
 def describe(label: str, unit: str, result: dict, *, method: str, tolerance_percent: float, min_revisions: int, location: str) -> str:
+    """What a statistical check says, for the page.
+
+    Args:
+        label: What it compares (``number of images``).
+        unit: Its unit, after the value.
+        result: What ``compare`` gave.
+        method: How it compared.
+        tolerance_percent: The tolerance, in percent.
+        min_revisions: How many previous revisions are needed.
+        location: The location, to say it.
+
+    Returns:
+        The sentence.
+
+    Examples:
+        >>> describe("number of images", "", compare(312, [1150, 1200, 1310], method="median", tolerance_percent=50, min_revisions=2),
+        ...          method="median", tolerance_percent=50, min_revisions=2, location="DONA_01")
+        'The number of images (312) is not similar to the median of the 3 previous revision(s) of DONA_01 (allowed 600–1800, ±50%).'
+    """
     if result["skipped"]:
         return (f"Not enough history to judge the {label}: {result['previous']} previous revision(s) of {location} found, "
                 f"{max(min_revisions, 1)} needed.")
@@ -94,6 +179,19 @@ UNITS = {"image_count": "", "sequence_count": "", "sequence_length": " images pe
 
 
 def metrics(times: DeploymentTimes, gap_seconds: float) -> dict[str, float]:
+    """What the statistical checks compare of a deployment.
+
+    Args:
+        times: Its images.
+        gap_seconds: The gap that starts a new sequence.
+
+    Returns:
+        ``{"image_count", "sequence_count", "sequence_length"}`` — the last, the mean number of images per sequence.
+
+    Examples:
+        >>> metrics(DeploymentTimes(4, [0, 10, 100, 105]), 60)
+        {'image_count': 4.0, 'sequence_count': 2.0, 'sequence_length': 2.0}
+    """
     lengths = times.sequences(gap_seconds)
     return {
         "image_count": float(times.image_count),
@@ -104,8 +202,21 @@ def metrics(times: DeploymentTimes, gap_seconds: float) -> dict[str, float]:
 
 def judge(current: DeploymentTimes, previous: list[Revision], deployment_id: str, checks: frozenset[str], *, sequence_gap_seconds: float,
           min_revisions: int, method: str, tolerances: dict[str, float]) -> dict[str, dict]:
-    """The statistical checks asked for, by name — each as compare() gives it plus "message" and "history" (the value in each previous revision
-    that has images)."""
+    """The statistical checks asked for — each as ``compare`` gives it, with what it says and the history.
+
+    Args:
+        current: The images of this revision.
+        previous: The previous revisions of the location; those with no images are left out.
+        deployment_id: The deployment, to say its location.
+        checks: The checks asked for: of ``image_count``, ``sequence_count``, ``sequence_length``.
+        sequence_gap_seconds: The gap that starts a new sequence.
+        min_revisions: How many previous revisions are needed.
+        method: How to compare.
+        tolerances: The tolerance of each check, in percent.
+
+    Returns:
+        ``{check: {… what compare gives, "message", "history": [{"revision", "deployment_id", "value"}]}}``; empty when none is asked.
+    """
     wanted = [c for c in STATISTIC_CHECKS if c in checks]
     if not wanted:
         return {}

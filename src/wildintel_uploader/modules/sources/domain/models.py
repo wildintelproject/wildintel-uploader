@@ -12,12 +12,24 @@ FEATURE_TYPES = frozenset({"roadPaved", "roadDirt", "trailHiking", "trailGame", 
 
 
 class SourceError(Exception):
-    """Something the user can act on: no project set, the project is private and the client is wrong, the server is unreachable, a file that is
-    not the form of a visit."""
+    """Something the person can act on: no project set, the project is private and the client is wrong, the server is unreachable, a file that is not
+    the form of a visit. Its message says what.
+    """
 
 
 class Unreachable(SourceError):
-    """Epicollect5 could not be reached — the network, or an answer that is not JSON —: `detail` says what happened."""
+    """Epicollect5 could not be reached — the network, or an answer that is not JSON.
+
+    Args:
+        detail: What happened.
+
+    Attributes:
+        detail: The same.
+
+    Examples:
+        >>> str(Unreachable("timed out"))
+        'Could not reach Epicollect5: timed out'
+    """
 
     def __init__(self, detail: str) -> None:
         super().__init__(f"Could not reach Epicollect5: {detail}")
@@ -29,7 +41,21 @@ _NOT_DATA = {"readme", "group", "branch"}
 
 
 def _walk(inputs: list[dict], form: str, group: str | None = None, branch: str | None = None) -> list[dict]:
-    """The inputs of a form, flattened: those inside a group or a branch say which."""
+    """The inputs of a form, flattened: those inside a group or a branch say which. A text to read and the containers hold nothing to map.
+
+    Args:
+        inputs: The inputs, as the export of the project has them.
+        form: The form they are of.
+        group: The group they are inside, or None.
+        branch: The branch they are inside, or None.
+
+    Returns:
+        ``[{"ref", "label", "type", "form", "group", "branch", "options"}, …]``.
+
+    Examples:
+        >>> _walk([{"type": "group", "question": "Camera", "group": [{"type": "text", "ref": "r1", "question": "Model"}]}], "visit")
+        [{'ref': 'r1', 'label': 'Model', 'type': 'text', 'form': 'visit', 'group': 'Camera', 'branch': None, 'options': []}]
+    """
     found: list[dict] = []
     for item in inputs:
         kind = item.get("type") or ""
@@ -45,7 +71,23 @@ def _walk(inputs: list[dict], form: str, group: str | None = None, branch: str |
 
 
 def parse_project(definition: dict) -> dict:
-    """The project's name and slug and every input of every form, from the export of the project (GET /api/export/project/<slug>)."""
+    """The name and the slug of a project and every input of every form, from its export (``GET /api/export/project/<slug>``).
+
+    Args:
+        definition: The export of the project.
+
+    Returns:
+        ``{"project": {"name", "slug"}, "inputs": [...]}`` (see ``_walk``).
+
+    Raises:
+        SourceError: It is not the definition of a project — Epicollect5's own error, when it says one.
+
+    Examples:
+        >>> p = parse_project({"data": {"project": {"name": "WildINTEL", "slug": "wildintel",
+        ...                                         "forms": [{"name": "Visit", "inputs": [{"type": "text", "ref": "r1", "question": "locationID"}]}]}}})
+        >>> p["project"], [i["label"] for i in p["inputs"]]
+        ({'name': 'WildINTEL', 'slug': 'wildintel'}, ['locationID'])
+    """
     project = ((definition.get("data") or {}).get("project")) or {}
     if not project:
         errors = definition.get("errors") or []
@@ -57,13 +99,9 @@ def parse_project(definition: dict) -> dict:
     return {"project": {"name": project.get("name") or "", "slug": project.get("slug") or ""}, "inputs": inputs}
 
 
-# The client's token, kept while it is valid: every read would ask for a new one, and Epicollect5 limits how many it gives.
-
-
 # ── The entries: one row of the form is one deployment ──
 
 _YES = {"yes", "true", "1", "y", "si", "sí"}
-# Fields that hold text as it is, a number, a yes/no, or a list.
 # Fields that hold text as it is, a number, a yes/no, or a list.
 _TEXT = ("location_name", "camera_model", "camera_id", "habitat", "setup_by", "deployment_groups", "comments")
 
@@ -75,12 +113,36 @@ _BOOL = ("bait_use", "timestamp_issues")
 
 
 def cell_text(value: Any) -> str | None:
+    """An answer as text.
+
+    Args:
+        value: The answer.
+
+    Returns:
+        The text without the spaces around it; None when it is empty, or a place or a list.
+
+    Examples:
+        >>> cell_text("  DONA_01 "), cell_text(""), cell_text(["a"])
+        ('DONA_01', None, None)
+    """
     if value is None or isinstance(value, (dict, list)):
         return None
     return str(value).strip() or None
 
 
 def _number(value: Any) -> float | int | None:
+    """An answer as a number — a comma read as a decimal point.
+
+    Args:
+        value: The answer.
+
+    Returns:
+        An int when it is whole, else a float; None when it is not a number.
+
+    Examples:
+        >>> _number("1,5"), _number("120"), _number("high")
+        (1.5, 120, None)
+    """
     text = cell_text(value)
     if text is None:
         return None
@@ -92,7 +154,18 @@ def _number(value: Any) -> float | int | None:
 
 
 def _day(value: Any) -> date | None:
-    """A date as Epicollect5 gives it: ISO (with or without a time), or as the form's own format — day first, as in Europe."""
+    """A date as Epicollect5 gives it: ISO (with or without a time), or as the form's own format — day first, as in Europe.
+
+    Args:
+        value: The answer.
+
+    Returns:
+        The day; None when it can't be read.
+
+    Examples:
+        >>> _day("2026-06-01T10:00:00.000Z"), _day("01/06/2026"), _day("June")
+        (datetime.date(2026, 6, 1), datetime.date(2026, 6, 1), None)
+    """
     text = cell_text(value)
     if text is None:
         return None
@@ -106,6 +179,18 @@ def _day(value: Any) -> date | None:
 
 
 def _clock(value: Any) -> time | None:
+    """A time of day, as it is written: ``10:30``, ``10:30:15``, ``2:05 pm``…
+
+    Args:
+        value: The answer.
+
+    Returns:
+        The time; None when it can't be read.
+
+    Examples:
+        >>> _clock("2:05 pm"), _clock("10:30"), _clock("noon")
+        (datetime.time(14, 5), datetime.time(10, 30), None)
+    """
     text = cell_text(value)
     if text is None:
         return None
@@ -124,7 +209,18 @@ def _clock(value: Any) -> time | None:
 
 
 def _yes_no(value: Any) -> bool | None:
-    """A radio or a dropdown says yes or no; a checkbox is a list, ticked or not. Nothing answered is not recorded."""
+    """A yes or a no: a radio or a dropdown says it; a checkbox is a list, ticked or not.
+
+    Args:
+        value: The answer.
+
+    Returns:
+        True or False; None when nothing was answered — it is not recorded.
+
+    Examples:
+        >>> _yes_no("Sí"), _yes_no(["yes"]), _yes_no("no"), _yes_no("")
+        (True, True, False, None)
+    """
     if isinstance(value, list):
         return any(str(v).strip().lower() in _YES for v in value)
     text = cell_text(value)
@@ -132,13 +228,35 @@ def _yes_no(value: Any) -> bool | None:
 
 
 def _place(value: Any) -> dict | None:
+    """An answer that is a place: a GPS input.
+
+    Args:
+        value: The answer.
+
+    Returns:
+        It, when it has a latitude; None otherwise.
+    """
     return value if isinstance(value, dict) and value.get("latitude") not in (None, "") else None
 
 
 def entry_fields(entry: dict, mapping: dict[str, str]) -> dict:
-    """What an entry says of a deployment, by field, through the mapping. The day and the time are kept apart (start_date /
-    start_time, end_date / end_time): the wizard has the images' own times to complete a day with. What the entry leaves
-    blank, or says in a way that can't be read, is not in the result."""
+    """What an entry of the form says of a deployment, field by field, through the mapping.
+
+    The day and the time are kept apart (``start_date`` / ``start_time``, ``end_date`` / ``end_time``): the wizard has the images' own times to
+    complete a day with. What the entry leaves blank, or says in a way that can't be read, is not in the result.
+
+    Args:
+        entry: The entry.
+        mapping: The ref of the input each field of a deployment comes from.
+
+    Returns:
+        The fields it says.
+
+    Examples:
+        >>> entry_fields({"r1": "DONA_01", "r2": "1,2", "r3": "yes", "r4": "01/06/2026"},
+        ...              {"location_id": "r1", "camera_height": "r2", "bait_use": "r3", "start_date": "r4"})
+        {'location_id': 'DONA_01', 'camera_height': 1.2, 'bait_use': True, 'start_date': '2026-06-01'}
+    """
     raw = {key: entry.get(ref) for key, ref in mapping.items() if ref}
     found: dict[str, Any] = {}
 
@@ -180,14 +298,22 @@ def entry_fields(entry: dict, mapping: dict[str, str]) -> dict:
 
 
 # Inputs whose answer is a file, not something to read.
-
-
-# Inputs whose answer is a file, not something to read.
 _MEDIA = {"photo", "audio", "video"}
 
 
 def _answer_text(value: Any) -> str | None:
-    """An answer as a line of text: a place as "lat, lon", a list joined, anything else as it is. Nothing answered is None."""
+    """An answer as a line of text: a place as ``lat, lon``, a list joined, anything else as it is.
+
+    Args:
+        value: The answer.
+
+    Returns:
+        The line; None when nothing was answered.
+
+    Examples:
+        >>> _answer_text({"latitude": 37.0, "longitude": -6.4}), _answer_text(["a", "b"])
+        ('37.0, -6.4', 'a, b')
+    """
     if isinstance(value, dict):
         lat, lon = value.get("latitude"), value.get("longitude")
         return f"{lat}, {lon}" if lat not in (None, "") and lon not in (None, "") else None
@@ -197,8 +323,22 @@ def _answer_text(value: Any) -> str | None:
 
 
 def unmapped_notes(entry: dict, inputs: list[dict], mapping: dict[str, str]) -> str | None:
-    """What the entry answers in the inputs of the form that no field of a deployment is mapped to, a line each as
-    "question: answer". None when there is nothing."""
+    """What an entry answers in the inputs of the form that no field of a deployment is mapped to — for its comments. Files (photos, audio, video)
+    are left out.
+
+    Args:
+        entry: The entry.
+        inputs: The inputs of the form (see ``parse_project``).
+        mapping: The ref of the input each field of a deployment comes from.
+
+    Returns:
+        A line each, ``question: answer``; None when there is nothing.
+
+    Examples:
+        >>> unmapped_notes({"r1": "DONA_01", "r2": "wet"}, [{"ref": "r1", "label": "Site", "type": "text"}, {"ref": "r2", "label": "Ground", "type": "text"}],
+        ...                {"location_id": "r1"})
+        'Ground: wet'
+    """
     mapped = set(mapping.values())
     lines = []
     for item in inputs:
@@ -221,9 +361,6 @@ VISIT_QUESTIONS: dict[str, str] = {
     "actionafterthereview": "action", "actionafterinspection": "action", "calibration": "calibration", "observations": "comments", "coordinates": "coordinates", "time": "time",
 }
 # what the form answers of the card and the batteries — one question — and what each of them is
-
-
-# what the form answers of the card and the batteries — one question — and what each of them is
 _CARD_CODES = {"ok": ("OK", "OK"), "card full": ("OK", "CardFull"), "no batteries": ("NoBatteries", "OK"), "card full and no batteries": ("NoBatteries", "CardFull")}
 
 
@@ -234,10 +371,19 @@ VISIT_COLUMNS = (
 
 
 def label_key(text: str) -> str:
+    """A label as it is compared: without spaces, in lower case.
+
+    Args:
+        text: The label.
+
+    Returns:
+        The key.
+
+    Examples:
+        >>> label_key("Status of the camera")
+        'statusofthecamera'
+    """
     return re.sub(r"\s+", "", text or "").lower()
-
-
-# What the form answers of the status of the camera when there is none at the site: the old form said it as a new site or an inactive one
 
 
 # What the form answers of the status of the camera when there is none at the site: the old form said it as a new site or an inactive one
@@ -245,10 +391,25 @@ _NO_CAMERA = ("no camera at the site", "new site", "inactive site")
 
 
 def visit_actions(status: str | None, action: str | None, action_after_theft: str | None) -> str:
-    """What a visit did, from what the form answers — one simple rule: an Installation if the status says there is no camera at the site (a new site, or an inactive one: its camera was removed before — the form now says it in one option) and one is put up; the action after a theft if the camera was
-    stolen; the action otherwise. As the visit keeps them: a camera inspected is a Revision, replaced is a Revision, a Desinstallation and an Installation (after a theft, a Stolen and an
-    Installation), a camera removed is a Revision and a Desinstallation, and a site removed is those two and an Archive — the location is given up — (after a theft, a
-    Stolen and an Archive; after a theft a camera removed — not replaced, the site stays open — is a Stolen alone)."""
+    """What a visit did, from what the form answers — one simple rule.
+
+    An Installation if the status says there is no camera at the site (a new site, or an inactive one) and one is put up; the action after a theft
+    if the camera was stolen; the action otherwise. As a visit keeps them: a camera inspected is a Revision; replaced, a Revision, a
+    Desinstallation and an Installation (after a theft, a Stolen and an Installation); removed, a Revision and a Desinstallation; and a site removed
+    is those two and an Archive (after a theft, a Stolen and an Archive; a camera removed after a theft is a Stolen alone).
+
+    Args:
+        status: The status of the camera.
+        action: The action.
+        action_after_theft: The action after a theft.
+
+    Returns:
+        The actions, joined with `` + ``; empty when the answers say none.
+
+    Examples:
+        >>> visit_actions("New site", None, None), visit_actions("Working", "Camera replacement", None), visit_actions("Stolen", None, "Site removal")
+        ('Installation', 'Revision + Desinstallation + Installation', 'Stolen + Archive')
+    """
     status = (status or "").strip().lower()
     if status in _NO_CAMERA:
         return "Installation"  # no camera at the site — new, or its camera was removed before — has one put up: the form asks the same questions in both
@@ -261,8 +422,23 @@ def visit_actions(status: str | None, action: str | None, action_after_theft: st
 
 
 def visit_row(entry: dict, refs: dict[str, str]) -> dict[str, str]:
-    """A visit, as a row with the columns a visit has, from an entry of the form of the field flow. `refs` says the ref of the input each field comes from. What the
-    entry leaves blank is not in the row. The camera's height is noted in centimetres and a visit keeps it in metres."""
+    """A visit, as a row with the columns a visit has, from an entry of the form of the field flow.
+
+    What the entry leaves blank is not in the row. The camera's height is noted in centimetres and a visit keeps it in metres; the SD card is its
+    number (``SD 7`` is ``7``); the camera is what it is called in the field — its serial number only finds it (#231).
+
+    Args:
+        entry: The entry.
+        refs: The ref of the input each field of a visit comes from.
+
+    Returns:
+        The row, by the columns of ``VISIT_COLUMNS``.
+
+    Examples:
+        >>> visit_row({"a": "DONA_01", "b": "Working", "c": "Camera inspection", "d": "SD-7", "e": "150"},
+        ...           {"location_id": "a", "camera_status": "b", "action": "c", "sd": "d", "camera_height": "e"})
+        {'location_id': 'DONA_01', 'actions': 'Revision', 'camera_status': 'Working', 'sd': '7', 'camera_height': '1.5'}
+    """
     raw = {field: entry.get(ref) for field, ref in refs.items()}
     row: dict[str, str] = {}
     if (text := cell_text(raw.get("location_id"))) is not None:
@@ -321,8 +497,19 @@ _HEADER_LIMIT = 20
 
 
 def _header_key(header: str) -> tuple[str, str | None]:
-    """A column of the CSV Epicollect5 gives, as the question it answers: its label with no number in front and no marks, and which part of a place it is, if it is one
-    (`lat_26_Coordinates`, `long_26_Coordinates`)."""
+    """A column of the CSV Epicollect5 gives, as the question it answers: its label with no number in front and no marks, and which part of a place it
+    is, if it is one.
+
+    Args:
+        header: The header of the column.
+
+    Returns:
+        ``(key, part)`` — ``part`` is ``lat``, ``long``, ``accuracy`` or None.
+
+    Examples:
+        >>> _header_key("7_Status_of_the_camera"), _header_key("lat_26_Coordinates")
+        (('statusofthecamera', None), ('coordinates', 'lat'))
+    """
     part = None
     match = re.match(r"(?i)^(lat|long|accuracy)_(.*)$", header.strip())
     if match:
@@ -332,7 +519,21 @@ def _header_key(header: str) -> tuple[str, str | None]:
 
 
 def form_refs(headers: list[str]) -> tuple[dict[str, str], dict[str, str]]:
-    """The columns of the CSV of the form that answer each question of a visit (the field of the visit, the header of the column) and the ones that say where it was (`lat`, `long`)."""
+    """The columns of the CSV of the form that answer each question of a visit, and those that say where it was.
+
+    Epicollect5 cuts a header — its number, an underscore and the question — at 20 characters: a cut one is the question it begins, when only one
+    that no other column is begins so.
+
+    Args:
+        headers: The headers of the CSV.
+
+    Returns:
+        ``({field of a visit: header}, {"lat": header, "long": header})``.
+
+    Examples:
+        >>> form_refs(["1_locationID", "7_Status_of_the_came", "lat_26_Coordinates", "long_26_Coordinates"])
+        ({'location_id': '1_locationID', 'camera_status': '7_Status_of_the_came'}, {'lat': 'lat_26_Coordinates', 'long': 'long_26_Coordinates'})
+    """
     questions = {re.sub(r"[\W_]+", "", k).lower(): v for k, v in VISIT_QUESTIONS.items()} | {"npicturescollected": "num_photos"}
     refs: dict[str, str] = {}
     place: dict[str, str] = {}

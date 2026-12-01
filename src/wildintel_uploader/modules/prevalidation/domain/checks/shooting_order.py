@@ -35,6 +35,15 @@ def sequence_number(path: Path) -> int | None:
 
 
 class ShootingOrder(ImageValidator):
+    """The shots whose date goes against their number: within one folder a higher-numbered file shouldn't have an earlier date than a lower-numbered one.
+
+    What it finds is ``{"sequence_issues": [{"path_a", "path_b", …}, …]}``. (see run).
+
+    Attributes:
+        key: ``"sequence"`` — the name the settings, the reports and the pages use.
+        label: Its name, as the pages show it.
+        description: What it looks for, as the pages show it.
+    """
     key = "sequence"
     label = "Order of the shots"
     description = ("Camera traps number shots in the order they were taken, so within one folder a higher-numbered file shouldn't have an earlier "

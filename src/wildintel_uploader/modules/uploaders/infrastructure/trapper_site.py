@@ -28,17 +28,41 @@ LIST_PAGE_SIZE = 200
 
 
 def _client(url: str, username: str, password: str) -> TrapperClient:
+    """A client of TRAPPER for an account, one for each account for as long as the app lives.
+
+    Args:
+        url: The address of TRAPPER.
+        username: Its user.
+        password: Its password.
+
+    Returns:
+        The client.
+    """
     logger.debug("Trapper client for %s as %s", url, username)
     return TrapperClient(base_url=url.rstrip("/"), user_name=username, user_password=password)
 
 
 def client(credentials: Credentials) -> TrapperClient:
+    """The client of TRAPPER for an account.
+
+    Args:
+        credentials: ``(url, username, password)``.
+
+    Returns:
+        The client.
+    """
     return _client(*credentials)
 
 
 def refused(exc: httpx.HTTPStatusError) -> str:
-    """What TRAPPER's uploader answered — its URL, status and the start of the body —, since "Client error '403 Forbidden'" alone doesn't say
-    whether the login was refused by the uploader itself or by something in front of it."""
+    """What TRAPPER's uploader answered — its URL, its status and the start of its body —, since "Client error 400" alone says nothing.
+
+    Args:
+        exc: The error of the request.
+
+    Returns:
+        The sentence.
+    """
     response = exc.response
     body = " ".join(response.text.split())[:300]
     server = response.headers.get("server")
@@ -50,7 +74,14 @@ def refused(exc: httpx.HTTPStatusError) -> str:
 
 
 def session_id(data: object) -> str | None:
-    """The session the uploader's login hands out: {"results": [{"sessionid"}]} — or, in other TRAPPER versions, at the top."""
+    """The session the uploader's login hands out: ``{"results": [{"sessionid"}]}`` — or, in other TRAPPER versions, ``{"sessionid"}``.
+
+    Args:
+        data: What the login answered.
+
+    Returns:
+        The session; None when it hands out none.
+    """
     if not isinstance(data, dict):
         return None
     results = data.get("results")
@@ -60,8 +91,11 @@ def session_id(data: object) -> str | None:
 
 
 def uploader_class():
-    """The SDK's HTTPUploader, with a login that copes with what TRAPPER really answers: the SDK's own expects {"results": [{"sessionid": …}]} and
-    fails with a bare KeyError("results") when the answer is anything else."""
+    """The SDK's HTTPUploader, with a login that copes with what TRAPPER really answers: the SDK's own expects one shape only.
+
+    Returns:
+        The class.
+    """
     from trapper_client.components.http_uploader import HTTPUploader  # needs the SDK's "upload" extra
 
     class TrapperUploader(HTTPUploader):
@@ -85,6 +119,12 @@ def uploader_class():
 
 
 def _write_location_csv(path: Path, deployment: Deployment) -> None:
+    """Writes the csv TRAPPER's import of locations takes, for the location of a deployment.
+
+    Args:
+        path: The file.
+        deployment: The deployment: its location, its coordinates and its name.
+    """
     with path.open("w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow(["locationID", "locationName", "longitude", "latitude", "coordinateUncertainty"])
@@ -93,22 +133,27 @@ def _write_location_csv(path: Path, deployment: Deployment) -> None:
 
 
 class TrapperSdk(TrapperSite):
+    """TRAPPER's API for one account, through wildintel-trapper-sdk (TrapperSite)."""
+
     def test_connection(self, credentials: Credentials) -> dict:
-        """The account checked with one page of one research project — its pagination still says how many there are."""
+        """See TrapperSite.test_connection: the account checked with one page of one research project — its pagination still says how many there are."""
         result = client(credentials).research_projects.get(page=1, page_size=1)
         return {"ok": True, "research_projects_count": result.pagination.count}
 
     def research_projects(self, credentials: Credentials) -> list[dict]:
+        """See TrapperSite.research_projects."""
         projects = client(credentials).research_projects.where(page_size=LIST_PAGE_SIZE)
         return rules.by_name([{"pk": p.pk, "name": p.name or f"#{p.pk}", "acronym": p.acronym} for p in projects], "name")
 
     def classification_projects(self, credentials: Credentials, research_project_pk: int) -> list[dict]:
+        """See TrapperSite.classification_projects."""
         projects = client(credentials).classification_projects.where(research_project=research_project_pk, page_size=LIST_PAGE_SIZE)
         return rules.by_name([{"pk": p.pk, "name": p.name, "is_active": p.is_active} for p in projects], "name")
 
     def locations(self, credentials: Credentials, research_project_pk: int) -> list[dict]:
-        """The coordinates (WGS84) and whether it ignores summer time come from TRAPPER's export, since its plain list only has the coordinates
-        as a display string; whether this account can manage one, from whether TRAPPER offers it its deletion — only its owner and managers."""
+        """See TrapperSite.locations: the coordinates (WGS84) and whether it ignores summer time come from TRAPPER's export, since its plain list hasn't
+        them.
+        """
         trapper = client(credentials)
         locations = trapper.locations.where(research_project=research_project_pk, page_size=LIST_PAGE_SIZE)
         coordinates: dict[int, tuple[float | None, float | None]] = {}
@@ -127,8 +172,7 @@ class TrapperSdk(TrapperSite):
         ], "location_id")
 
     def deployments(self, credentials: Credentials, research_project_pk: int) -> list[dict]:
-        """Shaped like the deployment's own fields, and its pk — from TRAPPER's export, since the plain list doesn't carry the camera or the
-        location."""
+        """See TrapperSite.deployments: shaped like the deployment's own fields, with its pk — from TRAPPER's export, since the plain list hasn't them."""
         try:
             exports = client(credentials).deployments.export(query={"research_project": research_project_pk})
         except BadRequestError as exc:
@@ -141,6 +185,7 @@ class TrapperSdk(TrapperSite):
 
     def register(self, credentials: Credentials, research_project_pk: int, classification_project_pk: int | None, deployment: Deployment,
                  timezone: str, ignore_dst: bool) -> None:
+        """See TrapperSite.register."""
         with tempfile.TemporaryDirectory() as tmp:   # the csv is only for the import
             path = Path(tmp) / f"{deployment.deployment_id}_deployment.csv"
             path.write_text(rules.deployment_csv(deployment.model_dump(), timezone, ignore_dst), encoding="utf-8")
@@ -148,6 +193,7 @@ class TrapperSdk(TrapperSite):
                                                                 classification_project=classification_project_pk, ignore_dst=ignore_dst)
 
     def create_location(self, credentials: Credentials, research_project_pk: int, deployment: Deployment, timezone: str, ignore_dst: bool) -> None:
+        """See TrapperSite.create_location."""
         with tempfile.TemporaryDirectory() as tmp:   # the csv is only for the import
             path = Path(tmp) / f"{deployment.location_id}_location.csv"
             _write_location_csv(path, deployment)
@@ -155,12 +201,23 @@ class TrapperSdk(TrapperSite):
 
     def create_deployment(self, credentials: Credentials, research_project_pk: int, deployment: Deployment, timezone: str, ignore_dst: bool,
                           location_id: str) -> None:
+        """See TrapperSite.create_deployment."""
         if location_id != deployment.location_id:
             deployment = deployment.model_copy(update={"location_id": location_id})
         self.register(credentials, research_project_pk, None, deployment, timezone, ignore_dst)
 
     def _log_in(self, credentials: Credentials) -> None:
-        """Logs in to TRAPPER's uploader the way an upload does — and does nothing else. httpx.HTTPStatusError when it is refused."""
+        """Logs in to TRAPPER's uploader the way an upload does — and does nothing else.
+
+        Args:
+            credentials: ``(url, username, password)``.
+
+        Returns:
+            The uploader, logged in.
+
+        Raises:
+            httpx.HTTPStatusError: The uploader refused it.
+        """
         trapper = client(credentials)
 
         async def login() -> None:
@@ -169,12 +226,14 @@ class TrapperSdk(TrapperSite):
         asyncio.run(login())
 
     def log_in_to_uploader(self, credentials: Credentials) -> None:
+        """See TrapperSite.log_in_to_uploader."""
         try:
             self._log_in(credentials)
         except httpx.HTTPStatusError as exc:
             raise UploaderError(refused(exc)) from exc
 
     def upload_file(self, credentials: Credentials, path: Path, report: Callable[[dict], None]) -> None:
+        """See TrapperSite.upload_file."""
         sent = {"bytes": 0}
         total = path.stat().st_size
 
@@ -191,31 +250,33 @@ class TrapperSdk(TrapperSite):
         Path(str(path) + ".uploadmeta.json").unlink(missing_ok=True)
 
     def process(self, credentials: Credentials, yaml_name: str, zip_name: str, remove_zip: bool) -> None:
+        """See TrapperSite.process."""
         client(credentials).collections.trigger_collection(payload={"yaml_file": yaml_name, "zip_file": zip_name, "remove_zip": remove_zip},
                                                                           raise_on_error=True)
 
     def collection(self, credentials: Credentials, research_project_pk: int, name: str) -> dict | None:
+        """See TrapperSite.collection."""
         found = next((c for c in client(credentials).collections.where(research_projects=research_project_pk, search=name) if c.name == name), None)
         return {"pk": getattr(found, "pk", None), "name": found.name} if found is not None else None
 
     def collection_names(self, credentials: Credentials, classification_project_pk: int) -> list[str]:
+        """See TrapperSite.collection_names."""
         trapper = client(credentials)
         return [c.name for c in trapper.classification_projects.where_project_collections(classification_project_pk, page_size=LIST_PAGE_SIZE)]
 
     def resources(self, credentials: Credentials, deployment_pk: int) -> list[dict]:
+        """See TrapperSite.resources."""
         resources = client(credentials).resources.where(deployments=deployment_pk, page_size=LIST_PAGE_SIZE)
         return [{"pk": r.pk, "name": r.name, "date_recorded": r.date_recorded, "mime": r.mime, "date_recorded_correct": r.date_recorded_correct,
                  "observation_type": list(r.observation_type), "species": list(r.species), "tags": list(r.tags)} for r in resources]
 
     def media(self, credentials: Credentials, classification_project_pk: int, deployment_pk: int) -> list[dict]:
-        """The url is the one TRAPPER serves the file from, with the access token it asks for in its query: without it the file is a 404, even
-        for the account that owns it. The token is made for the account asking, so private images have it too."""
+        """See TrapperSite.media: the url is the one TRAPPER serves the file from, with the access token it asks for in its query."""
         media = client(credentials).classification_media.where_project_media(classification_project_pk, deployment=[deployment_pk], page_size=LIST_PAGE_SIZE)
         return [{"pk": int(m.mediaID), "name": m.fileName, "url": str(m.filePath)} for m in media]
 
     def downloader(self, credentials: Credentials) -> Callable[[str, Path], int]:
-        """Written under a temporary name and moved into place when it is whole, so a stop never leaves half an image. One client serves every
-        call, from as many threads as wanted."""
+        """See TrapperSite.downloader: written under a temporary name and moved into place when it is whole, so a stop never leaves half an image."""
         media = client(credentials).classification_media
 
         def download(file_url: str, destination: Path) -> int:

@@ -27,7 +27,23 @@ _TRUE, _FALSE = {"true", "yes", "on", "1"}, {"false", "no", "off", "0"}
 
 
 def _parsed(key: str, kind: Any, text: str | None) -> Any:
-    """A value typed as text, as the setting takes it: a yes or a no, a number, a text — blank is none."""
+    """A value typed as text — on the command line —, as the setting takes it: a yes or a no, a number, a text; blank is none.
+
+    Args:
+        key: The setting, ``SECTION.field``, to say it.
+        kind: The type of the setting.
+        text: What was typed.
+
+    Returns:
+        The value.
+
+    Raises:
+        SettingsError: It can't be read as that type, or the setting is a list or a table (they are changed on the settings page, or in the file).
+
+    Examples:
+        >>> _parsed("GENERAL.workers", int, " 8 "), _parsed("GENERAL.show_welcome", bool, "no"), _parsed("X.y", str, "  ")
+        (8, False, None)
+    """
     if text is None or text.strip() == "":
         return None
     if isinstance(kind, types.UnionType) or typing.get_origin(kind) is typing.Union:
@@ -52,7 +68,25 @@ def _parsed(key: str, kind: Any, text: str | None) -> Any:
 
 def _given(key: str, kind: Any, value: Any) -> Any:
     """A value as it comes from the settings page (JSON), as the setting takes it: a yes or a no, a whole number, a number, a text, a list, a table —
-    anything else is refused. What the value may be (a range, a choice) is the domain's to say."""
+    anything else is refused. What the value may be (a range, a choice) is the domain's to say.
+
+    Args:
+        key: The setting, ``SECTION.field``, to say it.
+        kind: The type of the setting.
+        value: What the page sent.
+
+    Returns:
+        The value.
+
+    Raises:
+        SettingsError: It is not of that type.
+
+    Examples:
+        >>> _given("GENERAL.workers", int, True)
+        Traceback (most recent call last):
+        ...
+        wildintel_uploader.modules.settings.domain.rules.SettingsError: GENERAL.workers: must be a whole number
+    """
     origin, args = typing.get_origin(kind), typing.get_args(kind)
     if isinstance(kind, types.UnionType) or origin is typing.Union:
         if value is None and type(None) in args:
@@ -88,7 +122,16 @@ def _given(key: str, kind: Any, value: Any) -> Any:
 
 
 class SettingsUseCases(SettingsService):
-    """What the user does with the settings, over a SettingsStore. `default_data_dir` is the folder the data folder falls back on."""
+    """What the user does with the settings (SettingsService), the same from the web app and the command line. Every change is saved through the same
+    rules (``_save``), whatever asks for it.
+
+    Args:
+        store: Where the settings are kept.
+        default_data_dir: The folder the data folder falls back on.
+        activity_log: The log of the app.
+        machine: What the computer has.
+        record_storage: The backends of the records.
+    """
 
     def __init__(self, store: SettingsStore, default_data_dir: Path, *, activity_log: ActivityLog, machine: Machine, record_storage: RecordStorage) -> None:
         self.store, self.default_data_dir, self.activity_log, self.machine = store, default_data_dir, activity_log, machine
@@ -97,13 +140,26 @@ class SettingsUseCases(SettingsService):
     # ── the rules every change is saved by ──
 
     def check_settings(self, settings: Settings) -> None:
+        """See SettingsEditing.check_settings."""
         name = (settings.data.storage or "").strip().lower()
         if name not in self.record_storage.available():
             raise SettingsError("DATA.storage", f"there is no storage called '{settings.data.storage}': {', '.join(self.record_storage.available())}")
 
     def _save(self, settings: Settings, *, blank_secrets_kept: bool = True, put_in_use: bool = False) -> Settings:
-        """Saves the settings by the rules of save_settings, and gives what was kept. `blank_secrets_kept` off: a secret left blank is cleared — what
-        `config set` does when it is told so. The storage and the level of the log are put in use when they change — or always, with `put_in_use`."""
+        """Saves the settings by the rules of ``save_settings``, and gives what was kept. The storage and the level of the log are put in use when they
+        change — or always, with ``put_in_use``.
+
+        Args:
+            settings: The settings.
+            blank_secrets_kept: Whether a secret left blank keeps the one saved; off, it is cleared — what ``config set`` does when it is told so.
+            put_in_use: Whether the storage and the level of the log are put in use even if they did not change.
+
+        Returns:
+            The settings, as they were kept.
+
+        Raises:
+            SettingsError: The storage does not exist.
+        """
         before = self.store.load()
         if blank_secrets_kept:
             settings = keep_secrets(before, settings)
@@ -117,20 +173,42 @@ class SettingsUseCases(SettingsService):
         return settings
 
     def current(self) -> Settings:
+        """See SettingsReading.current."""
         return self.store.load()
 
     def save_settings(self, settings: Settings) -> Settings:
+        """See SettingsEditing.save_settings."""
         return self._save(settings, put_in_use=True)
 
     # ── each section ──
 
     def _attribute(self, section: str) -> str:
+        """The attribute of a section in the settings of the domain.
+
+        Args:
+            section: The section, as settings.toml names it.
+
+        Returns:
+            Its attribute.
+
+        Raises:
+            UnknownSetting: There is no such section.
+        """
         attribute = _SECTIONS.get(section.upper())
         if attribute is None:
             raise UnknownSetting(section)
         return attribute
 
     def _section_view(self, settings: Settings, section: str) -> SectionView:
+        """A section, as it is shown: the secrets left out, and of each whether one is saved.
+
+        Args:
+            settings: The settings.
+            section: The section, as settings.toml names it.
+
+        Returns:
+            The section, as it is shown.
+        """
         section = section.upper()
         values = getattr(settings, self._attribute(section))
         secrets = {name for s, name in secret_fields() if s == section}
@@ -139,9 +217,11 @@ class SettingsUseCases(SettingsService):
                            secrets={name: bool(getattr(values, name)) for name in sorted(secrets)})
 
     def section(self, section: str) -> SectionView:
+        """See SettingsReading.section."""
         return self._section_view(self.store.load(), section)
 
     def save_section(self, section: str, values: dict[str, Any]) -> SectionView:
+        """See SettingsEditing.save_section."""
         settings = self.store.load()
         attribute = self._attribute(section)
         current = getattr(settings, attribute)
@@ -156,17 +236,21 @@ class SettingsUseCases(SettingsService):
     # ── the configs ──
 
     def list_configs(self) -> list[ConfigInfo]:
+        """See SettingsConfigs.list_configs."""
         return self.store.list()
 
     def create_config(self, name: str) -> list[ConfigInfo]:
+        """See SettingsConfigs.create_config."""
         self.store.create(name)
         return self.store.list()
 
     def activate_config(self, config_id: str) -> list[ConfigInfo]:
+        """See SettingsConfigs.activate_config."""
         self.store.set_active(config_id)   # UnknownConfig if there is none by that id
         return self.store.list()
 
     def config_file(self, config_id: str) -> Path:
+        """See SettingsConfigs.config_file."""
         path = self.store.path_of(config_id)   # UnknownConfig if there is none by that id
         if not self.store.has_file(path):
             raise NoSettingsFile(config_id)
@@ -175,11 +259,16 @@ class SettingsUseCases(SettingsService):
     # ── what the app changes on its own ──
 
     def set_show_welcome(self, show: bool) -> Settings:
+        """See SettingsEditing.set_show_welcome."""
         settings = self.store.load()
         return self._save(replace(settings, general=replace(settings.general, show_welcome=show)))
 
     def set_data_dir(self, folder: str | None) -> Path:
-        """What is kept in the old data folder is not moved (see domain.folders.follow_data_dir). SettingsError: it is not an absolute path."""
+        """See SettingsEditing.set_data_dir: what is kept in the old data folder is not moved (see domain.folders.follow_data_dir).
+
+        Raises:
+            SettingsError: It is not an absolute path.
+        """
         settings = self.store.load()
         changed = self._save(replace(settings, data=replace(settings.data, dir=(folder or "").strip() or None)))
         return folder_rules.data_dir(changed.data, self.default_data_dir)
@@ -187,6 +276,7 @@ class SettingsUseCases(SettingsService):
     # ── one setting by its name ──
 
     def change_setting(self, key: str, text: str | None) -> Settings:
+        """See SettingsEditing.change_setting."""
         settings = self.store.load()
         section, _, name = key.partition(".")
         attribute = _SECTIONS.get(section.upper())
@@ -200,12 +290,14 @@ class SettingsUseCases(SettingsService):
         return self._save(replace(settings, **{attribute: replace(values, **{name: value})}), blank_secrets_kept=False)
 
     def is_secret(self, key: str) -> bool:
+        """See SettingsReading.is_secret."""
         section, _, name = key.partition(".")
         return (section.upper(), name) in secret_fields()
 
     # ── what the settings are ──
 
     def shown_settings(self) -> dict[str, list[ShownSetting]]:
+        """See SettingsReading.shown_settings."""
         settings = self.store.load()
         secrets = set(secret_fields())
         out: dict[str, list[ShownSetting]] = {}
@@ -219,6 +311,7 @@ class SettingsUseCases(SettingsService):
         return out
 
     def places(self) -> Places:
+        """See SettingsReading.places."""
         settings = self.store.load()
         data = folder_rules.data_dir(settings.data, self.default_data_dir)
         return Places(settings_file=self.store.path_of(self.store.active_id()), data=data, collections=folder_rules.collections_dir(settings.data, data),
@@ -228,12 +321,15 @@ class SettingsUseCases(SettingsService):
     # ── what the settings still hold of the field work ──
 
     def legacy_fieldwork(self) -> LegacyFieldwork:
+        """See SettingsOfBefore.legacy_fieldwork."""
         return self.store.load().legacy_fieldwork
 
     def forget_legacy_fieldwork(self, kind: str) -> None:
+        """See SettingsOfBefore.forget_legacy_fieldwork."""
         self.keep_legacy_fieldwork(kind, [])
 
     def keep_legacy_fieldwork(self, kind: str, items: list[dict[str, Any]]) -> None:
+        """See SettingsOfBefore.keep_legacy_fieldwork."""
         if kind not in {f.name for f in fields(LegacyFieldwork)}:
             raise UnknownSetting(f"FIELDWORK.{kind}")
         settings = self.store.load()
@@ -244,6 +340,14 @@ class SettingsUseCases(SettingsService):
     # ── the General section ──
 
     def _view(self, settings: Settings) -> GeneralView:
+        """The General section, as it is shown: its settings, the folders and what the system says.
+
+        Args:
+            settings: The settings.
+
+        Returns:
+            The view.
+        """
         data = folder_rules.data_dir(settings.data, self.default_data_dir)
         return GeneralView(
             general=settings.general,
@@ -255,19 +359,23 @@ class SettingsUseCases(SettingsService):
         )
 
     def general(self) -> GeneralView:
+        """See SettingsReading.general."""
         return self._view(self.store.load())
 
     def save_general(self, general: GeneralSettings, folders: DataSettings) -> GeneralView:
+        """See SettingsEditing.save_general."""
         settings = self.store.load()
         wanted = replace(settings.data, dir=folders.dir, collections_dir=folders.collections_dir, reports_dir=folders.reports_dir,
                          packages_dir=folders.packages_dir)
         return self._view(self._save(replace(settings, general=general, data=wanted), put_in_use=True))
 
     def log_file(self) -> Path:
+        """See SettingsReading.log_file."""
         path = self.activity_log.file()
         if not self.activity_log.has_file():
             raise NoLogFile(str(path))
         return path
 
     def clear_log(self) -> int:
+        """See SettingsEditing.clear_log."""
         return self.activity_log.clear()

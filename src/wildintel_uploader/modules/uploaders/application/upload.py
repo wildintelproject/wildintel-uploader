@@ -16,8 +16,17 @@ from wildintel_uploader.modules.uploaders.domain.ports import KeptDeployment, Pa
 
 
 def with_progress(work: Callable[[Callable[[dict], None]], None]) -> Iterator[dict]:
-    """Runs `work(report)` — blocking, and calling report(event) as it goes — in a thread, yielding what it reports as it does, and raising
-    whatever it raises."""
+    """Runs some blocking work in a thread, yielding what it reports as it does it.
+
+    Args:
+        work: ``work(report)``, which calls ``report(event)`` as it goes.
+
+    Returns:
+        The events it reports.
+
+    Raises:
+        BaseException: Whatever the work raises, once its events are given.
+    """
     events: queue.Queue = queue.Queue()
     failure: list[BaseException] = []
 
@@ -39,6 +48,17 @@ def with_progress(work: Callable[[Callable[[dict], None]], None]) -> Iterator[di
 
 
 def _step(name: str, status: str, message: str, url: str | None = None) -> dict:
+    """An event of a step of an upload.
+
+    Args:
+        name: The step.
+        status: ``"running"``, ``"done"`` or ``"skipped"``.
+        message: What the person is told.
+        url: Where to look at it in TRAPPER, or None.
+
+    Returns:
+        ``{"type": "step", "step", "status", "message", "url"?}``.
+    """
     event = {"type": "step", "step": name, "status": status, "message": message}
     if url:
         event["url"] = url  # where to look at it in TRAPPER
@@ -46,6 +66,17 @@ def _step(name: str, status: str, message: str, url: str | None = None) -> dict:
 
 
 class TrapperUploads:
+    """Uploads a deployment kept in the collections folder to TRAPPER — or only says what that would do (``dry_run``), or only writes the files
+    (``generate``). The rules are the domain's (domain.trapper).
+
+    Args:
+        site: TRAPPER's API, for one account.
+        kept: The deployment kept.
+        packages: The packages of an upload.
+        sleep: Waits some seconds — while TRAPPER processes a package.
+        monotonic: A clock, for how long it waited.
+        now: The time now, for the names of the packages.
+    """
     def __init__(self, site: TrapperSite, kept: KeptDeployment, packages: Packages, *, sleep: Callable[[float], None] = time.sleep,
                  monotonic: Callable[[], float] = time.monotonic, now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> None:
         self._site, self._kept, self._packages = site, kept, packages
@@ -54,28 +85,97 @@ class TrapperUploads:
     # ── what TRAPPER has ──
 
     def research_project_pk(self, credentials: Credentials, record: dict) -> int:
+        """The pk of a research project in TRAPPER (domain.trapper.research_project_pk).
+
+        Args:
+            credentials: ``(url, username, password)``.
+            record: The research project kept.
+
+        Returns:
+            Its pk.
+
+        Raises:
+            UploaderError: TRAPPER has no such research project.
+        """
         return rules.research_project_pk(self._site.research_projects(credentials), record)
 
     def classification_project(self, credentials: Credentials, research_project_pk: int, chosen: int | None = None) -> dict:
+        """The classification project a revision goes to (domain.trapper.classification_project).
+
+        Args:
+            credentials: ``(url, username, password)``.
+            research_project_pk: The research project.
+            chosen: The one chosen, or None.
+
+        Returns:
+            The classification project.
+
+        Raises:
+            UploaderError: The one chosen isn't the research project's; or none was chosen and it has none, or several.
+        """
         return rules.classification_project(self._site.classification_projects(credentials, research_project_pk), chosen)
 
     def location(self, credentials: Credentials, research_project_pk: int, deployment) -> dict | None:
-        """The deployment's location as TRAPPER has it, or None. UploaderError when the deployment has none."""
+        """The location of a deployment, as TRAPPER has it.
+
+        Args:
+            credentials: ``(url, username, password)``.
+            research_project_pk: The research project.
+            deployment: The deployment.
+
+        Returns:
+            The location; None when TRAPPER hasn't it.
+
+        Raises:
+            UploaderError: The deployment has no location.
+        """
         return rules.location_named(self._site.locations(credentials, research_project_pk), rules.needs_location(deployment.location_id))
 
     def deployment(self, credentials: Credentials, research_project_pk: int, deployment) -> dict | None:
+        """A deployment, as TRAPPER has it.
+
+        Args:
+            credentials: ``(url, username, password)``.
+            research_project_pk: The research project.
+            deployment: The deployment.
+
+        Returns:
+            It; None when TRAPPER hasn't it.
+        """
         return rules.deployment_named(self._site.deployments(credentials, research_project_pk), deployment.deployment_id)
 
     def ensure_location(self, credentials: Credentials, research_project_pk: int, deployment, timezone_name: str, ignore_dst: bool) -> bool:
-        """Creates the deployment's location in TRAPPER when its research project doesn't have it yet; True when it was created."""
+        """Creates the location of a deployment in TRAPPER when its research project hasn't it yet.
+
+        Args:
+            credentials: ``(url, username, password)``.
+            research_project_pk: The research project.
+            deployment: The deployment.
+            timezone_name: The timezone of the location.
+            ignore_dst: Whether it ignores summer time.
+
+        Returns:
+            Whether it was created.
+        """
         if self.location(credentials, research_project_pk, deployment) is not None:
             return False
         self._site.create_location(credentials, research_project_pk, deployment, timezone_name, ignore_dst)
         return True
 
     def ensure_deployment(self, credentials: Credentials, research_project_pk: int, deployment, timezone_name: str, ignore_dst: bool) -> bool:
-        """Creates the deployment in TRAPPER when its research project doesn't have it yet — in its location named as TRAPPER has it: TRAPPER
-        keeps the ids of its locations in lower case and looks them up as they are —; True when it was created."""
+        """Creates a deployment in TRAPPER when its research project hasn't it yet — in its location named as TRAPPER has it: TRAPPER keeps the ids of its
+        locations in lower case and looks them up as they are.
+
+        Args:
+            credentials: ``(url, username, password)``.
+            research_project_pk: The research project.
+            deployment: The deployment.
+            timezone_name: The timezone of its dates.
+            ignore_dst: Whether summer time is ignored.
+
+        Returns:
+            Whether it was created.
+        """
         if self.deployment(credentials, research_project_pk, deployment) is not None:
             return False
         location = self.location(credentials, research_project_pk, deployment)
@@ -87,9 +187,19 @@ class TrapperUploads:
 
     def check_access(self, credentials: Credentials, research_project: dict, location_ids: list[str] | None = None, *,
                      classification_project_pk: int | None = None, describe: Callable[[Exception], str] = str) -> list[dict]:
-        """Whether this account can do what an upload needs — [{"check", "ok", "message"}] —: the research project, the classification project the
-        collection will go to, the locations (and whether those of the deployments are there or would be created), and the uploader's login. Each
-        check is independent: one failing doesn't stop the others."""
+        """Whether an account can do what an upload needs: the research project, the classification project the revision goes to, the locations, the
+        deployments, the uploader. Each check is independent: one failing doesn't stop the others.
+
+        Args:
+            credentials: ``(url, username, password)``.
+            research_project: The research project kept.
+            location_ids: The locations of the deployments about to be uploaded, or None.
+            classification_project_pk: The classification project chosen, or None.
+            describe: What an error is, told.
+
+        Returns:
+            ``[{"check", "ok", "message"}, …]``.
+        """
         checks: list[dict] = []
 
         def check(name: str, ok: bool, message: str) -> None:
@@ -124,8 +234,18 @@ class TrapperUploads:
 
     def check_selection(self, credentials: Credentials, research_project: dict, collection: str | None = None, *,
                         describe: Callable[[Exception], str] = str) -> list[dict]:
-        """What the account sees of the research project and of the collection about to be uploaded — whether TRAPPER already has it ("found": the
-        upload adds to it) or not (the upload creates it) —, changing nothing. With no collection, only the research project is checked."""
+        """What an account sees of the research project and of the collection about to be uploaded — whether TRAPPER has it already (``found``: the
+        upload adds to it) or not (it creates it) —, changing nothing.
+
+        Args:
+            credentials: ``(url, username, password)``.
+            research_project: The research project kept.
+            collection: The collection; None to check the research project only.
+            describe: What an error is, told.
+
+        Returns:
+            ``[{"check": "research_project" | "collection", "ok", "found"?, "message"}, …]``.
+        """
         try:
             project_pk = self.research_project_pk(credentials, research_project)
         except Exception as exc:  # noqa: BLE001
@@ -148,15 +268,46 @@ class TrapperUploads:
     # ── the packages ──
 
     def _entries(self, deployment_dir: Path, log: dict) -> list[dict]:
+        """The images a deployment sends: those its preprocessing recorded, which must all be there.
+
+        Args:
+            deployment_dir: Its folder.
+            log: Its preprocessing.json.
+
+        Returns:
+            The images.
+
+        Raises:
+            UploaderError: There are none, or one is missing.
+        """
         names = [e["name"] for e in log.get("images", [])]
         return rules.images_to_send(str(deployment_dir), log, self._kept.missing(deployment_dir, names))
 
     def _parts(self, deployment_dir: Path, entries: list[dict], max_zip_bytes: int | None) -> list[list[dict]]:
+        """The images of a deployment split into parts of at most some bytes.
+
+        Args:
+            deployment_dir: Its folder.
+            entries: Its images.
+            max_zip_bytes: The most a part may weigh, or None.
+
+        Returns:
+            The parts.
+        """
         sizes = self._kept.sizes(deployment_dir, [e["name"] for e in entries])
         return rules.split_by_size(list(zip(sizes, entries)), max_zip_bytes)
 
     def plan(self, deployment_dir: Path, log: dict, max_zip_bytes: int | None = rules.DEFAULT_MAX_ZIP_BYTES) -> dict:
-        """How the images would be packed, without packing anything: {"images", "parts", "bytes"}."""
+        """How the images of a deployment would be packed, without packing anything.
+
+        Args:
+            deployment_dir: Its folder.
+            log: Its preprocessing.json.
+            max_zip_bytes: The most a zip may weigh.
+
+        Returns:
+            ``{"images", "parts", "bytes"}``.
+        """
         entries = self._entries(deployment_dir, log)
         return {"images": len(entries), "parts": len(self._parts(deployment_dir, entries, max_zip_bytes)),
                 "bytes": sum(self._kept.sizes(deployment_dir, [e["name"] for e in entries]))}
@@ -164,8 +315,26 @@ class TrapperUploads:
     def build(self, deployment_dir: Path, collection: str, deployment_id: str, log: dict, *, project_id: int, timezone_name: str, ignore_dst: bool,
               output_dir: Path, max_zip_bytes: int | None = rules.DEFAULT_MAX_ZIP_BYTES, stamp: str | None = None,
               trapper_deployment_id: str | None = None, progress: Callable[[int, int], None] | None = None):
-        """Packs a deployment's images — as its preprocessing recorded them — into one or more zip + yaml pairs in output_dir, naming the
-        deployment as TRAPPER has it (else as it is kept here), in lower case: TRAPPER keeps its ids so and looks them up as they are."""
+        """Packs the images of a deployment — as its preprocessing recorded them — into one or more zip and yaml pairs, naming the deployment as TRAPPER
+        has it (else as it is kept here), in lower case: TRAPPER keeps its ids so and looks them up as they are.
+
+        Args:
+            deployment_dir: Its folder.
+            collection: The collection, as TRAPPER names it.
+            deployment_id: The deployment.
+            log: Its preprocessing.json.
+            project_id: The classification project.
+            timezone_name: The timezone the package declares.
+            ignore_dst: Whether it ignores summer time.
+            output_dir: Where the packages are written.
+            max_zip_bytes: The most a zip may weigh.
+            stamp: When they are made; None for now.
+            trapper_deployment_id: The deployment as TRAPPER names it, or None.
+            progress: ``progress(done, total)`` as each image goes in.
+
+        Returns:
+            The packages.
+        """
         entries = self._entries(deployment_dir, log)
         named = (trapper_deployment_id or deployment_id).lower()
         stamp = stamp or self._now().astimezone().strftime("%Y%m%d%H%M%S")
@@ -178,15 +347,32 @@ class TrapperUploads:
     def upload(self, credentials: Credentials | None, research_project: dict, collection_dir: Path, deployment_id: str, packages_dir: Path, *,
                mode: str = "upload", max_zip_bytes: int | None = rules.DEFAULT_MAX_ZIP_BYTES, remove_zip: bool = True, delete_after_upload: bool = True,
                wait_seconds: float | None = None, poll_seconds: float | None = None, classification_project_pk: int | None = None) -> Iterator[dict]:
-        """Uploads one deployment of a collection to TRAPPER — or, as `mode` says, only shows what that would do ("dry_run"), or only writes the
-        files ("generate"). Events: {"type": "step", "step", "status": "running" | "done" | "skipped", "message"} for the steps "connect",
-        "classification", "uploader", "location", "deployment", "package", "csv", "upload", "process" and "wait"; {"type": "upload_progress"} while a
-        file goes up; {"type": "pack_progress", "index", "total"} while the images are packed; {"type": "package_ready", "images", "parts", "bytes"};
-        and {"type": "done", "mode", "collection", "deployment_id", …}.
+        """Uploads one deployment of a collection to TRAPPER — or, as ``mode`` says, only shows what that would do (``dry_run``), or only writes the files
+        (``generate``). See UploadersUpload.upload for its events.
 
-        Once it is uploaded, `delete_after_upload` takes the package files away — the zips, the yamls and the deployment's row of the collection's
-        deployments csv; without it they are kept (the csv is written then), and "done" says where. A dry run changes nothing. Generating needs no
-        connection to TRAPPER when the research project's pk there is already known: credentials may then be None."""
+        Once it is uploaded, ``delete_after_upload`` takes the package files away — the zips, the yamls and the row of the deployment in the
+        deployments csv of the collection; without it they are kept (the csv is written then), and ``done`` says where. A dry run changes nothing.
+
+        Args:
+            credentials: ``(url, username, password)``; None to generate, when the research project's pk in TRAPPER is known.
+            research_project: The research project kept.
+            collection_dir: The folder of the collection.
+            deployment_id: The deployment.
+            packages_dir: Where the packages are made.
+            mode: ``"upload"``, ``"dry_run"`` or ``"generate"``.
+            max_zip_bytes: The most a zip may weigh.
+            remove_zip: Whether TRAPPER removes each zip once it is processed.
+            delete_after_upload: Whether the packages are taken away once they are uploaded.
+            wait_seconds: How long the collection is waited for; None for ``WAIT_FOR_COLLECTION_SECONDS``.
+            poll_seconds: How often it is looked for; None for ``POLL_SECONDS``.
+            classification_project_pk: The classification project chosen, or None.
+
+        Returns:
+            The events.
+
+        Raises:
+            UploaderError: The mode is not one, the deployment wasn't preprocessed, no account, or what TRAPPER refuses.
+        """
         if mode not in rules.MODES:
             raise UploaderError(f"Unknown mode '{mode}' — use one of {', '.join(rules.MODES)}.")
         wait_seconds = rules.WAIT_FOR_COLLECTION_SECONDS if wait_seconds is None else wait_seconds
@@ -380,7 +566,18 @@ class TrapperUploads:
                **({"output_dir": str(output_dir), "files": [f.name for f in kept], "file_sizes": self._packages.file_sizes(kept)} if kept else {})}
 
     def _wait_for_collection(self, credentials: Credentials, research_project_pk: int, name: str, timeout: float, poll: float) -> dict | None:
-        """The collection, once TRAPPER has it (waiting up to `timeout` seconds), or None if it didn't appear."""
+        """A collection, once TRAPPER has it — it processes a package in the background.
+
+        Args:
+            credentials: ``(url, username, password)``.
+            research_project_pk: The research project.
+            name: The collection, as TRAPPER names it.
+            timeout: How long it is waited for, in seconds.
+            poll: How often it is looked for, in seconds.
+
+        Returns:
+            The collection; None if it didn't appear.
+        """
         deadline = self._monotonic() + timeout
         while True:
             found = self._site.collection(credentials, research_project_pk, name)

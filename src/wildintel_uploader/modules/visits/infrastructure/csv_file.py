@@ -19,10 +19,34 @@ from wildintel_uploader.modules.visits.infrastructure.records import NewLocation
 
 
 def _custom(code: str, message: str, value) -> PydanticCustomError:
+    """An error of a cell, with the code of the kind of error it is.
+
+    Args:
+        code: The code (see ``ERROR_LABELS``).
+        message: What is wrong.
+        value: The cell.
+
+    Returns:
+        The error, for Pydantic.
+    """
     return PydanticCustomError(code, message, {"value": value})
 
 
 def _read(value, reader, code: str, template: str | None = None):
+    """A cell read as its field takes it.
+
+    Args:
+        value: The cell.
+        reader: How it is read: None when it can't be.
+        code: The code of the error, when it can't.
+        template: What the error says; None for the one of the code.
+
+    Returns:
+        What it says.
+
+    Raises:
+        PydanticCustomError: It can't be read.
+    """
     read = reader(value)
     if read is None:
         raise _custom(code, template or rules.CELL_ERRORS[code], value)
@@ -70,65 +94,123 @@ class CsvVisit(BaseModel):
     @field_validator("actions", mode="before")
     @classmethod
     def _actions(cls, value):
+        """The actions of a cell.
+
+        Raises:
+            PydanticCustomError: One is not an action.
+        """
         return _read(value, rules.actions_of, "actions_invalid")
 
     @field_validator("session", mode="before")
     @classmethod
     def _session(cls, value):
+        """The revision of a cell: ``R0013``, or its number.
+
+        Raises:
+            PydanticCustomError: It is not one.
+        """
         return _read(value, rules.session_of, "session_invalid")
 
     @field_validator("card_batteries_ok", mode="before")
     @classmethod
     def _card_batteries(cls, value):
+        """How the card and the batteries were, in the one field of before.
+
+        Raises:
+            PydanticCustomError: It is not one of the codes.
+        """
         return _read(value, rules.card_code, "card_batteries_invalid")
 
     @field_validator("battery_status", mode="before")
     @classmethod
     def _battery(cls, value):
+        """How the batteries were.
+
+        Raises:
+            PydanticCustomError: It is neither OK nor NoBatteries.
+        """
         return _read(value, visit_rules.battery_status_code, "battery_status_invalid")
 
     @field_validator("card_status", mode="before")
     @classmethod
     def _card(cls, value):
+        """How the card was.
+
+        Raises:
+            PydanticCustomError: It is neither OK nor CardFull.
+        """
         return _read(value, visit_rules.card_status_code, "card_status_invalid")
 
     @field_validator("camera_status", mode="before")
     @classmethod
     def _camera_status(cls, value):
+        """The status of the camera.
+
+        Raises:
+            PydanticCustomError: It is not one.
+        """
         statuses = visit_rules.CAMERA_STATUSES
         return _read(value, visit_rules.camera_status_code, "camera_status_invalid", "'{value}' is not " + ", ".join(statuses[:-1]) + " or " + statuses[-1] + ".")
 
     @field_validator("num_photos", "camera_interval", "camera_tilt", "camera_heading", mode="before")
     @classmethod
     def _whole(cls, value):
+        """A whole number.
+
+        Raises:
+            PydanticCustomError: It is not one.
+        """
         return _read(value, rules.whole_of, "number_invalid", rules.CELL_ERRORS["whole_invalid"])
 
     @field_validator("camera_height", "camera_depth", "detection_distance", "latitude", "longitude", mode="before")
     @classmethod
     def _number(cls, value):
+        """A number.
+
+        Raises:
+            PydanticCustomError: It is not one.
+        """
         return _read(value, rules.number_of, "number_invalid")
 
     @field_validator("timestamp_issues", "bait_use", "calibration", mode="before")
     @classmethod
     def _yes_no(cls, value):
+        """A yes or a no.
+
+        Raises:
+            PydanticCustomError: It is neither.
+        """
         return _read(value, rules.yes_no_of, "yes_no_invalid")
 
     @field_validator("tags", mode="before")
     @classmethod
     def _tags(cls, value):
+        """The tags, separated by ``|`` or ``;``."""
         return rules.tags_of(value)
 
     @model_validator(mode="after")
     def _something_was_done(self):
         # a visit that could not be made has no action: it is exported so, and read back so
+        """A visit does at least one action — only a visit that could not be made has none.
+
+        Raises:
+            PydanticCustomError: It does none.
+        """
         if not self.actions and not visit_rules.is_not_revised({"camera_status": self.camera_status}):
             raise _custom("actions_invalid", rules.CELL_ERRORS["actions_invalid"], "")
         return self
 
 
 def _problem_of(exc: ValidationError) -> RowError:
-    """The first error of a validation: a custom error of CsvVisit as it is, the others — a value the model of the visit refuses — as "visit_invalid",
-    with the field they are of."""
+    """The first error of a validation, as the error of a row: a custom error of CsvVisit as it is; the others — a value the model of the visit
+    refuses — as ``visit_invalid``, with the field they are of.
+
+    Args:
+        exc: The error of the validation.
+
+    Returns:
+        The error of the row.
+    """
     error = exc.errors()[0]
     where = ".".join(str(p) for p in error["loc"])
     code = error["type"] if error["type"] in ERROR_LABELS else "visit_invalid"
@@ -137,13 +219,24 @@ def _problem_of(exc: ValidationError) -> RowError:
 
 
 def _first(exc: ValidationError) -> str:
+    """The first error of a validation, said.
+
+    Args:
+        exc: The error of the validation.
+
+    Returns:
+        ``field: what is wrong``.
+    """
     error = exc.errors()[0]
     where = ".".join(str(p) for p in error["loc"])
     return f"{where}: {error['msg']}" if where else error["msg"]
 
 
 class CsvVisitFile(VisitFile):
+    """A file of visits as CSV text (VisitFile): its cells read by CsvVisit, its records checked by VisitRecord."""
+
     def table(self, text: str) -> list[list[str]]:
+        """See VisitFile.table."""
         text = text.lstrip("﻿")
         head = text.splitlines()[0] if text.strip() else ""
         delimiter = max(",;\t", key=head.count)
@@ -153,27 +246,32 @@ class CsvVisitFile(VisitFile):
         return table
 
     def write(self, rows: list[list[str]]) -> str:
+        """See VisitFile.write."""
         out = io.StringIO()
         csv.writer(out, lineterminator="\r\n").writerows(rows)
         return "﻿" + out.getvalue()   # a byte order mark, so that a spreadsheet reads the accents
 
     def cells(self, row: dict[str, str]) -> dict:
+        """See VisitFile.cells."""
         try:
             return CsvVisit.model_validate(row).model_dump(exclude_unset=True)
         except ValidationError as exc:
             raise _problem_of(exc) from exc
 
     def record(self, visit: Visit) -> Visit:
+        """See VisitFile.record."""
         try:
             return cast(Visit, VisitRecord.model_validate(visit).model_dump(mode="json"))   # checked: a visit
         except ValidationError as exc:
             raise _problem_of(exc) from exc
 
     def location(self, fields: Location) -> Location:
+        """See VisitFile.location."""
         try:
             return cast(Location, LocationRecord.model_validate(dict(fields)).model_dump(mode="json"))   # checked: a location
         except ValidationError as exc:
             raise RowError("create_invalid", f"To create the location {fields.get('location_id')}: {_first(exc)}") from exc
 
     def normalized(self, visit: Visit) -> Visit:
+        """See VisitFile.normalized."""
         return cast(Visit, VisitRecord.model_validate(visit).model_dump(mode="json"))

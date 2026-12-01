@@ -6,6 +6,15 @@ from wildintel_uploader.modules.fileinfo.domain.folder import MediaFolder
 from wildintel_uploader.modules.postvalidation.domain.models import DeploymentContext, ok, problem
 
 class LocationOfTheId(DeploymentValidator):
+    """Whether the location of the id — after the first hyphen, without a ``_suffix`` — is the one chosen.
+
+    What it finds is ``{"location": {"ok", "message"}}`` (see ``run``).
+
+    Attributes:
+        key: ``"location"`` — the name the settings, the reports and the pages use.
+        label: Its name, as the pages show it.
+        description: What it looks for, as the pages show it.
+    """
     key = "location"
     label = "Location"
     description = "The location of the id — after the first hyphen, without an optional _suffix — is the one chosen."

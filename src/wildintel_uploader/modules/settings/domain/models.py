@@ -29,19 +29,46 @@ WORKERS_AT_MOST = 4
 
 
 def workers_for(cpus: int | None) -> int:
-    """How many images are worked on at once unless the settings say otherwise: the CPUs there are, up to 4 — one when they can't be told.
-    The CPUs are counted where the settings are read (infrastructure.schema): the domain does not look at the machine."""
+    """How many images are worked on at once unless the settings say otherwise: the CPUs there are, up to 4 — one when they can't be told. The CPUs
+    are counted where the settings are read: the domain does not look at the machine.
+
+    Args:
+        cpus: How many CPUs there are, or None.
+
+    Returns:
+        How many workers.
+
+    Examples:
+        >>> workers_for(16), workers_for(2), workers_for(None)
+        (4, 2, 1)
+    """
     return max(1, min(WORKERS_AT_MOST, cpus or 1))
 
 
 @dataclass(frozen=True)
 class GeneralSettings:
+    """The section GENERAL of settings.toml.
+
+    Attributes:
+        log_level: How much the app logs, to the console and its log file: ``ERROR``, ``WARNING``, ``INFO`` or ``DEBUG``.
+        workers: How many images are validated or preprocessed at once, 1 to 64 (see ``workers_for``).
+        default_research_project: The one that comes filled in wherever one is asked for.
+        show_welcome: Whether the welcome page is shown when the app opens.
+
+    Raises:
+        SettingsError: A level that is not one, or workers out of their range.
+
+    Examples:
+        >>> GeneralSettings(default_research_project="  ").default_research_project is None
+        True
+    """
     log_level: str = "INFO"                              # how much the app logs, to the console and its log file
     workers: int = WORKERS_AT_MOST                       # how many images are validated or preprocessed at once (see workers_for)
     default_research_project: str | None = None          # the one that comes filled in wherever one is asked for
     show_welcome: bool = True                            # whether the welcome page is shown when the app opens
 
     def __post_init__(self) -> None:
+        """Checks the level and the workers, and tidies the research project."""
         one_of("GENERAL.log_level", self.log_level, LOG_LEVELS)
         in_range("GENERAL.workers", self.workers, 1, MAX_WORKERS)
         tidy_field(self, "default_research_project", blank_is_none(self.default_research_project))
@@ -53,7 +80,26 @@ CATALOG_STORAGES = ("json", "sqlite")
 
 @dataclass(frozen=True)
 class DataSettings:
-    """Where the app keeps what it makes. A folder left as None is the default one — see domain.folders."""
+    """The section DATA of settings.toml: where the app keeps what it makes. A folder left as None is the default one (see domain.folders).
+
+    Attributes:
+        dir: The data folder.
+        collections_dir: The collections folder; else ``<data folder>/collections``.
+        reports_dir: The reports folder; else ``<data folder>/reports``.
+        packages_dir: The packages folder; else ``<data folder>/packages``.
+        storage: Where the records of the research projects are kept (a backend of shared.storage).
+        catalog_storage: Where the catalog is kept: ``json`` (the files of the collections folder) or ``sqlite``.
+        catalog_database: The SQLite database of the catalog; else ``<data folder>/catalog.sqlite3``.
+
+    Raises:
+        SettingsError: A folder that is not absolute (or starts with ``~``), or a storage of the catalog that is not one.
+
+    Examples:
+        >>> DataSettings(reports_dir="reports")
+        Traceback (most recent call last):
+        ...
+        wildintel_uploader.modules.settings.domain.rules.SettingsError: DATA.reports_dir: must be an absolute path (or start with ~)
+    """
     dir: str | None = None                               # the data folder
     collections_dir: str | None = None                   # else <data folder>/collections
     reports_dir: str | None = None                       # else <data folder>/reports
@@ -63,6 +109,7 @@ class DataSettings:
     catalog_database: str | None = None                  # the SQLite database of the catalog; else <data folder>/catalog.sqlite3
 
     def __post_init__(self) -> None:
+        """Checks the storage of the catalog and that each folder is absolute; a blank one is none."""
         one_of("DATA.catalog_storage", self.catalog_storage, CATALOG_STORAGES)
         for name in ("dir", "collections_dir", "reports_dir", "packages_dir", "catalog_database"):
             value = blank_is_none(getattr(self, name))
@@ -73,8 +120,15 @@ class DataSettings:
 
 @dataclass(frozen=True)
 class LegacyFieldwork:
-    """What settings.toml still holds of the field work — cameras, SD cards, trappers and their roles —, as versions before kept it there. It is not a
-    setting: it belongs to the research projects and is moved to them; until then it is kept as it was read, to be written back as it was."""
+    """What settings.toml still holds of the field work, as versions before kept it there. It is not a setting: it belongs to the research projects and
+    is moved to them (modules.catalog); until then it is kept as it was read, to be written back as it was.
+
+    Attributes:
+        trappers: The people.
+        sd_cards: The SD cards.
+        cameras: The cameras.
+        roles: The roles.
+    """
     trappers: tuple[Mapping[str, Any], ...] = ()
     sd_cards: tuple[Mapping[str, Any], ...] = ()
     cameras: tuple[Mapping[str, Any], ...] = ()
@@ -107,13 +161,28 @@ Settings = put_together(SECTIONS, __name__)
 
 
 def sorted_sections() -> list[Section]:
-    """Every section, in the order settings.toml has them."""
+    """Every section of the settings, in the order settings.toml has them.
+
+    Returns:
+        The sections.
+
+    Examples:
+        >>> [s.name for s in sorted_sections()][:2]
+        ['GENERAL', 'TRAPPER']
+    """
     return in_order(SECTIONS)
 
 
 def secret_fields() -> tuple[tuple[str, str], ...]:
-    """The settings that are secrets — `(section, field)`, as settings.toml names them: ("TRAPPER", "user_password")… Read from the models, so a secret
-    added later is one by being declared with `secret(...)`."""
+    """The settings that are secrets — read from the models, so a secret added later is one by being declared with ``secret(...)``.
+
+    Returns:
+        ``(section, field)`` of each, as settings.toml names them.
+
+    Examples:
+        >>> ("TRAPPER", "user_password") in secret_fields()
+        True
+    """
     out = []
     for section in fields(Settings):
         kind = section.default_factory  # type: ignore[misc]
@@ -124,8 +193,16 @@ def secret_fields() -> tuple[tuple[str, str], ...]:
 
 
 def keep_secrets(before: Settings, after: Settings) -> Settings:
-    """`after`, with each secret it leaves blank as `before` had it: a secret is never shown, so what comes back blank is one that was not changed —
-    it is cleared only by being given another."""
+    """Settings saved, with each secret they leave blank as it was: a secret is never shown, so what comes back blank is one that was not changed — it
+    is cleared only by being given another.
+
+    Args:
+        before: The settings as they were.
+        after: The settings as they are saved.
+
+    Returns:
+        ``after``, its blank secrets as ``before`` had them.
+    """
     sections = {}
     for section, name in secret_fields():
         attribute = next(a for a, s in Settings.SECTIONS.items() if s == section)

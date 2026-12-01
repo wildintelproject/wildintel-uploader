@@ -6,6 +6,15 @@ from wildintel_uploader.modules.fileinfo.domain.folder import MediaFolder
 from wildintel_uploader.modules.postvalidation.domain.models import COLLECTION_NAME_RE, DeploymentContext, collection_for, ok, problem
 
 class CollectionName(DeploymentValidator):
+    """Whether the collection is named R0033, maybe with a ``_suffix``.
+
+    What it finds is ``{"collection_name": {"ok", "message"}}`` (see ``run``).
+
+    Attributes:
+        key: ``"collection_name"`` — the name the settings, the reports and the pages use.
+        label: Its name, as the pages show it.
+        description: What it looks for, as the pages show it.
+    """
     key = "collection_name"
     label = "Collection name"
     description = "The collection is named R0033, optionally with a _suffix."

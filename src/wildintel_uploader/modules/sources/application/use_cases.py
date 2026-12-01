@@ -9,31 +9,51 @@ from wildintel_uploader.modules.settings.domain.rules import revealed
 
 
 class SourcesUseCases(SourcesService):
-    """Over the sources it is given (infrastructure/sources, put together in wiring)."""
+    """The sources (SourcesService), over the sources of visits it is given (infrastructure/sources, put together in wiring).
+
+    Args:
+        epicollect: Epicollect5.
+        settings: The settings of the sources.
+        sources: The classes of the sources of visits.
+        form_columns: The columns of a CSV that answer the form of a visit.
+        form_error: Why a CSV is not the form of a visit.
+    """
 
     def __init__(self, epicollect: Epicollect5, settings: SourceSettings, sources: tuple[type[VisitSource], ...], *, form_columns, form_error) -> None:
         self._epicollect, self._settings, self._sources = epicollect, settings, sources
         self._form_columns, self._form_error = form_columns, form_error
 
     def _epicollect5(self, settings: Epicollect5Settings | None) -> Epicollect5Settings:
+        """The settings of Epicollect5: those given, else those in use.
+
+        Args:
+            settings: Those given, or None.
+
+        Returns:
+            The settings.
+        """
         return settings if settings is not None else self._settings.epicollect5()
 
     def sources(self) -> list[VisitSource]:
+        """See SourcesVisits.sources."""
         return [s() for s in self._sources]
 
     def visits(self, key: str, text: str | None = None, settings: Epicollect5Settings | None = None) -> VisitRows:
+        """See SourcesVisits.visits."""
         source = next((s() for s in self._sources if s.key == key), None)
         if source is None:
             raise SourceError(f"There is no source of visits called {key!r}.")
         return source.visits(text, self._epicollect, self._epicollect5(settings))
 
     def project_form(self, settings: Epicollect5Settings | None = None) -> dict:
+        """See SourcesProject.project_form."""
         cfg = self._epicollect5(settings)
         if not cfg.project_slug:
             raise SourceError("There is no Epicollect5 project saved yet — set its slug in Settings › Epicollect5.")
         return parse_project(self._epicollect.project(cfg.project_slug, cfg.client_id, revealed(cfg.client_secret)))
 
     def test_connection(self, slug: str | None, client_id: str | None, client_secret: str | None, settings: Epicollect5Settings | None = None) -> dict:
+        """See SourcesProject.test_connection."""
         saved = self._epicollect5(settings)
         slug, client_id, client_secret = (slug or "").strip(), (client_id or "").strip() or None, client_secret or None
         if not slug:
@@ -47,12 +67,14 @@ class SourcesUseCases(SourcesService):
                 "forms": len({i["form"] for i in parsed["inputs"]}), "inputs": len(parsed["inputs"])}
 
     def location_entries(self, location_id: str, revision: int | None, settings: Epicollect5Settings | None = None) -> list[dict]:
+        """See SourcesDeployments.location_entries."""
         wanted = location_id.strip().lower()
         if not wanted:
             raise SourceError("Choose the location first.")
         return self.deployment_entries([wanted], revision, settings)[wanted]
 
     def deployment_entries(self, location_ids: list[str], revision: int | None, settings: Epicollect5Settings | None = None) -> dict[str, list[dict]]:
+        """See SourcesDeployments.deployment_entries."""
         cfg = self._epicollect5(settings)
         if not cfg.enabled:
             raise SourceError("Epicollect5 is turned off — turn it on in Settings › Epicollect5.")
@@ -78,10 +100,13 @@ class SourcesUseCases(SourcesService):
         return {location: sorted(items, key=lambda e: e["created_at"], reverse=True) for location, items in found.items()}
 
     def form_columns(self, text: str) -> dict[str, str]:
+        """See SourcesVisits.form_columns."""
         return self._form_columns(text)
 
     def form_error(self, text: str) -> str | None:
+        """See SourcesVisits.form_error."""
         return self._form_error(text)
 
     def forget_tokens(self) -> None:
+        """See SourcesProject.forget_tokens."""
         self._epicollect.forget_tokens()

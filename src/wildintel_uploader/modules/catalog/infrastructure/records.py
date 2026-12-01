@@ -33,33 +33,42 @@ LocalFolderError = storage.StorageError   # a research project or location can't
 
 
 class RecordStoreOf(CatalogRecordStore):
-    """The records of the catalog of a collections folder as its repository keeps them — round the rules of the catalog, which would date them
-    anew: what a backup copies and restores."""
+    """The records of the catalog of a collections folder as its repository keeps them — round the rules of the catalog, which would date them anew:
+    what a backup copies and restores (CatalogRecordStore).
+
+    Args:
+        repository: Keeps the records as they are.
+        catalog: The catalog, for the people and the roles, which go through its rules.
+    """
 
     def __init__(self, repository: Callable[[], CatalogRepository], catalog: Callable[[], CatalogService]) -> None:
-        """`repository` keeps the records as they are; `catalog` is the catalog, for the people and the roles, which go through its rules."""
+        """See the class."""
         self._repository, self._catalog = repository, catalog
 
     # the people and the roles, as a backup holds them — by the rules of the catalog: a person is known by its username, a role by the name of
     # its person, whatever ids they have here
 
     def trappers(self) -> list[dict]:
-        """The people, those that were deleted too: a visit or a role of one that was deleted still says who it was."""
+        """See CatalogRecordStore.trappers: those removed too — a visit or a role of one removed still says who it was."""
         return [trapper_to_record(t) for t in self._catalog().trappers(True)]
 
     def keep_trappers(self, trappers: list[dict]) -> None:
+        """See CatalogRecordStore.keep_trappers."""
         self._catalog().save_trappers([trapper_from_record({**t, "id": t.get("id") or None}) for t in trappers])
 
     def roles(self, project: str, include_deleted: bool = False) -> list[dict]:
+        """See CatalogRecordStore.roles."""
         return [{**{k: v for k, v in role_to_record(role).items() if k != "trapper_ref"}, "trapper": role.trapper, "research_project": project}
                 for role in self._catalog().roles(project, include_deleted)]
 
     def keep_roles(self, project: str, roles: list[dict]) -> None:
+        """See CatalogRecordStore.keep_roles: what the catalog refuses is a LocalFolderError, with the same words."""
         with _as_local_folder_error():
             self._catalog().save_roles(project, [Role(trapper=r.get("trapper"), role=r.get("role") or "contributor", audit=Audit(id=r.get("id")))
                                                  for r in roles])
 
     def checkpoint(self, project: str) -> Callable[[], None]:
+        """See CatalogRecordStore.checkpoint."""
         repository = self._repository()
         record, records = repository.read_project(project), repository.checkpoint(project)
 
@@ -70,13 +79,12 @@ class RecordStoreOf(CatalogRecordStore):
         return put_back
 
     def project_record(self, project: str) -> dict | None:
-        """The record of a research project as it is kept — removed or not —, or None."""
+        """See CatalogRecordStore.project_record."""
         found = self._repository().read_project(project)
         return project_to_record(found) if found is not None else None
 
     def put_project_record(self, record: dict) -> None:
-        """Keeps the record of a research project as it is given — its id and dates too, as a backup has them —, in place of the one kept, or as a
-        new one (with its folder)."""
+        """See CatalogRecordStore.put_project_record."""
         repository, project = self._repository(), project_from_record(record)
         if repository.read_project(project.acronym) is not None:
             repository.save_project(project)
@@ -84,21 +92,29 @@ class RecordStoreOf(CatalogRecordStore):
             repository.add_project(project)
 
     def location_records(self, project: str) -> list[dict]:
+        """See CatalogRecordStore.location_records."""
         return [location_to_record(loc) for loc in self._repository().read_locations(project)]
 
     def put_location_records(self, project: str, records: list[dict]) -> None:
+        """See CatalogRecordStore.put_location_records."""
         self._repository().write_locations(project, [location_from_record(r, project) for r in records])
 
     def equipment_records(self, project: str, kind: str) -> list[dict]:
+        """See CatalogRecordStore.equipment_records."""
         return [equipment_to_record(i, kind) for i in self._repository().read_equipment(project, kind)]
 
     def put_equipment_records(self, project: str, kind: str, records: list[dict]) -> None:
+        """See CatalogRecordStore.put_equipment_records."""
         self._repository().write_equipment(project, kind, [equipment_from_record(r, kind, project) for r in records])
 
 
 @contextmanager
 def _as_local_folder_error():
-    """The errors of the catalog as the callers of before catch them: a LocalFolderError, with the same words — some still read them."""
+    """The errors of the catalog as the callers of before catch them: a LocalFolderError, with the same words — some still read them.
+
+    Raises:
+        LocalFolderError: The catalog refused what was done inside.
+    """
     try:
         yield
     except (UnknownProject, UnknownLocation, UnknownCamera) as exc:

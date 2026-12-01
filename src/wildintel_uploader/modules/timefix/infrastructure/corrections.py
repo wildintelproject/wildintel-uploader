@@ -13,7 +13,10 @@ CORRECTIONS_FILE = "time_corrections.json"
 
 
 class CorrectionsFile(Corrections):
+    """The fixes of a folder, in its ``time_corrections.json`` (Corrections). Nothing is changed without a record of it."""
+
     def read(self, folder: Path) -> list[dict]:
+        """See Corrections.read: a file that can't be read has none."""
         try:
             data = json.loads((folder / CORRECTIONS_FILE).read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
@@ -21,6 +24,7 @@ class CorrectionsFile(Corrections):
         return data if isinstance(data, list) else []
 
     def write(self, folder: Path, entry: dict) -> None:
+        """See Corrections.write: with the instant, in UTC, and the user of the system."""
         try:
             user = getpass.getuser()
         except Exception:

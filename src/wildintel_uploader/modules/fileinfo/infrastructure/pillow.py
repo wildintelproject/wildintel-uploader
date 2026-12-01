@@ -98,6 +98,8 @@ def _date_with_pillow(path: Path) -> datetime | None:
 
 
 class PillowReader(FallbackReader):
+    """The metadata of an image read with Pillow, one at a time, when there is no ExifTool (FallbackReader): the standard EXIF tags only."""
+
     def tags(self, path: Path, tags: list[str]) -> dict[str, str | None]:
         """See FallbackReader.tags: ``_tags_with_pillow``."""
         return _tags_with_pillow(path, tags)
@@ -112,6 +114,8 @@ class PillowReader(FallbackReader):
 
 
 class PillowDecoder(Decoder):
+    """Whether an image decodes in full, with Pillow (Decoder)."""
+
     def decode_error(self, path: Path) -> str | None:
         """See Decoder.decode_error: the image opened and loaded in full by Pillow; what fails, as it says it."""
         try:

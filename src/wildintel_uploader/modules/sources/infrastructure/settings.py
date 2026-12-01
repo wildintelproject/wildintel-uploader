@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 
 class Epicollect5Settings(BaseModel):
+    """The section EPICOLLECT5 of settings.toml as Pydantic reads and writes it. What each field means is in its ``description``."""
     enabled: bool = Field(default=False, description="Whether Epicollect5 is used as a source: of visits (its entries are downloaded as a CSV), and of the details of a deployment when it is imported. (EPICOLLECT5.enabled)")
     unmapped_to_comments: bool = Field(
         default=False,
@@ -25,6 +26,7 @@ class Epicollect5Settings(BaseModel):
 
 
 class EpicollectCsvSettings(BaseModel):
+    """The section EPICOLLECTCSV of settings.toml as Pydantic reads and writes it."""
     enabled: bool = Field(default=True, description="Whether the CSV downloaded from the new WildINTEL Epicollect project can be read for visits. (EPICOLLECTCSV.enabled)")
 
 

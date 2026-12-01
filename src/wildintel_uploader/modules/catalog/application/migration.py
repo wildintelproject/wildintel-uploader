@@ -10,6 +10,13 @@ from wildintel_uploader.modules.catalog.domain.ports import CatalogRepository
 
 @dataclass(frozen=True)
 class CopiedCatalog:
+    """What a move of the catalog copied.
+
+    Attributes:
+        trappers: How many people.
+        projects: How many research projects.
+        locations: How many locations.
+    """
     trappers: int
     projects: int
     locations: int = 0
@@ -23,9 +30,26 @@ class TargetNotEmpty(CatalogError):
 
 
 def copy_catalog(source: CatalogRepository, target: CatalogRepository, *, replace: bool = False) -> CopiedCatalog:
-    """Copies the people, the research projects and their locations of `source` to `target`, as they are kept, and reads them back. TargetNotEmpty: `target` has
-    records and `replace` is off (with it, the people are replaced, and the research projects of `source` replace those with their acronym);
-    CatalogError: what was copied does not read back as it was."""
+    """Copies the people, the research projects and their locations from one place to another, as they are kept — ids and dates too, nothing dated
+    anew —, and reads them back to see that they are the same. It knows only the port: any two repositories do.
+
+    Args:
+        source: Where the catalog is.
+        target: Where it goes.
+        replace: Whether what ``target`` holds is replaced: the people, and the research projects with the acronyms of those of ``source``.
+
+    Returns:
+        How many of each were copied.
+
+    Raises:
+        TargetNotEmpty: ``target`` holds records and ``replace`` is off.
+        CatalogError: What was copied does not read back as it was — the catalog stays where it was.
+
+    Example::
+
+        copy_catalog(JsonCatalogRepository(root), SqlCatalogRepository(engine))
+        CopiedCatalog(trappers=12, projects=2, locations=40)
+    """
     trappers, projects = source.read_trappers(), source.read_projects()
     if not replace and (target.read_trappers() or target.read_projects()):
         raise TargetNotEmpty()

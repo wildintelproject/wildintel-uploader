@@ -12,12 +12,25 @@ Period = tuple[datetime, datetime]
 
 
 class TimeFixError(Exception):
-    """A folder that isn't one, a run that isn't there, an offset that can't be, a visit that gives no period…"""
+    """What can't be done to the dates: a folder that isn't one, a run that isn't there, an offset that can't be, a visit that gives no period… Its
+    message is for the person.
+    """
 
 
 @dataclass(frozen=True)
 class VisitOfTheImages:
-    """The visit that left the camera — by its research project, location, day and time —, whose deployment's period the images are checked against."""
+    """The visit that left the camera, whose deployment's period the images are checked against.
+
+    Attributes:
+        research_project_id: Its research project.
+        location_id: Its location.
+        date: Its day, on the wall clock of the location, ``YYYY-MM-DD``.
+        time: Its time, ``HH:MM:SS``.
+
+    Examples:
+        >>> VisitOfTheImages("DONA", "DONA_01", "2026-03-01", "10:00:00").location_id
+        'DONA_01'
+    """
     research_project_id: str
     location_id: str
     date: str
@@ -26,62 +39,194 @@ class VisitOfTheImages:
 
 class TimeFixService(ABC):
 
+    """All that the module of the fixes of the dates offers: the timeline of the images of a folder, a run shifted, images taken out."""
     @abstractmethod
     def timeline(self, folder: str, visit: VisitOfTheImages | None = None) -> dict:
-        """The images of the folder in the camera's order, with their times, segments and the fixes made so far."""
+        """The images of a folder in the camera's order, with their times, their segments and the fixes made so far.
+
+        Args:
+            folder: The folder of the images — the copy of a card.
+            visit: The visit that left the camera, to check the dates against its deployment's period; None not to.
+
+        Returns:
+            ``{"folder", "period", "tolerance_hours", "images", "segments", "undated", "outside", "problems", "ok", "corrections"}`` (see
+            domain.rules.timeline).
+
+        Raises:
+            TimeFixError: It is not a folder, or the visit gives no period.
+
+        Example::
+
+            timeline("/tmp/wildintel-sd/k3j9/DONA_01", VisitOfTheImages("DONA", "DONA_01", "2026-03-01", "10:00:00"))["problems"]
+            ["The time goes backwards 1 time(s): the images make 2 segments."]
+        """
 
     @abstractmethod
     def shift(self, folder: str, visit: VisitOfTheImages | None, first: str, last: str | None, offset_seconds: int, reason: str = "") -> dict:
-        """Moves the date and time of a run of images by an offset; the timeline after it."""
+        """Moves the date and the time of a run of images by an offset, and writes the fix down.
+
+        Args:
+            folder: The folder of the images.
+            visit: The visit that left the camera, or None.
+            first: The first image of the run.
+            last: Its last image; None for up to the last of the folder.
+            offset_seconds: The offset, in seconds; negative goes back.
+            reason: Why, for the record of the fix.
+
+        Returns:
+            The timeline after it.
+
+        Raises:
+            TimeFixError: The offset is 0, the run is not there, or the dates can't be changed (no ExifTool).
+
+        Example::
+
+            shift(folder, visit, first="IMG_0010.JPG", last="IMG_0099.JPG", offset_seconds=3600, reason="The clock was an hour behind.")["ok"]
+            True
+        """
 
     @abstractmethod
     def remove(self, folder: str, visit: VisitOfTheImages | None, names: list[str], reason: str = "") -> dict:
-        """Takes images whose time can't be made right out of the folder; the timeline after it."""
+        """Takes images whose time can't be made right out of the folder, and writes it down.
+
+        Args:
+            folder: The folder of the images.
+            visit: The visit that left the camera, or None.
+            names: The images.
+            reason: Why, for the record of the fix.
+
+        Returns:
+            The timeline after it.
+
+        Raises:
+            TimeFixError: None was chosen, or one is not there.
+
+        Example::
+
+            remove(folder, visit, ["IMG_0001.JPG"], reason="Taken at the factory date.")["images"][0]["name"]
+            "IMG_0002.JPG"
+        """
 
 
 class VisitsOfTheLocation(ABC):
+    """The visits of a location, as the fixes of the dates read them."""
+
     @abstractmethod
     def visits(self, research_project_id: str, location_id: str) -> list[dict]:
-        """The visits kept to a location. Raises TimeFixError when they can't be read."""
+        """The visits kept to a location.
+
+        Args:
+            research_project_id: The research project.
+            location_id: The location.
+
+        Returns:
+            The visits, with their day and time.
+
+        Raises:
+            TimeFixError: They can't be read.
+        """
 
 
 class ImageFolder(ABC):
+    """The folder of images whose dates are fixed: the copy of a card — the card itself is never touched."""
+
     @abstractmethod
     def open(self, folder: str) -> Path:
-        """The folder. Raises TimeFixError when it is not one."""
+        """The folder.
+
+        Args:
+            folder: Its path.
+
+        Returns:
+            The folder.
+
+        Raises:
+            TimeFixError: It is not one.
+        """
 
     @abstractmethod
     def images(self, folder: Path) -> list[Path]:
-        """Its images, in the order the camera numbered them."""
+        """The images of a folder.
+
+        Args:
+            folder: The folder.
+
+        Returns:
+            The images, in the order the camera numbered them.
+        """
 
     @abstractmethod
     def delete(self, images: list[Path]) -> None:
-        ...
+        """Removes images from the folder.
+
+        Args:
+            images: The images.
+        """
 
 
 class ImageDates(Protocol):
+    """When the images say they were taken (modules.fileinfo)."""
+
     def dates(self, paths: list[Path]) -> dict[Path, datetime | None]:
-        """When each image says it was taken (what the images say: modules.fileinfo)."""
+        """When each image says it was taken.
+
+        Args:
+            paths: The images.
+
+        Returns:
+            The date of each, as the camera's wall clock; None for one that says none.
+        """
         ...
 
 
 class DateShifter(ABC):
+    """What moves the dates of images."""
+
     @abstractmethod
     def shift(self, folder: Path, images: list[Path], offset_seconds: int) -> None:
-        """Moves every date of the images by the offset. Raises TimeFixError when it can't."""
+        """Moves every date of some images by an offset.
+
+        Args:
+            folder: Their folder.
+            images: The images.
+            offset_seconds: The offset, in seconds.
+
+        Raises:
+            TimeFixError: They can't be changed.
+        """
 
 
 class Corrections(ABC):
+    """The fixes made to the dates of a folder, written down beside its images — so a shift can be undone by shifting back."""
+
     @abstractmethod
     def read(self, folder: Path) -> list[dict]:
-        ...
+        """The fixes written down for a folder.
+
+        Args:
+            folder: The folder.
+
+        Returns:
+            Each fix, as it was written; none when there are none.
+        """
 
     @abstractmethod
     def write(self, folder: Path, entry: dict) -> None:
-        """Writes a fix down beside the images — what, to which, by how much, why —, with when and by whom."""
+        """Writes a fix down beside the images — what, to which, by how much, why —, with when and by whom.
+
+        Args:
+            folder: The folder.
+            entry: The fix: ``{"action": "shift" | "remove", …, "reason"}``.
+        """
 
 
 class Tolerance(ABC):
+    """The tolerance of the settings."""
+
     @abstractmethod
     def hours(self) -> float:
-        """How far from the deployment's period an image may be and still be in it (POSTVALIDATION.tolerance_hours)."""
+        """How far from the deployment's period an image may be and still be in it (``POSTVALIDATION.tolerance_hours``).
+
+        Returns:
+            The hours.
+        """

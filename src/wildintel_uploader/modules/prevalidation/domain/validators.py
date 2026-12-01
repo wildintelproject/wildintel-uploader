@@ -10,10 +10,25 @@ from wildintel_uploader.modules.prevalidation.domain.models import ImageOptions
 
 
 class ImageValidator(ABC):
+    """A check of the images of a folder, as a class (#246).
+
+    Attributes:
+        key: The name the settings, the reports and the pages use.
+        label: Its name, as the pages show it.
+        description: What it looks for, as the pages show it.
+    """
     key: ClassVar[str]
     label: ClassVar[str]
     description: ClassVar[str]
 
     @abstractmethod
     def run(self, folder: MediaFolder, options: ImageOptions) -> dict:
-        """What it found, by the keys of the result."""
+        """Runs the check over the images of a folder.
+
+        Args:
+            folder: The folder: its images and what is known of them, read once for every check.
+            options: What the settings and the caller say of the checks.
+
+        Returns:
+            What it found, by the keys of the result (``corrupted``, ``sequence_issues``, ``cameras``…).
+        """

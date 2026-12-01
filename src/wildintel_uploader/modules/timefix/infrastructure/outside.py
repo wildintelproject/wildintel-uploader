@@ -11,10 +11,16 @@ from wildintel_uploader.modules.visits.domain.ports import VisitsKept
 
 
 class VisitsThroughTheirContract(VisitsOfTheLocation):
+    """The visits of a location, through the contract of the module of the visits (VisitsOfTheLocation).
+
+    Args:
+        visits: The visits kept.
+    """
     def __init__(self, visits: Callable[[], VisitsKept]) -> None:
         self._visits = visits
 
     def visits(self, research_project_id: str, location_id: str) -> list[dict]:
+        """See VisitsOfTheLocation.visits."""
         try:
             return cast(list[dict], self._visits().visits(research_project_id, location_id))   # the timefix reads a visit's date and time
         except VisitsError as exc:
@@ -22,10 +28,15 @@ class VisitsThroughTheirContract(VisitsOfTheLocation):
 
 
 class ToleranceInUse(Tolerance):
-    """The tolerance POSTVALIDATION says — `postvalidation` gives it, asked each time."""
+    """The tolerance POSTVALIDATION says (Tolerance).
+
+    Args:
+        postvalidation: Gives the section POSTVALIDATION, asked each time.
+    """
 
     def __init__(self, postvalidation: Callable[[], Any]) -> None:
         self._postvalidation = postvalidation
 
     def hours(self) -> float:
+        """See Tolerance.hours."""
         return self._postvalidation().tolerance_hours

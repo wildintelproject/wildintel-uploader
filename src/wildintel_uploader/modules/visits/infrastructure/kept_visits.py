@@ -18,24 +18,62 @@ from wildintel_uploader.modules.visits.domain.shapes import Camera, ClosedVisit,
 
 
 class KeptVisits:
-    """The visits of the research projects of a collections folder; `catalog` is its catalog, through its contract."""
+    """The visits of the research projects of a collections folder, kept by the ids of what they point to and told by their names.
+
+    Args:
+        root: The collections folder.
+        catalog: Gives its catalog, through its contract.
+    """
 
     def __init__(self, root: Path, catalog: Callable[[], CatalogService]) -> None:
         self.root, self._catalog = root, catalog
 
     def _store(self) -> storage.ProjectStore:
+        """The records of the collections folder.
+
+        Returns:
+            The store.
+        """
         return storage.open_store(self.root)
 
     def checkpoint(self, project: str) -> Callable[[], None]:
+        """See VisitRepository.checkpoint.
+
+        Args:
+            project: The research project.
+        """
         return storage.checkpoint(self._store, project, ["visits", "unknown_visits", "planned_revisions"])
 
     def _raw(self, project: str) -> builtins.list[Visit]:
+        """The visits of a research project, as they are kept.
+
+        Args:
+            project: The research project.
+
+        Returns:
+            The records.
+        """
         return cast(builtins.list[Visit], self._store().read_records(project, "visits"))   # the store keeps records: these are visits
 
     def _write_raw(self, project: str, visits: builtins.list[Visit]) -> None:
+        """Keeps the visits of a research project as they are given.
+
+        Args:
+            project: The research project.
+            visits: The records.
+        """
         self._store().write_records(project, "visits", cast(builtins.list[dict], visits))
 
     def _refs(self, project: str, trappers=None) -> Refs:
+        """What the visits of a research project point to.
+
+        Args:
+            project: The research project.
+            trappers: The people, when they are known already; None to read them.
+
+        Returns:
+            The references.
+        """
         catalog = self._catalog()
         cameras, cards = ([{**view.seen(i), "research_project": project} for i in catalog.equipment(project, kind, include_deleted=True)]
                           for kind in ("cameras", "sd_cards"))
@@ -48,9 +86,25 @@ class KeptVisits:
         return [view.seen(loc) for loc in self._catalog().locations(project, include_deleted=True)]
 
     def _modifiable(self, project: str) -> None:
+        """Checks that a research project can be modified.
+
+        Args:
+            project: The research project.
+
+        Raises:
+            StorageError: It is archived.
+        """
         self._catalog().require_project(project, modifiable=True)
 
     def kept_count(self, project: str) -> int:
+        """How many records of visits a research project keeps — those removed too.
+
+        Args:
+            project: The research project.
+
+        Returns:
+            How many.
+        """
         return len(self._raw(project))
 
     def list(self, project: str, location_id: str | None = None, trappers=None) -> builtins.list[Visit]:
@@ -69,6 +123,15 @@ class KeptVisits:
         return [v for v in visits if str(v.get("location_id", "")).lower() == location_id.lower()]
 
     def add(self, project: str, visit: Visit) -> Visit:
+        """Keeps a new visit — it takes the place of the unknown one of its site in its revision.
+
+        Args:
+            project: The research project.
+            visit: The visit, told.
+
+        Returns:
+            It, as it was kept, told.
+        """
         self.add_many(project, [visit])
         return refs_of.as_told(self._raw(project)[-1], self._refs(project))
 
@@ -132,6 +195,14 @@ class KeptVisits:
         return changed
 
     def closed(self, project: str) -> builtins.list[ClosedVisit]:
+        """The deployments closed and not imported yet (domain.deployments.closed).
+
+        Args:
+            project: The research project.
+
+        Returns:
+            ``[{"visit", "end", "deployment_id", "collection"}, …]``.
+        """
         return visit_deployments.closed(self.list(project))
 
     def link(self, project: str, location_id: str, date: str, time: str, deployment_id: str) -> Visit:
@@ -155,9 +226,23 @@ class KeptVisits:
     # the unknown visits and the revisions planned
 
     def unknown(self, project: str) -> builtins.list[UnknownVisit]:
+        """The visits known only to have been made, told.
+
+        Args:
+            project: The research project.
+
+        Returns:
+            ``[{"location_id", "session"}, …]``.
+        """
         return refs_of.unknown_told(cast(builtins.list[UnknownVisit], self._store().read_records(project, "unknown_visits")), self._locations(project))
 
     def _write_unknown(self, project: str, unknown: builtins.list[UnknownVisit]) -> None:
+        """Keeps the visits not known, each pointing to its location by id.
+
+        Args:
+            project: The research project.
+            unknown: The visits not known, told.
+        """
         if not unknown:
             self._store().delete_records(project, "unknown_visits")
             return
@@ -179,6 +264,15 @@ class KeptVisits:
         return sorted({str(r.get("session") or "").upper() for r in self._store().read_records(project, "planned_revisions") if r.get("session")})
 
     def plan_revision(self, project: str, session: str) -> str:
+        """Keeps a revision as planned — once.
+
+        Args:
+            project: The research project.
+            session: The revision.
+
+        Returns:
+            The revision.
+        """
         self._modifiable(project)
         session = session.upper()
         if session not in self.planned_revisions(project):

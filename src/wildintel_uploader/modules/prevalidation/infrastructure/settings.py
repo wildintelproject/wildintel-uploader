@@ -12,8 +12,9 @@ from wildintel_uploader.modules.settings.domain.rules import check_defaults
 
 
 class ValidationSettings(BaseModel):
-    """Which of the "Validate folder contents" checks the wizard shows — and
-    so runs. Each looks at the folder alone, without knowing the deployment."""
+    """The section VALIDATION of settings.toml as Pydantic reads and writes it: which of the checks of the images the wizard shows — and so runs.
+    Each looks at the folder alone, without knowing the deployment. What each field means is in its ``description``.
+    """
 
     corrupted: bool = Field(default=True, description="Corrupted images. (VALIDATION.corrupted)")
     sequence: bool = Field(default=True, description="Shooting order vs. filename sequence. (VALIDATION.sequence)")
@@ -28,7 +29,17 @@ class ValidationSettings(BaseModel):
     @field_validator("camera_levels", mode="before")
     @classmethod
     def _camera_levels(cls, value):
-        """Each level its fields once, as written, and each level once; a level with no field is left out, and a name that cannot be a field is refused."""
+        """Each level its fields once, as written, and each level once; a level with no field is left out.
+
+        Args:
+            value: The levels, as the file has them.
+
+        Returns:
+            The levels.
+
+        Raises:
+            ValueError: A name that can't be an EXIF field.
+        """
         out: list[list[str]] = []
         for level in value or []:
             fields: list[str] = []
@@ -51,7 +62,17 @@ class ValidationSettings(BaseModel):
     @field_validator("exif_fields", mode="before")
     @classmethod
     def _exif_fields(cls, value):
-        """Each field once, as written; the capture date is always expected, so it is not one of them. A name ExifTool could not have is refused."""
+        """Each field once, as written; the capture date is always expected, so it is not one of them.
+
+        Args:
+            value: The fields, as the file has them.
+
+        Returns:
+            The fields.
+
+        Raises:
+            ValueError: A name that can't be an EXIF field.
+        """
         out: list[str] = []
         for name in value or []:
             name = str(name).strip()
@@ -69,6 +90,14 @@ class ValidationSettings(BaseModel):
     @field_validator("defaults", mode="before")
     @classmethod
     def _defaults(cls, value):
+        """How each check starts, checked: one of ``required``, ``warn`` or ``skip`` for each check, the missing ones as they started before.
+
+        Args:
+            value: The defaults, as the file has them.
+
+        Returns:
+            The defaults.
+        """
         return check_defaults(value, IMAGE_CHECKS, IMAGE_CHECK_DEFAULTS)
 
 

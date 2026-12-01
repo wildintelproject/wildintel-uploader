@@ -47,13 +47,46 @@ _ID = re.compile(r"^\d{8}-\d{6}_(validation|postvalidation|preprocessing|repair|
 
 
 def is_report_id(text: str) -> bool:
-    """Only a report's id is taken for one: never a path."""
+    """Whether a text is the id of a report — only that is taken for one: never a path.
+
+    Args:
+        text: The text.
+
+    Returns:
+        True for ``<YYYYMMDD-HHMMSS>_<kind>_<name>``.
+
+    Examples:
+        >>> is_report_id("20261201-090000_validation_DONA_01"), is_report_id("../settings.toml")
+        (True, False)
+    """
     return bool(_ID.match(text))
 
 
 # ── building ──
 
 class ReportBuilder:
+    """A report being made: its entries added one by one, then built.
+
+    Args:
+        kind: Its kind: one of ``KINDS``.
+        title: Its title.
+        source_dir: The folder of its images, or None.
+        deployment_id: Its deployment, or None.
+        parameters: What it ran with.
+
+    Attributes:
+        entries: The entries so far.
+        scopes: The scope of each check: ``"images"`` or ``"deployment"``.
+        checked: How many things were checked.
+
+    Examples:
+        >>> b = ReportBuilder("validation", "Validation of x", source_dir="x", deployment_id=None, parameters={})
+        >>> b.per_image("corrupted", ["a.jpg", "b.jpg"], {"b.jpg": "truncated"}, "can be read", tag="Corrupted")
+        >>> b.deployment("structure", True, "all the images are in one folder")
+        >>> r = b.build("2026-12-01T09:00:00+00:00")
+        >>> r["totals"], r["checks"]["corrupted"]["failed"], b.failed_images()
+        ({'entries': 3, 'ok': 2, 'failed': 1, 'images_with_issues': 1}, 1, ['b.jpg'])
+    """
     def __init__(self, kind: str, title: str, *, source_dir: str | None, deployment_id: str | None, parameters: dict) -> None:
         self.kind, self.title, self.source_dir, self.deployment_id, self.parameters = kind, title, source_dir, deployment_id, parameters
         self.entries: list[dict] = []
@@ -61,6 +94,16 @@ class ReportBuilder:
         self.checked = 0
 
     def add(self, identifier: str, check: str, ok: bool, message: str, *, scope: str = "images", tag: str | None = None) -> None:
+        """Adds an entry: one check of one thing.
+
+        Args:
+            identifier: The thing: an image, by its path in the folder, or ``"(deployment)"``.
+            check: The check.
+            ok: Whether it passed.
+            message: What it says.
+            scope: ``"images"`` or ``"deployment"``.
+            tag: A few words of what is wrong, for a badge — only for one that failed.
+        """
         self.scopes.setdefault(check, scope)
         entry = {"identifier": identifier, "check": check, "status": "ok" if ok else "failed", "message": message}
         if not ok and tag:
@@ -68,23 +111,49 @@ class ReportBuilder:
         self.entries.append(entry)
 
     def deployment(self, check: str, ok: bool, message: str) -> None:
+        """Adds an entry of the deployment.
+
+        Args:
+            check: The check.
+            ok: Whether it passed.
+            message: What it says.
+        """
         self.add(DEPLOYMENT, check, ok, message, scope="deployment")
 
     def per_image(self, check: str, images: Iterable[str], problems: dict[str, str], ok_message: str, *, tags: dict[str, str] | None = None, tag: str | None = None) -> None:
-        """Every image has an entry for the check: its problem, or that it passed. A failed one gets the short tag
-        `tags` gives it, or `tag`."""
+        """Adds an entry for every image: its problem, or that it passed.
+
+        Args:
+            check: The check.
+            images: The images.
+            problems: The problem of each image that failed.
+            ok_message: What the entry of one that passed says.
+            tags: The tag of each one that failed.
+            tag: The tag of one that failed when ``tags`` gives none.
+        """
         self.scopes.setdefault(check, "images")
         for name in images:
             problem = problems.get(name)
             self.add(name, check, problem is None, problem if problem is not None else ok_message, tag=(tags or {}).get(name, tag))
 
     def failed_images(self) -> list[str]:
-        """The images that failed a check — whose capture date the report gives —, by their paths in the source folder."""
+        """The images that failed a check — whose capture date the report gives.
+
+        Returns:
+            Their paths in the folder, sorted; none when the report has no folder.
+        """
         return sorted({e["identifier"] for e in self.entries if e["status"] == "failed" and e["identifier"] != DEPLOYMENT}) if self.source_dir else []
 
     def build(self, created_at: str, taken: dict[str, datetime | None] | None = None) -> dict:
-        """The report, made at `created_at`; `taken` is when each failed image was taken, as its EXIF says (the images that are fine aren't
-        opened)."""
+        """The report.
+
+        Args:
+            created_at: When it is made, ISO 8601.
+            taken: When each failed image was taken, as its EXIF says (the images that are fine aren't opened); None for none.
+
+        Returns:
+            ``{"kind", "title", "created_at", "source_dir", "deployment_id", "parameters", "checked", "checks", "totals", "entries"}``.
+        """
         checks: dict[str, dict] = {}
         for entry in self.entries:
             info = checks.setdefault(entry["check"], {"label": LABELS.get(entry["check"], entry["check"]), "scope": self.scopes[entry["check"]], "ok": 0, "failed": 0})
@@ -104,7 +173,23 @@ class ReportBuilder:
 
 
 def validation_report(found: dict, source: Path, images: list[str], checks: Iterable[str] | None = None) -> ReportBuilder:
-    """The report of what the checks of the images of `source` found (`images`: their paths in it)."""
+    """The report of what the checks of the images of a folder found.
+
+    Args:
+        found: What the checks found (modules.prevalidation).
+        source: The folder.
+        images: Its images, by their paths in it.
+        checks: The checks that ran; None for all those of the images.
+
+    Returns:
+        The report, to be built.
+
+    Examples:
+        >>> from pathlib import Path
+        >>> b = validation_report({"corrupted": [{"path": "a.jpg", "error": "truncated"}]}, Path("x"), ["a.jpg", "b.jpg"], ["corrupted"])
+        >>> [(e["identifier"], e["status"]) for e in b.entries]
+        [('a.jpg', 'failed'), ('b.jpg', 'ok')]
+    """
     ran = set(checks) if checks is not None else set(IMAGE_CHECKS)
     b = ReportBuilder("validation", f"Validation of {source.name}", source_dir=str(source), deployment_id=None, parameters={"checks": sorted(ran)})
     b.checked = found.get("checked_count", len(images))
@@ -139,8 +224,18 @@ def validation_report(found: dict, source: Path, images: list[str], checks: Iter
 
 
 def postvalidation_report(result: dict, deployment_id: str, source: Path, images: list[str], parameters: dict | None = None) -> ReportBuilder:
-    """The report of validate_deployment_consistency's result — with the statistical checks' added to it, as the
-    endpoint does."""
+    """The report of what the checks of a deployment found — the statistical ones too.
+
+    Args:
+        result: What the checks found (modules.postvalidation).
+        deployment_id: The deployment.
+        source: The folder of its images.
+        images: Its images.
+        parameters: What the checks ran with.
+
+    Returns:
+        The report, to be built.
+    """
     b = ReportBuilder("postvalidation", f"Postvalidation of {deployment_id}", source_dir=str(source), deployment_id=deployment_id, parameters=parameters or {})
     b.checked = result.get("checked_count", len(images))
     for check in ("deployment_id", "collection_prefix", "collection_name", "location", "sd_card", "photo_count", "image_count", "sequence_count", "sequence_length"):
@@ -158,9 +253,20 @@ def postvalidation_report(result: dict, deployment_id: str, source: Path, images
 
 def repair_report(deployment_id: str, dest: Path, images: list[str], files: list[tuple[str, bool, str]], seal: dict | None,
                   preprocessing: dict[str, dict[str, str]]) -> ReportBuilder:
-    """What a repair did and found: which metadata files it wrote (files: (name, ok, what)), what the folder's own images
-    passed of the validation and the postvalidation — as the seal it wrote says — and of the preprocessing
-    (preprocessing: check -> {image: problem}; an image that isn't in a check's dict passed it)."""
+    """The report of a repair: the metadata files it wrote, what the images of the folder passed of the validation and the postvalidation — as the
+    seal it wrote says — and of the preprocessing.
+
+    Args:
+        deployment_id: The deployment.
+        dest: Its folder.
+        images: Its images.
+        files: ``(name, ok, what)`` of each metadata file.
+        seal: The seal written, or None.
+        preprocessing: ``{check: {image: problem}}``; an image that isn't in a check passed it.
+
+    Returns:
+        The report, to be built.
+    """
     b = ReportBuilder("repair", f"Repair of {deployment_id}", source_dir=str(dest), deployment_id=deployment_id, parameters={})
     b.checked = len(images)
     for name, ok, message in files:
@@ -185,16 +291,52 @@ def repair_report(deployment_id: str, dest: Path, images: list[str], files: list
 
 
 def _megabytes(size: int | None) -> str:
+    """A size, in megabytes.
+
+    Args:
+        size: In bytes, or None.
+
+    Returns:
+        ``<n.n> MB``.
+
+    Examples:
+        >>> _megabytes(8_700_000)
+        '8.7 MB'
+    """
     return f"{(size or 0) / 1_000_000:.1f} MB"
 
 
 def _size(record: dict, prefix: str) -> str:
-    """An image's size, as the report says it: 6000×4000, 8.7 MB — `prefix` "original_" for the one it had before it was processed."""
+    """The size of an image, as the report says it.
+
+    Args:
+        record: What the preprocessing says of it.
+        prefix: ``"original_"`` for the one it had before it was processed; ``""`` for the one it has.
+
+    Returns:
+        ``<width>×<height>, <n.n> MB``.
+
+    Examples:
+        >>> _size({"width": 2400, "height": 1600, "bytes": 900_000}, "")
+        '2400×1600, 0.9 MB'
+    """
     return f"{record[prefix + 'width']}×{record[prefix + 'height']}, {_megabytes(record.get(prefix + 'bytes'))}"
 
 
 def preprocessing_report(records: list[dict], skipped: list[dict], deployment_id: str, source: Path, dest: Path, options: dict) -> ReportBuilder:
-    """What preprocessing did to each image — and the ones it couldn't process."""
+    """The report of what the preprocessing did to each image — and of those it couldn't process.
+
+    Args:
+        records: What it did to each.
+        skipped: ``{"name", "detail"}`` of those it couldn't.
+        deployment_id: The deployment.
+        source: The folder of the images.
+        dest: Where they went.
+        options: The options it ran with.
+
+    Returns:
+        The report, to be built — its entries in natural file-name order.
+    """
     b = ReportBuilder("preprocessing", f"Processing of {deployment_id}", source_dir=str(source), deployment_id=deployment_id, parameters={**options, "destination": str(dest)})
     b.checked = len(records) + len(skipped)
     for r in records:
@@ -211,9 +353,19 @@ def preprocessing_report(records: list[dict], skipped: list[dict], deployment_id
 
 
 def upload_report(collection: str, research_project: str, items: list[dict], *, started_at: str, finished_at: str) -> ReportBuilder:
-    """The report of an upload to Trapper: for each deployment the steps it went through — what each said — and, when it
-    failed, the check "Upload" with the reason. `items` are the page's: {"id", "state": "done" | "failed", "images", "bytes",
-    "location_id", "location_created", "deployment_created", "error", "steps": [{"label", "message"}]}."""
+    """The report of an upload to TRAPPER: for each deployment the steps it went through and, when it failed, the check "Upload" with the reason.
+
+    Args:
+        collection: The collection.
+        research_project: The research project.
+        items: Each deployment, as the page has it: ``{"id", "state": "done" | "failed", "images", "bytes", "location_id", "location_created",
+            "deployment_created", "error", "steps": [{"label", "message"}]}``.
+        started_at: When it started.
+        finished_at: When it finished.
+
+    Returns:
+        The report, to be built.
+    """
     b = ReportBuilder("upload", f"Upload of {collection}", source_dir=None, deployment_id=None,
                  parameters={"collection": collection, "research_project": research_project, "started_at": started_at, "finished_at": finished_at})
     b.checked = len(items)
@@ -228,8 +380,17 @@ def upload_report(collection: str, research_project: str, items: list[dict], *, 
 
 
 def visits_import_report(research_project_id: str, result: dict, saved: int) -> ReportBuilder:
-    """The report of an import of visits: an entry for each row of the file — what became of it, and why — then what was odd about the visits, what was worth knowing,
-    what the import created and the sites that are not locations. `result` is what the reading of a file of visits gave (visits.application.visit_file) (with the folder's changes told by `saved`)."""
+    """The report of an import of visits: an entry for each row of the file — what became of it, and why —, then what was odd about the visits, what
+    was worth knowing, what the import created, and the sites that are not locations.
+
+    Args:
+        research_project_id: The research project.
+        result: What the reading of the file of visits gave (modules.visits).
+        saved: How many visits were kept.
+
+    Returns:
+        The report, to be built.
+    """
     b = ReportBuilder("visits", f"Visits imported to {research_project_id}", source_dir=None, deployment_id=None,
                  parameters={"research_project": research_project_id, "saved": saved, "skipped": result.get("skipped", 0)})
     rows = result.get("rows", [])
@@ -261,27 +422,80 @@ def visits_import_report(research_project_id: str, result: dict, saved: int) -> 
 # ── keeping and giving ──
 
 def _slug(text: str) -> str:
+    """A text as it can be in the id of a report.
+
+    Args:
+        text: The text.
+
+    Returns:
+        Letters, digits, ``_``, ``.`` and ``-`` only, at most 60; ``report`` when nothing is left.
+
+    Examples:
+        >>> _slug("R0003 DONA/01"), _slug("///")
+        ('R0003-DONA-01', 'report')
+    """
     return re.sub(r"[^0-9A-Za-z_.-]+", "-", text).strip("-")[:60] or "report"
 
 
 def report_name(report: dict) -> str:
-    """What a report's id says after its date and kind: its deployment, its folder, its research project — or its kind."""
+    """What the id of a report says after its date and kind: its deployment, its folder, its research project — or its kind.
+
+    Args:
+        report: The report.
+
+    Returns:
+        The name.
+
+    Examples:
+        >>> report_name({"kind": "validation", "deployment_id": None, "source_dir": "/media/sd/DONA_01"})
+        'DONA_01'
+    """
     return _slug(report.get("deployment_id") or Path(report.get("source_dir") or "").name
                  or (report["parameters"]["research_project"] if report["kind"] == "visits" else report["kind"]))
 
 
 def lists(report: dict, relative: str) -> bool:
-    """Whether a report names an image of its folder: only those are shown."""
+    """Whether a report names an image of its folder: only those are shown.
+
+    Args:
+        report: The report.
+        relative: The image, by its path in the folder.
+
+    Returns:
+        True when it has an entry for it.
+
+    Examples:
+        >>> lists({"source_dir": "x", "entries": [{"identifier": "a.jpg"}]}, "a.jpg"), lists({"source_dir": "x", "entries": []}, "../y")
+        (True, False)
+    """
     return bool(report.get("source_dir")) and relative in {e["identifier"] for e in report["entries"]}
 
 
 def summary(report: dict) -> dict:
-    """What a report says of itself — without its entries."""
+    """What a report says of itself — without its entries.
+
+    Args:
+        report: The report.
+
+    Returns:
+        ``{"id", "kind", "title", "created_at", "source_dir", "deployment_id", "checked", "totals"}``.
+    """
     return {k: report.get(k) for k in ("id", "kind", "title", "created_at", "source_dir", "deployment_id", "checked", "totals")}
 
 
 def to_csv(report: dict) -> str:
-    """One row per entry — an image or the deployment, a check, whether it passed and what it says."""
+    """A report as CSV: one row per entry — an image or the deployment, a check, whether it passed and what it says.
+
+    Args:
+        report: The report.
+
+    Returns:
+        The CSV, with its header.
+
+    Examples:
+        >>> to_csv({"entries": [{"identifier": "a.jpg", "check": "corrupted", "status": "ok", "message": "can be read"}]}).splitlines()
+        ['identifier,check,status,message', 'a.jpg,corrupted,ok,can be read']
+    """
     out = io.StringIO()
     writer = csv.writer(out)
     writer.writerow(CSV_COLUMNS)

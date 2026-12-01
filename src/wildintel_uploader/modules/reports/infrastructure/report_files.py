@@ -14,12 +14,17 @@ from wildintel_uploader.modules.reports.domain.ports import FolderImages, KeptRe
 
 
 class ReportFiles(KeptReports):
-    """`root` says the reports folder (the settings' REPORTS dir), asked each time."""
+    """The reports as JSON files in the reports folder — ``<date>-<time>_<kind>_<name>.json`` (KeptReports).
+
+    Args:
+        root: The reports folder (the settings' REPORTS dir), asked each time.
+    """
 
     def __init__(self, root: Callable[[], Path]) -> None:
         self._root = root
 
     def keep(self, report: dict, kind: str, name: str) -> str:
+        """See KeptReports.keep: two reports in the same second do not overwrite each other (``-2``, ``-3``…), and each is written whole or not at all."""
         root = self._root()
         root.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -33,15 +38,28 @@ class ReportFiles(KeptReports):
         return report_id
 
     def _path(self, report_id: str) -> Path:
+        """The file of a report.
+
+        Args:
+            report_id: Its id.
+
+        Returns:
+            The file.
+
+        Raises:
+            ReportMissing: There is none.
+        """
         path = self._root() / f"{report_id}.json"
         if not path.is_file():
             raise ReportMissing(f"There is no report '{report_id}'.")
         return path
 
     def read(self, report_id: str) -> dict:
+        """See KeptReports.read."""
         return json.loads(self._path(report_id).read_text(encoding="utf-8"))
 
     def all(self) -> list[dict]:
+        """See KeptReports.all: one that can't be read is left out."""
         root = self._root()
         out = []
         for path in sorted(root.glob("*.json"), reverse=True) if root.is_dir() else []:
@@ -52,16 +70,21 @@ class ReportFiles(KeptReports):
         return out
 
     def delete(self, report_id: str) -> None:
+        """See KeptReports.delete."""
         self._path(report_id).unlink()
 
 
 class ImagesOnDisk(FolderImages):
+    """The images of a folder on disk (FolderImages)."""
+
     def images(self, folder: Path) -> list[str]:
+        """See FolderImages.images."""
         return [str(p.relative_to(folder)) for p in sorted(
             (p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS), key=lambda p: natural_key(p.relative_to(folder)),
         )]
 
     def small(self, folder: Path, relative: str, size: int) -> bytes:
+        """See FolderImages.small: never one outside the folder; turned as its EXIF says, at quality 75, with Pillow."""
         from PIL import Image, ImageOps
 
         folder = folder.resolve()

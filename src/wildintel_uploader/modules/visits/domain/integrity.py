@@ -17,12 +17,26 @@ NOT_REVISED = ("not revised", "no revisada", "no revisado")
 
 
 def camera_status_of(visit: Visit) -> str | None:
-    """The status of its camera: a Stolen visit says it with its action — its camera is Stolen even when the status is left out."""
+    """The status of the camera of a visit: a Stolen visit says it with its action — its camera is Stolen even when the status is left out.
+
+    Args:
+        visit: The visit.
+
+    Returns:
+        The status, or None.
+    """
     return "Stolen" if "Stolen" in (visit.get("actions") or []) else visit.get("camera_status")
 
 
 def problems(visit: Visit) -> list[str]:
-    """What is wrong with a visit by itself, each said for the person — none if it can be. In the order they are told: the first is the one shown."""
+    """What is wrong with a visit by itself, each said for the person — in the order they are told: the first is the one shown.
+
+    Args:
+        visit: The visit.
+
+    Returns:
+        The problems; none when it can be.
+    """
     actions = set(visit.get("actions") or [])
     status = visit.get("camera_status")
     found: list[str] = []

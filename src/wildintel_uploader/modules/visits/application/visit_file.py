@@ -16,23 +16,65 @@ from wildintel_uploader.modules.visits.domain.shapes import Camera, Location, Un
 
 
 class VisitFiles:
-    """The files of visits, over the file the app reads and writes them as (a CSV)."""
+    """The files of visits, over the file the app reads and writes them as (a CSV).
+
+    Args:
+        file: A file of visits, as text.
+    """
 
     def __init__(self, file: VisitFile) -> None:
         self._file = file
 
     def parse(self, text: str, locations: list[Location], kept: list[Visit], mapping: dict | None = None, options: dict | None = None) -> dict:
+        """The visits of a file that can be kept, and what is wrong with the rest (see ``parse_visits``).
+
+        Args:
+            text: The text of the file.
+            locations: The locations of the research project.
+            kept: The visits kept.
+            mapping: ``{field: column}``, or None.
+            options: What else the reading is told.
+
+        Returns:
+            What ``parse_visits`` gives.
+        """
         return parse_visits(self._file, text, locations, kept, mapping, options)
 
     def export(self, visits: list[Visit]) -> str:
+        """Some visits as a CSV the import reads back.
+
+        Args:
+            visits: The visits, told.
+
+        Returns:
+            The text of the file.
+        """
         return self._file.write(rules.export_rows(visits))
 
     def columns(self, text: str) -> dict:
-        """The columns of a file, a few of its rows, the column that most likely gives each field of a visit, and the fields a file can give."""
+        """The columns of a file, a few of its rows, the column that most likely gives each field of a visit, and the fields a file can give.
+
+        Args:
+            text: The text of the file.
+
+        Returns:
+            ``{"columns", "sample", "mapping", "fields"}``.
+
+        Raises:
+            VisitsCsvError: It is empty.
+        """
         table = self._file.table(text)
         return {"columns": table[0], "sample": table[1:4], "mapping": rules.suggest(table[0]), "fields": rules.field_list()}
 
     def normalized(self, visit: Visit) -> Visit:
+        """A visit as a record of a visit has it.
+
+        Args:
+            visit: The visit.
+
+        Returns:
+            The record.
+        """
         return self._file.normalized(visit)
 
 
@@ -60,6 +102,21 @@ def parse_visits(file: VisitFile, text: str, locations: list[Location], kept: li
 
     Raises:
         VisitsCsvError: the file is empty or lacks a required column.
+
+    Args:
+        file: Reads the text, the cells and the records.
+        text: The text of the CSV.
+        locations: The locations of the research project.
+        kept: The visits kept.
+        mapping: ``{field: column}``; None for what ``suggest`` says.
+        options: What else the reading is told (``ImportOptions`` as a dict: what may be made, the defaults, the source of the time…).
+
+    Returns:
+        ``{"visits", "problems", "rows", "skipped", "new_sites", "create", "warnings", "loose_warnings", "notes", "unknown", "closed",
+        "blocking"}``.
+
+    Raises:
+        VisitsCsvError: The file can't be read as visits at all.
     """
     options = options or {}
     time_source = options.get("time_source") or "created_at"
@@ -433,14 +490,30 @@ def parse_visits(file: VisitFile, text: str, locations: list[Location], kept: li
 
 
 def create_out_locations(new_locations: dict[str, Location], visits: list[Visit]) -> list[Location]:
-    """The locations a file makes that a visit kept needs."""
+    """The locations a file makes that a visit kept needs.
+
+    Args:
+        new_locations: The locations the file would make, by id in lower case.
+        visits: The visits kept.
+
+    Returns:
+        The locations.
+    """
     sites = {v["location_id"].lower() for v in visits}
     return [l for site, l in new_locations.items() if site in sites]
 
 
 def _complete_camera(record: Camera, cells: dict, completed: dict[str, dict], warnings: list[tuple[int, str]], n: int) -> None:
-    """What a row says of a camera that has a record (#231): it completes what the record lacks — its serial number, make and model — and never overwrites it;
-    when it says otherwise, a warning says so."""
+    """What a row says of a camera that has a record (#231): it completes what the record lacks — its serial number, make and model — and never
+    overwrites it; when it says otherwise, a warning says so.
+
+    Args:
+        record: The camera.
+        cells: What the row says.
+        completed: What was completed, by the label of the camera; it is added to.
+        warnings: ``(row, warning)`` — added to.
+        n: The number of the row.
+    """
     label = str(record.get("label") or record.get("camera_id"))
     for given, field, name in ((cells.get("camera_serial"), "camera_id", "serial number"), (cells.get("camera_make"), "camera_make", "make"),
                                (cells.get("camera_model"), "camera_model", "model")):

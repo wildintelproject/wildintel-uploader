@@ -17,8 +17,15 @@ _JPEG_QUALITY = 90  # only when the original's own JPEG settings can't be read
 
 
 def _jpeg_settings(img: Image.Image) -> dict:
-    """The original's JPEG quantization tables and chroma subsampling, so the resized image is saved at the quality it already had instead of a
-    fixed one (which could make it heavier than the original). Falls back to a fixed quality."""
+    """The JPEG settings of an original — its quantization tables and chroma subsampling —, so that the resized image is saved at the quality it already
+    had instead of a fixed one (which could make it heavier than the original).
+
+    Args:
+        img: The original, open.
+
+    Returns:
+        The settings to save with; a fixed quality when they can't be read.
+    """
     tables = getattr(img, "quantization", None)
     if img.format != "JPEG" or not tables:
         return {"quality": _JPEG_QUALITY}
@@ -33,9 +40,21 @@ def _jpeg_settings(img: Image.Image) -> dict:
 
 
 def resize_to_width(source: Path, dest: Path, width: int, on_decoded: Callable[[Path], None] | None = None) -> bool:
-    """Writes source to dest, resized to `width` pixels wide keeping its proportions — or just copies it if it isn't wider than that. True if it
-    was resized. Resizing decodes the image in full: one resized without an error is told to `on_decoded` — what is known of the files keeps it as
-    not corrupted. One that is only copied is not opened in full, so nothing is said of it."""
+    """Writes an image resized to a width keeping its proportions — or copies it, if it isn't wider than that. The EXIF and the colour profile are
+    kept.
+
+    Resizing decodes the image in full: one resized without an error is told to ``on_decoded`` — what is known of the files keeps it as not
+    corrupted. One only copied is not opened in full, so nothing is said of it.
+
+    Args:
+        source: The image.
+        dest: Where it goes.
+        width: The width, in pixels.
+        on_decoded: Told of an image that decoded in full; None for no one.
+
+    Returns:
+        Whether it was resized.
+    """
     with Image.open(source) as img:
         if img.width <= width:
             shutil.copy2(source, dest)
@@ -55,10 +74,18 @@ def resize_to_width(source: Path, dest: Path, width: int, on_decoded: Callable[[
 
 
 class ResizeOrCopy(ImageStep):
+    """The image kept, resized to the width asked for keeping its proportions — the resized image is what is kept —, or copied as it
+    is: ``resized`` and the sizes before and after (before the metadata).
+
+    Attributes:
+        key: Its name.
+        label: Its name, as the pages show it.
+    """
     key = "resize"
     label = "Resize"
 
     def run(self, work: ImageWork, job: Job) -> None:
+        """See ImageStep.run."""
         target: Path = work.record["_target"]
         original_width, original_height = dimensions(work.source)
         if job.options.resize:

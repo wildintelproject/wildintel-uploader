@@ -56,8 +56,16 @@ from wildintel_uploader.modules.fileinfo.domain.folder import MediaFolder
 from wildintel_uploader.modules.postvalidation.domain.models import DeploymentContext, same_text
 
 class CameraOfTheDeployment(DeploymentValidator):
-    """Whether the images are of the camera of the deployment: by the first level of VALIDATION.camera_levels the camera's record has every
-    field of, else by the model the deployment says (see the module, with examples)."""
+    """Whether the images are of the camera of the deployment, as its record in the catalog says (serial number, make, model), by the first
+    level of ``VALIDATION.camera_levels`` the record has.
+
+    What it finds is ``{"camera_mismatches": [...], "camera_expected", "camera_found", …}`` (see ``run``).
+
+    Attributes:
+        key: ``"camera"`` — the name the settings, the reports and the pages use.
+        label: Its name, as the pages show it.
+        description: What it looks for, as the pages show it.
+    """
 
     key = "camera"
     label = "Camera of the deployment"

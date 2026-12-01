@@ -16,6 +16,8 @@ and kept.
 | `VisitsBook` | The book of the visits of a research project | `book` |
 | `VisitsService` | All of them: what the module offers | — |
 
+Each operation says what it takes, what it gives and what it refuses, with an example, in `domain/ports.py`.
+
 ## How it is used
 
 ```python
@@ -34,6 +36,21 @@ fixing of times go in through doors of their own (`for_the_catalog.py`, `for_the
 Each route asks for the part it uses; the deployments ask only `VisitsAndDeployments` (whether a deployment is of a visit), the backups and the
 fixing of times only `VisitsKept`. The web app has `/api/visits/…`.
 
+## A visit, its time and its deployment
+
+A visit is kept as an **instant** — ISO 8601 in UTC, with a Z (`when`) — and told as the **wall clock of its location**: its day and its time,
+in the timezone the location says, with or without summer time (`domain/wall_clock.py`). What is shown and typed is that wall clock; what is
+kept is the instant.
+
+The **deployments** are worked out from the visits (`domain/deployments.py`): each site's visits, in order — those that could not be made
+(`Not revised`) passed over —, give a deployment for every two where the first left a camera and the second collected its card. It belongs to
+the collection the session of the second names, minus one (R0013 collects the deployments of R0012). A camera still out is an open deployment;
+one found stolen closes its deployment with no images. A visit that starts or closes a deployment imported can't be edited.
+
+A **revision** is one trip to every location: the one before has to be finished — each location not archived has its visit, or is marked as
+not visited — for visits to be made in the next one. A visit known only to have been made (its revision is before the ones kept) is an
+**unknown** visit: nothing is checked against it, and a real one takes its place.
+
 ## Its settings
 
 `FIELDLOG`: where the time of a visit comes from (`time_source`), and whether its seconds are kept.
@@ -49,3 +66,6 @@ imported, or the visits are being saved), `VisitsFailed`, `RowError` (a row of a
 - `application/` — `use_cases.py` (the contract), `visit_file.py` (reading a file of visits).
 - `infrastructure/` — the visits as they are kept (`kept_visits.py`, `adapters.py`), the catalog as the visits see it (`catalog_view.py`), the
   CSV (`csv_file.py`), the format of a visit (`records.py`), `settings.py`, `api_schemas.py`.
+
+The examples of the docstrings of `domain/`, `application/use_cases.py` and `infrastructure/catalog_view.py` are run by
+`tests/unit/visits/test_visits_examples.py`.

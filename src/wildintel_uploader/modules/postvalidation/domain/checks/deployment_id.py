@@ -6,6 +6,15 @@ from wildintel_uploader.modules.fileinfo.domain.folder import MediaFolder
 from wildintel_uploader.modules.postvalidation.domain.models import DEPLOYMENT_ID_RE, DeploymentContext, ok, problem
 
 class DeploymentId(DeploymentValidator):
+    """Whether the id looks like R0033-DONA_01: R, four digits, a hyphen, the location and maybe a ``_suffix``.
+
+    What it finds is ``{"deployment_id": {"ok", "message"}}`` (see ``run``).
+
+    Attributes:
+        key: ``"deployment_id"`` — the name the settings, the reports and the pages use.
+        label: Its name, as the pages show it.
+        description: What it looks for, as the pages show it.
+    """
     key = "deployment_id"
     label = "Deployment id"
     description = "The id looks like R0033-DONA_01: R, four digits, a hyphen, the location id and an optional _suffix."

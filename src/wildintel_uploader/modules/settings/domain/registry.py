@@ -29,8 +29,14 @@ from dataclasses import dataclass, field, make_dataclass
 
 @dataclass(frozen=True)
 class Section:
-    """A section of settings.toml: its name there (VALIDATION), its attribute in the settings of the domain (validation), where it is written among
-    the others, and its dataclass."""
+    """A section of settings.toml.
+
+    Attributes:
+        name: Its name there (``VALIDATION``).
+        attribute: Its attribute in the settings of the domain (``validation``).
+        order: Where it is written among the others.
+        domain: Its dataclass.
+    """
     name: str
     attribute: str
     order: int
@@ -38,7 +44,21 @@ class Section:
 
 
 def in_order(sections: Iterable[Section]) -> list[Section]:
-    """The sections in the order they are written in; a name given twice is a mistake of the lists."""
+    """The sections in the order they are written in.
+
+    Args:
+        sections: The sections.
+
+    Returns:
+        The same, by their order, then their name.
+
+    Raises:
+        ValueError: A name is given twice — a mistake of the lists.
+
+    Examples:
+        >>> [s.name for s in in_order([Section("B", "b", 2, dict), Section("A", "a", 1, dict)])]
+        ['A', 'B']
+    """
     listed = list(sections)
     names = [s.name for s in listed]
     twice = sorted({n for n in names if names.count(n) > 1})
@@ -48,8 +68,18 @@ def in_order(sections: Iterable[Section]) -> list[Section]:
 
 
 def put_together(sections: Iterable[Section], module: str) -> type:
-    """The settings of one config: a frozen dataclass with an attribute for each section — made with its defaults —, in the order they are written
-    in; `SECTIONS` names each in settings.toml (and in what the settings page sends and receives)."""
+    """The settings of one config: a frozen dataclass with an attribute for each section — made with its defaults —, in the order they are written in.
+
+    Args:
+        sections: The sections of every module.
+        module: The module the class is said to be of.
+
+    Returns:
+        The class; its ``SECTIONS`` names each attribute in settings.toml (and in what the settings page sends and receives).
+
+    Raises:
+        ValueError: A section is given twice.
+    """
     ordered = in_order(sections)
     cls = make_dataclass("Settings", [(s.attribute, s.domain, field(default_factory=s.domain)) for s in ordered], frozen=True,
                          namespace={"__module__": module})

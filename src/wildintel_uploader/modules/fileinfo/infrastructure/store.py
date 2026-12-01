@@ -203,6 +203,9 @@ def clear() -> None:
 
 
 class SqliteStore(Store):
+    """What is kept on disk (Store): ``exif.sqlite3`` in the cache folder of the system — what ExifTool read, whether each image decodes, and its
+    hashes. A help, never a need: what can't be read or written is said in the log, and the app goes on with the memory only.
+    """
     def get_tags(self, stamps: list[Stamp]) -> dict[Stamp, Tags]:
         """See Store.get_tags: ``get_many``."""
         return get_many(stamps)

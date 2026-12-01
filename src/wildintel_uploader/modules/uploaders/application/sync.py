@@ -15,30 +15,73 @@ logger = logging.getLogger(__name__)
 
 
 def _say(message: str) -> dict:
+    """An event of a sync: what it is doing.
+
+    Args:
+        message: What the person is told.
+
+    Returns:
+        ``{"type": "progress", "message"}``.
+    """
     return {"type": "progress", "message": message}
 
 
 class TrapperSync:
+    """Syncs the collections folder with what TRAPPER has for a classification project — TRAPPER is read, never changed; the folder only gets what it
+    lacks. The rules are the domain's (domain.sync).
+
+    Args:
+        site: TRAPPER's API, for one account.
+        records: Gives the catalog of the collections folder.
+        folder: The collections folder, as a sync fills it.
+    """
     def __init__(self, site: TrapperSite, records: Callable[[], SyncedCatalog], folder: SyncedFolder) -> None:
         self._site, self._records, self._folder = site, records, folder
 
     def collection_names(self, credentials: Credentials, classification_project_pk: int) -> list[str]:
+        """The collections of a classification project that are revisions.
+
+        Args:
+            credentials: ``(url, username, password)``.
+            classification_project_pk: The classification project.
+
+        Returns:
+            Their names, sorted.
+        """
         return rules.revisions(self._site.collection_names(credentials, classification_project_pk))
 
     def collections_with_deployments(self, credentials: Credentials, research_project_pk: int, classification_project_pk: int) -> list[dict]:
-        """The collections starting with R of the classification project, each {"name", "deployments"}: the ids (upper case) of the research
-        project's deployments that belong to it."""
+        """The collections starting with R of a classification project, with the deployments of the research project that belong to each.
+
+        Args:
+            credentials: ``(url, username, password)``.
+            research_project_pk: The research project.
+            classification_project_pk: The classification project.
+
+        Returns:
+            ``[{"name", "deployments"}, …]`` — the ids, in upper case.
+        """
         deployments = self._site.deployments(credentials, research_project_pk)
         return [{"name": name, "deployments": sorted(i for i, _ in rules.deployments_of(deployments, name))}
                 for name in self.collection_names(credentials, classification_project_pk)]
 
     def sync(self, credentials: Credentials, research_project: dict, classification_project_pk: int, only: list[str] | None = None,
              only_deployments: list[str] | None = None, download_images: bool = False) -> Iterator[dict]:
-        """Creates in the collections folder what TRAPPER has for the classification project and the folder lacks — one deployment at a time.
-        `research_project` is {"pk", "name", "acronym"}; `only` limits it to the collections of those names, `only_deployments` to the deployments
-        of those ids (any case); `download_images` brings their images too ("done" then has "downloaded"). Yields {"type": "progress"} and last
-        {"type": "done"} with what was "created" and "kept" of each kind, the deployments no collection claims ("unassigned"), and those TRAPPER
-        holds in a way that is not a valid deployment ("failed"), which are left out."""
+        """Creates in the collections folder what TRAPPER has for a classification project and the folder lacks — one deployment at a time: the research
+        project, its locations, the collections, the deployments and their images.json, and the images when they are asked for.
+
+        Args:
+            credentials: ``(url, username, password)``.
+            research_project: ``{"pk", "name", "acronym"}``, as TRAPPER has it.
+            classification_project_pk: The classification project.
+            only: The collections to bring back, by name; None for all.
+            only_deployments: The deployments to bring back (any case); None for all.
+            download_images: Whether their images are downloaded too.
+
+        Returns:
+            ``{"type": "progress"}`` events, and last ``{"type": "done", "research_project_id", "folder", "created", "kept", "unassigned",
+            "failed", "collections", "downloaded"?}``.
+        """
         project_id = research_project.get("acronym") or str(research_project["pk"])
         folder = self._folder.project_folder(project_id)
         records = self._records()
@@ -124,9 +167,22 @@ class TrapperSync:
 
     def _download(self, credentials: Credentials, classification_project_pk: int, deployment: dict, project: str, collection: str, deployment_id: str,
                   prefix: str) -> Iterator[dict]:
-        """Downloads into the deployment's folder the images of it the classification project holds and the folder lacks, a few at a time — what
-        is there is kept. Returns {"downloaded", "bytes", "failed": [{"name", "error"}], "not_held": [the images TRAPPER lists for the deployment
-        that the project doesn't hold], "already"}."""
+        """Downloads into the folder of a deployment the images the classification project holds and the folder lacks, a few at a time — what is there is
+        kept.
+
+        Args:
+            credentials: ``(url, username, password)``.
+            classification_project_pk: The classification project.
+            deployment: The deployment as TRAPPER has it.
+            project: The research project.
+            collection: The collection.
+            deployment_id: The deployment.
+            prefix: What the progress messages start with.
+
+        Returns:
+            Progress events; and, as the value of the generator, ``{"downloaded", "bytes", "failed": [{"name", "error"}], "not_held", "already"}`` —
+            ``not_held``, the images TRAPPER lists for the deployment that the project doesn't hold.
+        """
         media = self._site.media(credentials, classification_project_pk, deployment["pk"])
         held = {m["name"] for m in media}
         not_held = sorted(set(self._folder.images_listed(project, collection, deployment_id)) - held)

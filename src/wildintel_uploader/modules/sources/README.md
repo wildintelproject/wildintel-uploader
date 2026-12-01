@@ -13,6 +13,8 @@ deployment.
 | `SourcesProject` | The Epicollect5 project of the settings: its form, whether it can be read, and forgetting the tokens of its API | `project_form`, `test_connection`, `forget_tokens` |
 | `SourcesService` | All of them: what the module offers | — |
 
+Each operation says what it takes, what it gives and what it refuses, with an example, in `domain/ports.py`.
+
 ## How it is used
 
 ```python
@@ -26,6 +28,15 @@ The module of the visits asks only for `SourcesVisits`; the routes of the Epicol
 `SourcesProject` and `SourcesDeployments`. Each source is a class of `infrastructure/sources/` (`epicollect_api.py`, `epicollect_csv.py`) with its `key` and `label`; the visits
 (modules.visits) ask them by key. The web app has `/api/epicollect/…`.
 
+## How a visit is read from the form
+
+Each entry of the form of the field flow is a visit. Its questions are found by their labels (`VISIT_QUESTIONS`), ignoring the spaces and the
+case — in the CSV, also the number in front of a header, its marks, and a header Epicollect5 cut at 20 characters, by the beginning of it.
+What a visit did comes from the status of the camera and the action (`visit_actions`): no camera at the site is an Installation; a camera
+inspected, a Revision; replaced, a Revision, a Desinstallation and an Installation; after a theft, a Stolen and what was done then. The camera's
+height is noted in centimetres and kept in metres; the SD card is its number (`SD 7` is `7`). The CSV has no date nor time to read: a visit of
+it is when its entry was created (`time_source` `created_at`); the entries of the API have both, and the settings choose.
+
 ## Its settings
 
 `EPICOLLECT5` (the project: its slug, and the client of its API for a private one — its secret kept as a `Secret`) and `EPICOLLECTCSV`.
@@ -36,6 +47,10 @@ The module of the visits asks only for `SourcesVisits`; the routes of the Epicol
 
 ## How it is made
 
-- `domain/` — the models (how a form and its entries are read), the settings, the ports.
+- `domain/` — plain Python: the models (how a form and its entries are read: `models.py`), the settings, the ports.
 - `application/use_cases.py` — the contract over the sources it is given.
-- `infrastructure/` — the sources (`sources/`), the API of Epicollect5 (`epicollect5.py`, with its tokens), the settings in use, `api_schemas.py`.
+- `infrastructure/` — the sources (`sources/`), the API of Epicollect5 (`epicollect5.py`, with the token of each client kept while it is
+  valid: Epicollect5 limits how many it gives), the settings in use, `settings.py` (the sections in the file), `api_schemas.py`.
+
+The examples of the docstrings of `domain/` and `infrastructure/sources/epicollect_csv.py` are run by
+`tests/unit/sources/test_sources_examples.py`.

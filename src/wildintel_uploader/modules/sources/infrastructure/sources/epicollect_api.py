@@ -12,17 +12,36 @@ from wildintel_uploader.modules.settings.domain.rules import revealed
 
 
 def project_form(epicollect: Epicollect5, settings: Epicollect5Settings) -> dict:
-    """The inputs of the project of the settings."""
+    """The inputs of the project of the settings.
+
+    Args:
+        epicollect: Epicollect5.
+        settings: The settings of Epicollect5.
+
+    Returns:
+        ``{"project": {"name", "slug"}, "inputs": [...]}``.
+
+    Raises:
+        SourceError: No project is saved, or it can't be read.
+    """
     if not settings.project_slug:
         raise SourceError("There is no Epicollect5 project saved yet — set its slug in Settings › Epicollect5.")
     return parse_project(epicollect.project(settings.project_slug, settings.client_id, revealed(settings.client_secret)))
 
 
 class EpicollectApi(VisitSource):
+    """The visits of the Epicollect5 project of the settings, read through its API (VisitSource): each entry of the form of the field flow is a
+    visit, its inputs found by their labels (``VISIT_QUESTIONS``).
+    """
     key = "epicollect-api"
     label = "Epicollect5 (the project of the settings)"
 
     def visits(self, text: str | None, epicollect: Epicollect5, settings: Epicollect5Settings) -> VisitRows:
+        """See VisitSource.visits: the entries have a date and a time typed and when they were created — the settings of the field log choose which.
+
+        Raises:
+            SourceError: The form has not the questions of a visit, or the entries can't be read.
+        """
         form = project_form(epicollect, settings)
         labels = {label_key(i.get("label", "")) for i in form["inputs"]}
         refs = {VISIT_QUESTIONS[label_key(i["label"])]: i["ref"] for i in form["inputs"] if label_key(i.get("label", "")) in VISIT_QUESTIONS}

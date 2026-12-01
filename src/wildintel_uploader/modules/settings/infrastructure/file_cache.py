@@ -17,7 +17,20 @@ T = TypeVar("T")
 
 
 class CachedReading(Generic[T]):
-    """`read(path)` as `reader` gives it, read again only when `version(path)` changes; `forget(path)` drops what was kept of it."""
+    """What was read of each file, kept while the file is the same. A copy is given each time: what is given may be changed by who asked.
+
+    Args:
+        reader: Reads a file.
+        version: What a file is now: when it changes, it is read again.
+        copy_of: How a copy of what was read is made.
+
+    Examples:
+        >>> from pathlib import Path
+        >>> reads = []
+        >>> cache = CachedReading(lambda p: reads.append(p) or {"n": len(reads)}, lambda p: "v1")
+        >>> cache.read(Path("a")), cache.read(Path("a")), len(reads)
+        ({'n': 1}, {'n': 1}, 1)
+    """
 
     def __init__(self, reader: Callable[[Path], T], version: Callable[[Path], Hashable], copy_of: Callable[[T], T] = copy.deepcopy) -> None:
         self._reader, self._version, self._copy = reader, version, copy_of
@@ -25,6 +38,14 @@ class CachedReading(Generic[T]):
         self._lock = threading.Lock()
 
     def read(self, path: Path) -> T:
+        """What a file says — read again only when its version changed.
+
+        Args:
+            path: The file.
+
+        Returns:
+            A copy of what was read.
+        """
         version = self._version(path)
         with self._lock:
             kept = self._kept.get(path)
@@ -35,5 +56,10 @@ class CachedReading(Generic[T]):
         return self._copy(kept[1])
 
     def forget(self, path: Path) -> None:
+        """Forgets what was read of a file: the next read reads it again.
+
+        Args:
+            path: The file.
+        """
         with self._lock:
             self._kept.pop(path, None)

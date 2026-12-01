@@ -99,16 +99,31 @@ class VisitRecord(BaseModel):
     @field_validator("battery_status", mode="before")
     @classmethod
     def _battery_code(cls, value):
+        """How the batteries were, as it is written now.
+
+        Raises:
+            ValueError: It is neither OK nor NoBatteries.
+        """
         return None if value in (None, "") else (battery_status_code(value) or value)
 
     @field_validator("card_status", mode="before")
     @classmethod
     def _card_code(cls, value):
+        """How the card was, as it is written now.
+
+        Raises:
+            ValueError: It is neither OK nor CardFull.
+        """
         return None if value in (None, "") else (card_status_code(value) or value)
 
     @field_validator("camera_status", mode="before")
     @classmethod
     def _camera_status_code(cls, value):
+        """The status of the camera, as it is written now.
+
+        Raises:
+            ValueError: It is not one.
+        """
         if value is None or str(value).strip() == "":
             return None
         code = camera_status_code(value)
@@ -119,11 +134,18 @@ class VisitRecord(BaseModel):
     @field_validator("actions")
     @classmethod
     def _once_each(cls, actions: list[str]) -> list[str]:
+        """Each action once, in the order said."""
         return list(dict.fromkeys(actions))
 
     @model_validator(mode="after")
     def _keeps_the_rules_of_a_visit(self) -> "VisitRecord":
         # the rules are the domain's (domain.integrity): here only the first that is broken is told, as Pydantic tells an error
+        """The rules a visit keeps by itself (domain.integrity): only the first that is broken is told, as Pydantic tells an error; and the
+        status of the camera of a Stolen visit is Stolen.
+
+        Raises:
+            ValueError: A rule is broken.
+        """
         visit = cast(Visit, self.model_dump())
         found = integrity.problems(visit)
         if found:
@@ -161,6 +183,11 @@ class NewLocationRecord(BaseModel):
     @field_validator("timezone")
     @classmethod
     def _known_timezone(cls, value: str) -> str:
+        """Checks that a timezone is an IANA one.
+
+        Raises:
+            ValueError: It is not one.
+        """
         try:
             ZoneInfo(value)
         except (ZoneInfoNotFoundError, ValueError) as exc:
@@ -170,6 +197,7 @@ class NewLocationRecord(BaseModel):
     @model_validator(mode="after")
     def _no_summer_time_in_utc(self) -> "NewLocationRecord":
         # UTC has no summer time: whether the cameras ignore it does not apply there, so it is never said to.
+        """UTC has no summer time: whether its cameras ignore it does not apply there, so it is never said to."""
         if is_utc(self.timezone):
             self.ignore_dst = False
         return self

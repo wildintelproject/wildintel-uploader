@@ -6,6 +6,15 @@ from wildintel_uploader.modules.prevalidation.domain.validators import ImageVali
 from wildintel_uploader.modules.fileinfo.domain.folder import MediaFolder
 
 class Corrupted(ImageValidator):
+    """The images that fail to fully decode.
+
+    What it finds is ``{"corrupted": [{"path", "error"}, …]}``. (see run).
+
+    Attributes:
+        key: ``"corrupted"`` — the name the settings, the reports and the pages use.
+        label: Its name, as the pages show it.
+        description: What it looks for, as the pages show it.
+    """
     key = "corrupted"
     label = "Corrupted images"
     description = "Files that fail to fully decode."

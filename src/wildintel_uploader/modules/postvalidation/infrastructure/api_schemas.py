@@ -18,7 +18,16 @@ DeploymentCheck = Literal[
 
 
 class StatisticsParams(BaseModel):
-    """What the statistical checks mean by a sequence and by similar (see modules.deployments.domain.statistics)."""
+    """What the statistical checks mean by a sequence and by similar (see StatisticsParameters).
+
+    Attributes:
+        sequence_gap_seconds: A sequence starts when the gap to the image before is at least this; more than 0, up to a day.
+        min_revisions: How many previous revisions are needed to judge at all, 1 to 50.
+        method: ``median``, ``mean``, ``last`` or ``range``.
+        image_count_tolerance: What is similar, in percent.
+        sequence_count_tolerance: The same.
+        sequence_length_tolerance: The same.
+    """
 
     # A sequence starts when the gap to the previous image is at least this many seconds.
     sequence_gap_seconds: float = Field(default=60.0, gt=0, le=86400)
@@ -32,7 +41,17 @@ class StatisticsParams(BaseModel):
 
 
 class VisitCheckInfo(BaseModel):
-    """What the visit the deployment is of says, for the checks against it: the card it left, and the photos counted when it was collected."""
+    """What the visit the deployment is of says, for the checks against it.
+
+    Attributes:
+        left_session: The visit that left the camera.
+        left_sd: The card it left in it.
+        collected_session: The visit that collected the card.
+        counted_photos: The photos it counted on the card.
+        sd_card: The card the images are said to come from.
+        collected_card_status: How the visit that collected it found the card: ``OK`` or ``CardFull``.
+        collected_battery_status: And the batteries: ``OK`` or ``NoBatteries`` — why the camera stopped before it was collected.
+    """
 
     left_session: Optional[str] = None  # the visit that left the camera
     left_sd: Optional[str] = None  # the card it left in it
@@ -45,8 +64,24 @@ class VisitCheckInfo(BaseModel):
 
 
 class ValidateDeploymentRequest(BaseModel):
-    """Checks a scanned folder's images against a deployment's own declared
-    fields — run once the deployment (new or existing) is known."""
+    """A folder of images, to check them against the fields of a deployment — once the deployment, new or existing, is known.
+
+    Attributes:
+        path: The folder.
+        deployment: The deployment.
+        checks: The keys of the checks; none runs every one.
+        collection_name: The collection it goes in, when it has a folder of its own (the local destination); none for a TRAPPER deployment, whose
+            collection is the one its id names.
+        expected_location_id: The location chosen, to compare the id's with.
+        tolerance_hours: The leeway around the start and the end, in hours.
+        research_project_id: The research project whose collections hold the previous revisions of the location.
+        statistics: What the statistical checks mean by a sequence and by similar.
+        visit: The visit the deployment is of, for the checks of the card and of the photos; none: they have nothing to compare with.
+
+    Example::
+
+        {"path": "/media/sd", "deployment": {"deployment_id": "R0003-DONA_01", …}, "checks": ["deployment_id", "time_range"], "tolerance_hours": 1}
+    """
 
     path: str
     deployment: DeploymentFields
@@ -71,7 +106,32 @@ class ValidateDeploymentRequest(BaseModel):
 
 
 class ValidateDeploymentAnswer(Answer):
-    """What POST /api/deployment-import/validate-deployment answers."""
+    """What ``POST /api/deployment-import/validate-deployment`` answers: what each check found, and the report.
+
+    Attributes:
+        checked_count: How many images were checked.
+        deployment_id: ``{"ok", "message"}``.
+        collection_prefix: ``{"ok", "message"}``.
+        collection_name: ``{"ok", "message"}``.
+        location: ``{"ok", "message"}``.
+        tolerance_hours: The leeway the dates were checked with.
+        out_of_range: The images whose date does not fit the deployment.
+        images_span: The first and the last date of the images.
+        camera_mismatches: The images of another camera.
+        camera_models_found: The camera models the images say.
+        camera_by: The EXIF fields the camera was told by.
+        camera_expected: The camera the record says.
+        camera_found: The camera the images say.
+        camera_label: The label of the camera of the deployment.
+        camera_record: Its record in the catalog.
+        sd_card: ``{"ok", "message"}`` of the card.
+        photo_count: ``{"ok", "message"}`` of the photos counted.
+        image_count: The statistical check of the number of images.
+        sequence_count: Of the number of sequences.
+        sequence_length: Of their length.
+        report_id: The id of the report; None when it could not be written.
+        stopped_early: Why the camera stopped before it was collected, when the visit says it.
+    """
     checked_count: int | None = None
     deployment_id: dict[str, Any] | None = None
     collection_prefix: dict[str, Any] | None = None

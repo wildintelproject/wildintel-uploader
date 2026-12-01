@@ -17,11 +17,30 @@ _UTC_ZONES = frozenset({"utc", "etc/utc", "etc/uct", "uct", "gmt", "etc/gmt", "z
 
 
 def is_utc(zone: str | None) -> bool:
-    """Whether a timezone is UTC — which has no summer time."""
+    """Whether a timezone is UTC — which has no summer time — by any of its names.
+
+    Args:
+        zone: The timezone, or None.
+
+    Returns:
+        True when it is.
+
+    Examples:
+        >>> is_utc("Etc/UTC"), is_utc("Europe/Madrid")
+        (True, False)
+    """
     return (zone or "").strip().lower() in _UTC_ZONES
 
 
 def _zone(location: Location | None) -> tuple[ZoneInfo, bool]:
+    """The timezone of a location, and whether it ignores summer time.
+
+    Args:
+        location: The location, or None.
+
+    Returns:
+        ``(zone, ignore_dst)`` — UTC when it says none, or one that is not.
+    """
     name = (location or {}).get("timezone") or DEFAULT_TIMEZONE
     try:
         zone = ZoneInfo(name)
@@ -31,12 +50,33 @@ def _zone(location: Location | None) -> tuple[ZoneInfo, bool]:
 
 
 def _standard_offset(zone: ZoneInfo, year: int) -> dt.timedelta:
-    """The offset of the zone without summer time: the smaller of January's and July's."""
+    """The offset of a timezone without summer time: the smaller of January's and July's.
+
+    Args:
+        zone: The timezone.
+        year: The year.
+
+    Returns:
+        The offset.
+    """
     return min(dt.datetime(year, m, 1, tzinfo=zone).utcoffset() or dt.timedelta(0) for m in (1, 7))
 
 
 def utc_to_local(instant: dt.datetime, location: Location | None) -> dt.datetime:
-    """An instant (naive, UTC) as the wall clock of the location — with no summer time when the location ignores it."""
+    """An instant as the wall clock of a location — with no summer time when the location ignores it.
+
+    Args:
+        instant: The instant, naive, in UTC.
+        location: The location, or None.
+
+    Returns:
+        The wall clock, naive.
+
+    Examples:
+        >>> import datetime as dt
+        >>> utc_to_local(dt.datetime(2026, 7, 1, 10), {"timezone": "Europe/Madrid", "ignore_dst": True})
+        datetime.datetime(2026, 7, 1, 11, 0)
+    """
     zone, ignore_dst = _zone(location)
     utc = instant.replace(tzinfo=_UTC)
     if ignore_dst:
@@ -45,7 +85,20 @@ def utc_to_local(instant: dt.datetime, location: Location | None) -> dt.datetime
 
 
 def local_to_utc(wall: dt.datetime, location: Location | None) -> dt.datetime:
-    """The wall clock of a location (naive) as an instant (naive, UTC)."""
+    """The wall clock of a location as an instant.
+
+    Args:
+        wall: The wall clock, naive.
+        location: The location, or None.
+
+    Returns:
+        The instant, naive, in UTC.
+
+    Examples:
+        >>> import datetime as dt
+        >>> local_to_utc(dt.datetime(2026, 7, 1, 12), {"timezone": "Europe/Madrid"})
+        datetime.datetime(2026, 7, 1, 10, 0)
+    """
     zone, ignore_dst = _zone(location)
     if ignore_dst:
         return wall - _standard_offset(zone, wall.year)
@@ -53,13 +106,38 @@ def local_to_utc(wall: dt.datetime, location: Location | None) -> dt.datetime:
 
 
 def to_when(date: str, time: str, location: Location | None) -> str:
-    """The instant of a visit as ISO 8601 in UTC with a Z, from its day and time on the wall clock of its location."""
+    """The instant of a visit, from its day and its time on the wall clock of its location — what is kept.
+
+    Args:
+        date: Its day, ``YYYY-MM-DD``.
+        time: Its time, ``HH:MM:SS``.
+        location: Its location, or None (UTC).
+
+    Returns:
+        ISO 8601 in UTC, with a Z.
+
+    Examples:
+        >>> to_when("2026-07-01", "12:00:00", {"timezone": "Europe/Madrid"})
+        '2026-07-01T10:00:00Z'
+    """
     wall = dt.datetime.fromisoformat(f"{date}T{time}")
     return local_to_utc(wall, location).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def to_wall(when: str, location: Location | None) -> tuple[str, str]:
-    """The day (YYYY-MM-DD) and the time (HH:MM:SS) of a visit's instant on the wall clock of its location."""
+    """The day and the time of the instant of a visit, on the wall clock of its location — what is told.
+
+    Args:
+        when: The instant, ISO 8601.
+        location: Its location, or None (UTC).
+
+    Returns:
+        ``(YYYY-MM-DD, HH:MM:SS)``.
+
+    Examples:
+        >>> to_wall("2026-07-01T10:00:00Z", {"timezone": "Europe/Madrid"})
+        ('2026-07-01', '12:00:00')
+    """
     instant = dt.datetime.fromisoformat(when.replace("Z", "+00:00"))
     if instant.tzinfo is not None:
         instant = instant.astimezone(_UTC).replace(tzinfo=None)

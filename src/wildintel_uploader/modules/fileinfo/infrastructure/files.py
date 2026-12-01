@@ -35,6 +35,8 @@ def stamp(path: Path | str) -> Stamp | None:
 
 
 class OsStamps(FileStamps):
+    """The stamps of the files, and the files of a folder, as the file system says them (FileStamps)."""
+
     def stamp(self, path: Path) -> Stamp | None:
         """See FileStamps.stamp: ``stamp``, over the file system."""
         return stamp(path)
@@ -49,6 +51,8 @@ class OsStamps(FileStamps):
 
 
 class FileHasher(Hasher):
+    """The hash of a file, with hashlib (Hasher)."""
+
     def hash(self, path: Path, algorithm: str) -> str | None:
         """See Hasher.hash: the file read a mebibyte at a time."""
         digest = hashlib.new(algorithm)

@@ -11,6 +11,15 @@ from wildintel_uploader.modules.postvalidation.domain.models import DeploymentCo
 
 
 class DeploymentValidator(ABC):
+    """A check of a deployment, as a class (#246).
+
+    Attributes:
+        key: The name the settings, the reports and the pages use.
+        label: Its name, as the pages show it.
+        description: What it looks for, as the pages show it.
+        of_the_visit: Whether it is of the visit: it runs only in the wizard, where the visit is known (a seal or a repair has none).
+        statistical: Whether it compares this revision with the previous ones of the location — against the history the deployments keep.
+    """
     key: ClassVar[str]
     label: ClassVar[str]
     description: ClassVar[str]
@@ -20,4 +29,12 @@ class DeploymentValidator(ABC):
 
     @abstractmethod
     def run(self, folder: MediaFolder, context: DeploymentContext) -> dict:
-        """What it found, by the keys of the result."""
+        """Runs the check over the images of a deployment.
+
+        Args:
+            folder: The folder: its images and what is known of them, read once for every check.
+            context: What is known of the deployment.
+
+        Returns:
+            What it found, by the keys of the result (``deployment_id``, ``out_of_range``, ``camera_mismatches``, ``sd_card``…).
+        """

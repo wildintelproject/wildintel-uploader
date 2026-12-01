@@ -17,7 +17,18 @@ from wildintel_uploader.modules.prevalidation.domain.ports import PrevalidationS
 
 
 class Sealing:
-    """`catalog_of` and `revisions_of` give the catalog and the statistics of a collections folder: the one the deployment is kept in."""
+    """Seals a deployment and verifies its seal: the checks the settings turn on run over the source images, and seal.json says what they found, tied
+    by hashes to what the deployment holds.
+
+    Args:
+        folder: The folder of a deployment, as its seal reads it.
+        settings: The sections of the settings that say which checks run.
+        prevalidation: The checks of the images.
+        postvalidation: The checks of the deployment.
+        catalog_of: The catalog of a collections folder: the one the deployment is kept in.
+        revisions_of: The statistics of a collections folder.
+        now: The time now.
+    """
 
     def __init__(self, folder: SealedFolder, settings: CheckSettings, *, prevalidation: Callable[[], PrevalidationService],
                  postvalidation: Callable[[], PostvalidationService], catalog_of: Callable[[Path], CatalogEquipment],
@@ -26,15 +37,37 @@ class Sealing:
         self._catalog_of, self._revisions_of, self._now = catalog_of, revisions_of, now
 
     def _camera(self, collections_dir: Path, research_project_id: str, label: str | None) -> dict | None:
-        """The record of the deployment's camera in the catalog, as the checks of the camera read it."""
+        """The camera of a deployment in the catalog, as the checks of the camera read it.
+
+        Args:
+            collections_dir: The collections folder.
+            research_project_id: The research project.
+            label: The camera, as the deployment says it; None for none.
+
+        Returns:
+            ``{"label", "camera_id", "camera_make", "camera_model"}``; None when it is not in the catalog.
+        """
         camera = self._catalog_of(collections_dir).camera(research_project_id, label) if label else None
         if camera is None:
             return None
         return {"label": camera.label, "camera_id": camera.camera_id, "camera_make": camera.camera_make, "camera_model": camera.camera_model}
 
     def run_checks(self, source: Path, dest: Path, deployment: Deployment) -> dict:
-        """Runs the checks the settings turn on over the source images — those of the deployment alone: the ones of the visit need the wizard —:
-        what the seal says they found (domain.seal.checked)."""
+        """Runs the checks the settings turn on over the source images — those of the deployment alone: the ones of the visit need the wizard.
+
+        Args:
+            source: The folder the images came from.
+            dest: The folder of the deployment, in its collection.
+            deployment: The deployment.
+
+        Returns:
+            What the seal says they found (domain.seal.checked).
+
+        Example::
+
+            sealing.run_checks(Path("/media/sd"), Path("/data/DONA/R0003/R0003-DONA_01"), deployment)["validated"]
+            ["camera", "corrupted", "duplicates", "exif", "sequence", "structure"]
+        """
         validation, post = self._settings.validation(), self._settings.postvalidation()
         prevalidation, postvalidation = self._prevalidation(), self._postvalidation()
         deployment_validators = postvalidation.validators()
@@ -62,7 +95,25 @@ class Sealing:
 
     def seal(self, source: Path, dest: Path, deployment: Deployment, *, originals: dict[str, str] | None = None, source_hashes: dict[str, str] | None = None,
              preprocessing: dict | None = None, recovered: bool = False) -> dict:
-        """Checks the source images, then writes dest/seal.json for what the import left in dest. Returns what was written."""
+        """Checks the source images, then writes the seal.json of what the import left in a folder.
+
+        Args:
+            source: The folder the images came from.
+            dest: The folder of the deployment.
+            deployment: The deployment.
+            originals: The source image each image came from — a preprocessed one is renamed —; None when each is its own.
+            source_hashes: The SHA-1 of those originals.
+            preprocessing: What the preprocessing did, or None.
+            recovered: Whether a repair writes it.
+
+        Returns:
+            The seal written (domain.seal.body).
+
+        Example::
+
+            sealing.seal(Path("/media/sd"), Path("/data/DONA/R0003/R0003-DONA_01"), deployment)["deployment_id"]
+            "R0003-DONA_01"
+        """
         checks = self.run_checks(source, dest, deployment)
         names = self._folder.images(dest)
         written = rules.body(deployment.deployment_id, self._now().isoformat(timespec="seconds"), self._folder.metadata_hash(dest), checks,
@@ -72,8 +123,7 @@ class Sealing:
         return written
 
     def verify(self, dest: Path) -> dict:
-        """Whether dest is still what its seal says: {"status": "none" | "valid" | "broken", "changed", "missing", "added", "deployment_changed",
-        "seal_changed"}. "none" is a deployment never sealed."""
+        """See DeploymentSealer.verify: ``"none"`` is a deployment never sealed; a seal.json that can't be read is ``"broken"``, with ``seal_changed``."""
         try:
             seal = self._folder.read_seal(dest)
             if seal is None:

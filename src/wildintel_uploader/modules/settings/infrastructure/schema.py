@@ -27,6 +27,7 @@ def default_workers() -> int:
 
 
 class GeneralSettings(BaseModel):
+    """The section GENERAL of settings.toml as Pydantic reads and writes it. What each field means is in its ``description``."""
     log_level: str = Field(
         default="INFO",
         description="How much the app logs, to the console and its log file. (GENERAL.log_level)",
@@ -48,6 +49,7 @@ class GeneralSettings(BaseModel):
     @field_validator("default_research_project")
     @classmethod
     def _default_research_project(cls, value: Optional[str]) -> Optional[str]:
+        """A research project left blank is none."""
         return (value or "").strip() or None
 
 
@@ -55,6 +57,9 @@ class DataSettings(BaseModel):
     # None until first read/saved — resolved against default_data_dir() so
     # moving the app's documents dir (a platformdirs choice) doesn't strand
     # an old absolute path baked into settings.toml.
+    """The section DATA of settings.toml as Pydantic reads and writes it. A folder left as none is resolved against the default data folder,
+    so that moving the documents folder of the app does not strand an old absolute path in settings.toml.
+    """
     dir: Optional[str] = Field(
         default=None,
         description="The data folder, where the app keeps what it makes: its collections (collections/<research project id>/<collection>/<deployment id>), reports and packages go in folders inside it, unless each has one of its own. (DATA.dir)",
@@ -88,6 +93,7 @@ class DataSettings(BaseModel):
     @classmethod
     def _blank_is_none(cls, value: Optional[str]) -> Optional[str]:
         # that each is an absolute path is the domain's to say (models.DataSettings)
+        """A folder left blank is none — that it is absolute is the domain's to say (models.DataSettings)."""
         return (value or "").strip() or None
 
 
@@ -122,6 +128,11 @@ class Trapper(BaseModel):
     @field_validator("username")
     @classmethod
     def _username(cls, value: str) -> str:
+        """A username with no spaces around it.
+
+        Raises:
+            ValueError: It is blank, or has spaces.
+        """
         value = value.strip()
         if not value or re.search(r"\s", value):
             raise ValueError("can't be blank or have spaces")
@@ -130,6 +141,11 @@ class Trapper(BaseModel):
     @field_validator("email")
     @classmethod
     def _email_address(cls, value: Optional[str]) -> Optional[str]:
+        """An email address, or none.
+
+        Raises:
+            ValueError: It is not an email address.
+        """
         value = (value or "").strip()
         if value and not _EMAIL.match(value):
             raise ValueError("is not an email address")
@@ -138,20 +154,41 @@ class Trapper(BaseModel):
     @field_validator("name")
     @classmethod
     def _name(cls, value: str) -> str:
+        """A name, its spaces collapsed."""
         return " ".join(value.split())
 
     @field_validator("affiliation")
     @classmethod
     def _affiliation(cls, value: Optional[str]) -> Optional[str]:
+        """An affiliation left blank is none."""
         return (value or "").strip() or None
 
 
 def _tidy(value: Optional[str]) -> Optional[str]:
+    """A text, its spaces collapsed; blank is none.
+
+    Args:
+        value: The text, or None.
+
+    Returns:
+        The text, or None.
+
+    Examples:
+        >>> _tidy("  64   GB ")
+        '64 GB'
+    """
     return (" ".join(value.split()) if value else "") or None
 
 
 def _blank_date(value):
-    """A date left blank is no date."""
+    """A date left blank is no date.
+
+    Args:
+        value: What the file says.
+
+    Returns:
+        None for a blank text, else the same.
+    """
     return None if isinstance(value, str) and not value.strip() else value
 
 
@@ -186,6 +223,7 @@ class TrapperRole(BaseModel):
     @field_validator("trapper")
     @classmethod
     def _trapper(cls, value: str) -> str:
+        """The name of the trapper, its spaces collapsed."""
         return " ".join(value.split())
 
 
@@ -215,16 +253,19 @@ class SdCard(BaseModel):
     @field_validator("brand")
     @classmethod
     def _brand(cls, value: Optional[str]) -> Optional[str]:
+        """A brand, its spaces collapsed; blank is none."""
         return _tidy(value)
 
     @field_validator("label")
     @classmethod
     def _label(cls, value: str) -> str:
+        """A label, its spaces collapsed."""
         return " ".join(value.split())
 
     @field_validator("capacity")
     @classmethod
     def _capacity(cls, value: Optional[str]) -> Optional[str]:
+        """A capacity, its spaces collapsed; blank is none."""
         return _tidy(value)
 
 
@@ -258,6 +299,7 @@ class Camera(BaseModel):
     @model_validator(mode="after")
     def _removable_only_of_a_battery(self) -> "Camera":
         # cells are always taken out to be changed: only a battery says whether it can be
+        """Whether the battery is removable is said only of a battery: cells are always taken out to be changed."""
         if self.power_source != "battery":
             self.battery_removable = None
         return self
@@ -273,6 +315,11 @@ class Camera(BaseModel):
     @field_validator("label")
     @classmethod
     def _label(cls, value: str) -> str:
+        """A label, its spaces collapsed.
+
+        Raises:
+            ValueError: It is blank.
+        """
         value = " ".join(value.split())
         if not value:
             raise ValueError("A camera needs a label.")
@@ -281,11 +328,13 @@ class Camera(BaseModel):
     @field_validator("camera_id")
     @classmethod
     def _camera_id(cls, value: Optional[str]) -> Optional[str]:
+        """A serial number, its spaces collapsed; blank is none."""
         return _tidy(value)
 
     @field_validator("camera_model", "camera_make")
     @classmethod
     def _camera_model(cls, value: Optional[str]) -> Optional[str]:
+        """A make or a model, its spaces collapsed; blank is none."""
         return _tidy(value)
 
 
@@ -300,6 +349,7 @@ def _unique(items: list, key: str, scope: str | None = None) -> list:
 
 
 class FieldworkSettings(BaseModel):
+    """The section FIELDWORK of settings.toml as Pydantic reads it: what versions before kept of the field work — it goes to the catalog."""
     trappers: list[Trapper] = Field(
         default_factory=list,
         description="The people who go to the field — suggested when a visit is registered, as who went. (FIELDWORK.trappers)",
@@ -334,6 +384,12 @@ class FieldworkSettings(BaseModel):
     @classmethod
     def _unique_trappers(cls, trappers: list[Trapper]) -> list[Trapper]:
         # a full name is listed once among those that were not deleted (a deleted one is kept as it is); a username is the trapper's own, and only one has it
+        """A full name listed once among those not removed (a removed one is kept as it is), and a username one trapper's only, whatever
+        its case.
+
+        Raises:
+            ValueError: Two have the same username.
+        """
         alive = {id(t) for t in _unique([t for t in trappers if not t.deleted_at], "name")}
         trappers = [t for t in trappers if t.deleted_at or id(t) in alive]
         seen: dict[str, str] = {}
@@ -347,6 +403,7 @@ class FieldworkSettings(BaseModel):
     @field_validator("roles")
     @classmethod
     def _unique_roles(cls, roles: list[TrapperRole]) -> list[TrapperRole]:
+        """Each role once: the same research project, trapper (whatever its case) and role."""
         kept: dict[tuple, TrapperRole] = {}
         for r in roles:
             kept.setdefault((r.research_project.lower(), r.trapper.lower(), r.role), r)
@@ -355,11 +412,13 @@ class FieldworkSettings(BaseModel):
     @field_validator("sd_cards")
     @classmethod
     def _unique_sd_cards(cls, cards: list[SdCard]) -> list[SdCard]:
+        """Each SD card once by its label, within its research project."""
         return _unique(cards, "label", "research_project")
 
     @field_validator("cameras")
     @classmethod
     def _unique_cameras(cls, cameras: list[Camera]) -> list[Camera]:
+        """Each camera once by its label, within its research project."""
         return _unique(cameras, "label", "research_project")
 
 

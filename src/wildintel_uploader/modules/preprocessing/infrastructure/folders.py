@@ -27,7 +27,17 @@ PUBLISH_WAIT = 0.5
 
 
 def _as_ours(call: Callable[[], T]) -> T:
-    """What the deployments refuse, as the preprocessing's error."""
+    """Calls something of the deployments, what they refuse as the preprocessing's error, with its words.
+
+    Args:
+        call: What is called.
+
+    Returns:
+        What it gives.
+
+    Raises:
+        PreprocessingError: The deployments refused it.
+    """
     try:
         return call()
     except DeploymentsError as exc:
@@ -35,12 +45,29 @@ def _as_ours(call: Callable[[], T]) -> T:
 
 
 def staging_dir(collection: Path, deployment_id: str) -> Path:
-    """The folder where the deployment of `collection` is prepared until it is saved."""
+    """The folder where the deployment of a collection is prepared until it is saved.
+
+    Args:
+        collection: The folder of the collection.
+        deployment_id: The deployment.
+
+    Returns:
+        ``<collection>/.staging/<deployment id>``.
+
+    Examples:
+        >>> from pathlib import PurePosixPath
+        >>> staging_dir(PurePosixPath("/data/DONA/R0003"), "R0003-DONA_01")
+        PurePosixPath('/data/DONA/R0003/.staging/R0003-DONA_01')
+    """
     return collection / STAGING_DIR / deployment_id
 
 
 def _hide(path: Path) -> None:
-    """Marks a folder as hidden on Windows, where a name that starts with a dot does not hide it. Best effort: nothing depends on it."""
+    """Marks a folder as hidden on Windows, where a name that starts with a dot does not hide it. Best effort: nothing depends on it.
+
+    Args:
+        path: The folder.
+    """
     if os.name != "nt":
         return
     try:
@@ -51,10 +78,15 @@ def _hide(path: Path) -> None:
 
 
 def publish(work: Path, dest: Path) -> None:
-    """Moves a prepared deployment from its staging folder to its place in the collection, in one rename.
+    """Moves a prepared deployment from its staging folder to its place in the collection, in one rename. An empty folder in the way is removed; on
+    Windows, where a file open for a moment keeps a folder from being renamed, it is tried again for a few seconds.
+
+    Args:
+        work: Its staging folder.
+        dest: Its place.
 
     Raises:
-        PreprocessingError: the deployment's folder could not be moved — after trying again for a few seconds, as an open file may be the cause.
+        PreprocessingError: It could not be moved.
     """
     if dest.is_dir() and not any(dest.iterdir()):
         dest.rmdir()  # an empty folder in the way: Windows refuses to replace it, and nothing is lost
@@ -78,54 +110,75 @@ def publish(work: Path, dest: Path) -> None:
 
 
 def _as_dict(deployment: DeploymentRecord) -> dict:
+    """A deployment as a dict, as deployment.json keeps it.
+
+    Args:
+        deployment: The deployment.
+
+    Returns:
+        Its fields.
+    """
     return deployment.model_dump() if hasattr(deployment, "model_dump") else dict(vars(deployment))  # type: ignore[attr-defined]
 
 
 class CollectionFolders(DeploymentFolders):
-    """Over how a collection holds its deployments — the contract of the deployments (CollectionLayout), given when it is needed —, with the
-    .staging folder the preprocessing prepares a deployment in."""
+    """The folders of the collections (DeploymentFolders), over how a collection holds its deployments — the contract of the deployments
+    (CollectionLayout), given when it is needed —, with the ``.staging`` folder the preprocessing prepares a deployment in.
+
+    Args:
+        layout: How a collection holds its deployments.
+    """
 
     def __init__(self, layout: Callable[[], CollectionLayout]) -> None:
         self._layout = layout
 
     def check_paths(self, source: Path, dest: Path) -> None:
+        """See DeploymentFolders.check_paths."""
         _as_ours(lambda: self._layout().check_paths(source, dest))
 
     def clear_left_pending(self, dest: Path) -> None:
+        """See DeploymentFolders.clear_left_pending."""
         layout = self._layout()
         if layout.is_pending(dest) and not layout.is_synced(dest):
             shutil.rmtree(dest)   # preprocessed by a version that did it in the collection, and never consolidated: nothing froze it
 
     def check_not_kept(self, dest: Path) -> None:
+        """See DeploymentFolders.check_not_kept."""
         _as_ours(lambda: self._layout().check_not_kept(dest))
 
     def is_synced(self, dest: Path) -> bool:
+        """See DeploymentFolders.is_synced."""
         return self._layout().is_synced(dest)
 
     def shortfall(self, folder: Path, needed: int, what: str) -> str | None:
+        """See DeploymentFolders.shortfall."""
         return self._layout().shortfall(folder, needed, what, "the folder they are prepared in")
 
     def staging(self, collection: Path, deployment_id: str) -> Path:
+        """See DeploymentFolders.staging."""
         return staging_dir(collection, deployment_id)
 
     def clear_staging(self, work: Path) -> None:
+        """See DeploymentFolders.clear_staging."""
         if work.exists():
             shutil.rmtree(work)
 
     def start_staging(self, work: Path) -> None:
+        """See DeploymentFolders.start_staging."""
         work.mkdir(parents=True, exist_ok=True)
         _hide(work.parent)
 
     def copy_as_it_is(self, source: Path, target: Path) -> None:
+        """See DeploymentFolders.copy_as_it_is."""
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
 
     def write_collection_metadata(self, collection: Path, name: str | None) -> None:
+        """See DeploymentFolders.write_collection_metadata."""
         self._layout().write_collection_metadata(collection, name)
 
     def write_images_file(self, work: Path, deployment_id: str, works: list[ImageWork]) -> None:
-        """Each image: its name and when it was taken (the camera's wall clock) and, as extras, its original name, the instant and its epoch
-        seconds, the camera and its serial number, the file's size and pixels and its hashes."""
+        """See DeploymentFolders.write_images_file."""
         layout = self._layout()
 
         def entry(record: dict) -> dict:
@@ -140,15 +193,19 @@ class CollectionFolders(DeploymentFolders):
         layout.write_images_file(work, deployment_id, [entry(w.record) for w in works])
 
     def files(self, folder: Path) -> list[Path]:
+        """See DeploymentFolders.files."""
         return [p for p in folder.rglob("*") if p.is_file()]
 
     def size_of(self, files: list[Path]) -> int:
+        """See DeploymentFolders.size_of."""
         return sum(p.stat().st_size for p in files)
 
     def write_log(self, folder: Path, log: dict) -> None:
+        """See DeploymentFolders.write_log."""
         (folder / PREPROCESSING_LOG_FILE).write_text(json.dumps(log, indent=2, ensure_ascii=False), encoding="utf-8")
 
     def read_log(self, folder: Path) -> dict | None:
+        """See DeploymentFolders.read_log."""
         path = folder / PREPROCESSING_LOG_FILE
         if not path.is_file():
             return None
@@ -158,28 +215,38 @@ class CollectionFolders(DeploymentFolders):
             raise PreprocessingError(f"Could not read {path}: {exc}") from exc
 
     def is_sealed(self, dest: Path) -> bool:
+        """See DeploymentFolders.is_sealed."""
         return (dest / SEAL_FILE).exists()
 
     def publish(self, work: Path, dest: Path) -> None:
+        """See DeploymentFolders.publish."""
         publish(work, dest)
 
     def unpublish(self, dest: Path, work: Path) -> None:
+        """See DeploymentFolders.unpublish."""
         work.parent.mkdir(parents=True, exist_ok=True)   # the staging folder, gone once nothing else was in it
         publish(dest, work)   # the same rename, the other way
 
     def write_deployment_metadata(self, dest: Path, deployment: DeploymentRecord) -> None:
+        """See DeploymentFolders.write_deployment_metadata."""
         self._layout().write_deployment_metadata(dest, _as_dict(deployment))
 
     def seal(self, source: Path, dest: Path, deployment: DeploymentRecord, *, originals: dict[str, str], source_hashes: dict[str, str],
              preprocessing: dict) -> bool:
+        """See DeploymentFolders.seal."""
         return self._layout().seal(source, dest, deployment, originals=originals, source_hashes=source_hashes, preprocessing=preprocessing)
 
 
 class SavedReports(Reports):
-    """Through the contract of the reports."""
+    """The reports of the preprocessing, through the contract of the reports (Reports).
+
+    Args:
+        reports: The reports.
+    """
 
     def __init__(self, reports: ReportsService) -> None:
         self._reports = reports
 
     def preprocessing(self, records: list[dict], skipped: list[dict], deployment_id: str, source: Path, dest: Path, options: dict) -> str | None:
+        """See Reports.preprocessing."""
         return self._reports.save_preprocessing(records, skipped, deployment_id, source, dest, options)

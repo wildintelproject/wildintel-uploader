@@ -8,11 +8,12 @@ from wildintel_uploader.shared import audit
 
 
 class SystemClock(Clock):
-    """The clock of the app — shared.audit.now, the one every record of before is dated by."""
+    """The clock of the app — shared.audit.now, the one every record of before is dated by (Clock)."""
 
     def now(self) -> str:
+        """See Clock.now."""
         return audit.now()
 
     def today(self) -> str:
-        """The day here — as the day a location is put into production always was."""
+        """See Clock.today: the day here — as the day a location is put into production always was."""
         return datetime.now().date().isoformat()

@@ -29,7 +29,19 @@ _why: contextvars.ContextVar[tuple[str, str | None, dict]] = contextvars.Context
 
 @contextlib.contextmanager
 def because(reason: str, day: str | None = None, each: dict[tuple[str, str], tuple[str, str | None]] | None = None) -> Iterator[None]:
-    """What is written inside is a change that has this reason — and is of this day, when it is given. `each` has a reason and a day of its own, for the ones it names: `{(kind, name in lower case): (reason, day)}`."""
+    """Says why what is written inside changes the states — and of which day, when it is given. What is written with no reason said is a change by
+    hand.
+
+    Args:
+        reason: Why: the visit that did it, or a person in the settings.
+        day: The day it is of, ``YYYY-MM-DD``; None for the day of the change.
+        each: A reason and a day of their own, for the ones it names: ``{(kind, name in lower case): (reason, day)}``.
+
+    Example::
+
+        with because("The visit R0013 to DONA_01.", day="2026-10-19"):
+            catalog.update_location(...)
+    """
     token = _why.set((reason, day, each or {}))
     try:
         yield
@@ -39,8 +51,28 @@ def because(reason: str, day: str | None = None, each: dict[tuple[str, str], tup
 
 def changed_lines(kind: str, before: list[dict], after: list[dict], name_of: Callable[[dict], str], match: Callable[[dict, list[dict]], dict | None],
                   at: str) -> list[dict]:
-    """A line for each of `after` whose status is not the one it had in `before` (`match` finds it there; None when it is new, which says its status
-    as first), with the reason said for it (`because`)."""
+    """The lines of the history a change writes: one for each record whose status is not the one it had, with the reason said for it (``because``).
+
+    Args:
+        kind: ``"locations"``, ``"cameras"`` or ``"sd_cards"``.
+        before: The records as they were.
+        after: The records as they are.
+        name_of: The name of a record, as the history says it.
+        match: Finds a record of ``after`` in ``before``; None when it is new — its line then says its status as first, ``"Created."``.
+        at: The instant now, ISO 8601.
+
+    Returns:
+        ``[{"kind", "name", "before", "after", "at", "day", "reason"}, …]`` — none for a record removed, or with no status.
+
+    Raises:
+        ValueError: The history is not kept for that kind.
+
+    Examples:
+        >>> lines = changed_lines("sd_cards", [{"label": "A13", "status": "ready"}], [{"label": "A13", "status": "active"}],
+        ...                       lambda c: c["label"], lambda c, old: next((o for o in old if o["label"] == c["label"]), None), "2026-12-01T09:00:00Z")
+        >>> [(l["before"], l["after"], l["day"], l["reason"]) for l in lines]
+        [('ready', 'active', '2026-12-01', 'Changed by hand in the settings.')]
+    """
     if kind not in KINDS:
         raise ValueError(f"The history is kept for {', '.join(KINDS)}, not for {kind}.")
     reason, day, each = _why.get()
@@ -59,12 +91,35 @@ def changed_lines(kind: str, before: list[dict], after: list[dict], name_of: Cal
 
 
 def same(line: dict) -> tuple:
-    """What tells a line from another, whenever it was written: the same change of the same one, the same day and for the same reason."""
+    """What tells a line of the history from another, whenever it was written: the same change of the same one, the same day and for the same reason.
+
+    Args:
+        line: A line of the history.
+
+    Returns:
+        The key.
+
+    Examples:
+        >>> same({"kind": "cameras", "name": "C7", "after": "active", "day": "2026-06-01", "reason": "x", "at": "…"})
+        ('cameras', 'c7', 'active', '2026-06-01', 'x')
+    """
     return (line.get("kind"), str(line.get("name", "")).lower(), line.get("after"), line.get("day"), line.get("reason"))
 
 
 def in_order(lines: list[dict]) -> list[dict]:
-    """The lines by the day they are of, those of the same day as they were; a line that brings one to its status of today goes after the others of it."""
+    """The lines of the history in the order they are shown: by the day they are of — those of the same day as they were —; a line that brings one
+    to its status of today goes after the others of it.
+
+    Args:
+        lines: The lines.
+
+    Returns:
+        The same lines, in order.
+
+    Examples:
+        >>> [l["n"] for l in in_order([{"n": 1, "day": "2026-07-01"}, {"n": 2, "day": "2026-06-01"}])]
+        [2, 1]
+    """
     last: dict[tuple, str] = {}
     for l in lines:
         key = (l.get("kind"), str(l.get("name", "")).lower())
@@ -73,12 +128,30 @@ def in_order(lines: list[dict]) -> list[dict]:
 
 
 def reconstructed_lines(locations: list[dict], equipment: dict[str, list[dict]], visits: list[the_visits.Visit], recorded: set[tuple], at: str) -> list[dict]:
-    """The lines the visits kept make, oldest first, of the locations, the cameras and the SD cards a research project keeps (those not removed);
-    `recorded` are those that have lines written as they happened (no last line brings them to today).
+    """The lines the visits kept make — a history rebuilt from them —, oldest first, of the locations, the cameras and the SD cards a research
+    project keeps (those not removed).
 
     What it cannot know: what was changed by hand, and the status before the first visit — its first line is *unknown → X*. When the visits end in
     a status that is not the one the record has now (it was changed by hand before the history was kept), a last line says so, of the day of its
-    `status_date` — so the history ends in the status of today; one that has lines written as they happened is brought to it by them, and has none."""
+    ``status_date`` — so the history ends in the status of today; one that has lines written as they happened is brought to it by them, and has
+    none.
+
+    Args:
+        locations: The locations kept.
+        equipment: The cameras and the SD cards kept: ``{"cameras": […], "sd_cards": […]}``.
+        visits: The visits kept.
+        recorded: ``(kind, name in lower case)`` of those that have lines written as they happened.
+        at: The instant now, ISO 8601.
+
+    Returns:
+        The lines, each ``reconstructed``; the last of one, ``to_today``.
+
+    Example::
+
+        reconstructed_lines(locations, {"cameras": cameras, "sd_cards": cards}, visits, set(), "2026-12-01T09:00:00Z")[0]
+        {"kind": "locations", "name": "DONA_01", "before": "unknown", "after": "active", "day": "2026-06-01",
+         "reason": "The visit R0001 to DONA_01.", "reconstructed": True, …}
+    """
     items: dict[tuple[str, str], dict] = {}          # (kind, name as it is matched) -> the record
     for l in locations:
         items[("locations", str(l["location_id"]).lower())] = {"name": str(l["location_id"]), "status": l.get("status"), "status_date": l.get("status_date")}

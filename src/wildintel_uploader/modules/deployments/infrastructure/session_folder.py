@@ -12,12 +12,18 @@ from wildintel_uploader.modules.deployments.domain.ports import SessionFolder
 
 
 class SessionsOnDisk(SessionFolder):
-    """`root` says the sessions folder and `old` where they used to be kept (<documents>/wildintel-uploader/sessions), asked each time."""
+    """The sessions of the import wizard on disk: a folder each, named by its task id, holding its session.json (SessionFolder).
+
+    Args:
+        root: The sessions folder, asked each time.
+        old: Where they used to be kept (``<documents>/wildintel-uploader/sessions``), asked each time.
+    """
 
     def __init__(self, root: Callable[[], Path], old: Callable[[], Path]) -> None:
         self._root, self._old = root, old
 
     def read(self, task_id: str) -> dict | None:
+        """See SessionFolder.read."""
         path = self._root() / task_id / rules.MANIFEST
         if not path.is_file():
             return None
@@ -27,6 +33,7 @@ class SessionsOnDisk(SessionFolder):
             return None
 
     def write(self, task_id: str, manifest: dict) -> None:
+        """See SessionFolder.write: written whole or not at all — a crash never leaves half a manifest behind."""
         folder = self._root() / task_id
         folder.mkdir(parents=True, exist_ok=True)
         tmp = folder / f"{rules.MANIFEST}.tmp"   # a crash never leaves half a manifest behind
@@ -34,13 +41,16 @@ class SessionsOnDisk(SessionFolder):
         tmp.replace(folder / rules.MANIFEST)
 
     def remove(self, task_id: str) -> None:
+        """See SessionFolder.remove."""
         shutil.rmtree(self._root() / task_id, ignore_errors=True)
 
     def names(self) -> list[str]:
+        """See SessionFolder.names."""
         root = self._root()
         return [entry.name for entry in root.iterdir()] if root.is_dir() else []
 
     def move_old(self) -> None:
+        """See SessionFolder.move_old: only the folders that are sessions; the old folder is removed once it is empty."""
         old, new = self._old(), self._root()
         if not old.is_dir() or old.resolve() == new.resolve():
             return

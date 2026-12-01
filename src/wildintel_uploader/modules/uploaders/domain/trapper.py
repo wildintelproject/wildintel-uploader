@@ -33,10 +33,22 @@ CSV_FIELDS = ["deploymentID", "locationID", "deploymentStart", "deploymentEnd", 
 # ── what TRAPPER has ──
 
 def research_project_pk(projects: list[dict], record: dict) -> int:
-    """The research project's pk in TRAPPER: the one it was filled in from, or else the one with its acronym.
+    """The pk of a research project in TRAPPER: the one it was filled in from, else the one with its acronym (ignoring case).
+
+    Args:
+        projects: The research projects TRAPPER has.
+        record: The research project kept here.
+
+    Returns:
+        Its pk.
 
     Raises:
-        UploaderError: TRAPPER has no such research project (it isn't created here)."""
+        UploaderError: TRAPPER has no such research project — it isn't created from here.
+
+    Examples:
+        >>> research_project_pk([{"pk": 7, "acronym": "dona"}], {"acronym": "DONA"})
+        7
+    """
     pk = record.get("trapper_pk")
     if pk is not None and any(p["pk"] == pk for p in projects):
         return pk
@@ -48,11 +60,22 @@ def research_project_pk(projects: list[dict], record: dict) -> int:
 
 
 def classification_project(projects: list[dict], chosen: int | None) -> dict:
-    """The classification project the collection's yaml names (its "project_id" — not the research project's pk): the one chosen, which must
-    belong to the research project, or else the only one it has.
+    """The classification project the yaml of a collection names (its ``project_id`` — not the research project's pk).
+
+    Args:
+        projects: The classification projects of the research project.
+        chosen: The pk of the one chosen, or None.
+
+    Returns:
+        The one chosen, which must be the research project's; else the only one it has.
 
     Raises:
-        UploaderError: the chosen one isn't one of the research project's, or none was chosen and it has none or several."""
+        UploaderError: The one chosen isn't the research project's; or none was chosen and it has none, or several.
+
+    Examples:
+        >>> classification_project([{"pk": 3, "name": "Doñana 2026"}], None)["pk"]
+        3
+    """
     if chosen is not None:
         found = next((p for p in projects if p["pk"] == chosen), None)
         if found is None:
@@ -67,27 +90,69 @@ def classification_project(projects: list[dict], chosen: int | None) -> dict:
 
 
 def needs_location(location_id: str | None) -> str:
-    """Raises UploaderError when a deployment has no location: it can't be looked for nor created in TRAPPER."""
+    """The location of a deployment, which it must have: without it, it can't be looked for nor created in TRAPPER.
+
+    Args:
+        location_id: The location, or None.
+
+    Returns:
+        The same.
+
+    Raises:
+        UploaderError: It has none.
+    """
     if not location_id:
         raise UploaderError("The deployment has no location id, so its location can't be looked for or created in TRAPPER.")
     return location_id
 
 
 def location_named(locations: list[dict], location_id: str) -> dict | None:
-    """The location as TRAPPER has it — found ignoring case: TRAPPER keeps its ids in lower case —, or None."""
+    """A location as TRAPPER has it — found ignoring case: TRAPPER keeps its ids in lower case.
+
+    Args:
+        locations: The locations TRAPPER has.
+        location_id: The location.
+
+    Returns:
+        It; None when TRAPPER hasn't it.
+
+    Examples:
+        >>> location_named([{"location_id": "dona_01"}], "DONA_01")
+        {'location_id': 'dona_01'}
+    """
     wanted = location_id.lower()
     return next((loc for loc in locations if loc["location_id"].lower() == wanted), None)
 
 
 def deployment_named(deployments: list[dict], deployment_id: str) -> dict | None:
-    """The deployment as TRAPPER has it — found ignoring case —, or None. A yaml has to name it exactly as TRAPPER does."""
+    """A deployment as TRAPPER has it — found ignoring case. A yaml has to name it exactly as TRAPPER does.
+
+    Args:
+        deployments: The deployments TRAPPER has.
+        deployment_id: The deployment.
+
+    Returns:
+        It; None when TRAPPER hasn't it.
+    """
     wanted = deployment_id.lower()
     return next((d for d in deployments if (d["deployment_id"] or "").lower() == wanted), None)
 
 
 def collection_name(research_project: dict, collection: str) -> str:
-    """The name a revision has in TRAPPER: the research project's acronym before it, joined with a hyphen (WICP_02-R0001). TRAPPER compares the
-    names of its collections across every research project, so R0001 of one project would be R0001 of all of them."""
+    """The name a revision has in TRAPPER: the research project's acronym before it, joined with a hyphen. TRAPPER compares the names of its
+    collections across every research project, so R0001 of one project would be R0001 of all of them.
+
+    Args:
+        research_project: The research project.
+        collection: The collection kept here.
+
+    Returns:
+        ``<acronym>-<collection>``; the same when it already starts so, or the project has no acronym.
+
+    Examples:
+        >>> collection_name({"acronym": "WICP_02"}, "R0001"), collection_name({"acronym": "WICP_02"}, "wicp_02-R0001")
+        ('WICP_02-R0001', 'wicp_02-R0001')
+    """
     acronym = (research_project.get("acronym") or "").strip()
     if not acronym or collection.lower().startswith(f"{acronym.lower()}-"):
         return collection
@@ -95,9 +160,21 @@ def collection_name(research_project: dict, collection: str) -> str:
 
 
 def location_access_problem(location: dict | None, username: str) -> str | None:
-    """Why the account may not be able to put a deployment in this location — TRAPPER only takes a deployment whose location the account owns or
-    manages — or None when it can (or when TRAPPER doesn't say). A guess: TRAPPER doesn't list a location's managers, so it goes by the owner and by
-    whether TRAPPER offers the account to delete the location. Only to explain."""
+    """Why the account may not be able to put a deployment in a location — TRAPPER only takes one whose location the account owns or manages. A
+    guess, only to explain: TRAPPER doesn't list the managers of a location, so it goes by the owner and by whether TRAPPER offers the account to
+    delete it.
+
+    Args:
+        location: The location as TRAPPER has it, or None.
+        username: The user of the account.
+
+    Returns:
+        Why, for the person; None when it can (or when TRAPPER doesn't say).
+
+    Examples:
+        >>> location_access_problem({"location_id": "dona_01", "owner": "ana@x.org", "can_manage": True}, "luis@x.org") is None
+        True
+    """
     if location is None or location.get("can_manage") is None:
         return None
     owner = location.get("owner")
@@ -108,8 +185,21 @@ def location_access_problem(location: dict | None, username: str) -> str | None:
 
 
 def location_time_settings(location: dict | None, timezone_name: str, ignore_dst: bool) -> tuple[str, bool, str]:
-    """The timezone and summer-time setting a package declares — the location's own when it has them, else those given — and a sentence saying so
-    when they differ from the ones given ("" when they don't). TRAPPER only accepts a package that declares the ones of its location."""
+    """The timezone and the summer time a package declares — TRAPPER only accepts a package that declares those of its location.
+
+    Args:
+        location: The location as TRAPPER has it, or None.
+        timezone_name: The timezone kept here.
+        ignore_dst: Whether summer time is ignored here.
+
+    Returns:
+        ``(timezone, ignore_dst, sentence)`` — the location's own when it has them, else those given; the sentence says so when they differ (empty
+        when they don't).
+
+    Examples:
+        >>> location_time_settings({"timezone": "Europe/Madrid", "ignore_dst": True}, "Europe/Madrid", True)
+        ('Europe/Madrid', True, '')
+    """
     if location is None:
         return timezone_name, ignore_dst, ""
     zone = location.get("timezone") or timezone_name
@@ -120,7 +210,20 @@ def location_time_settings(location: dict | None, timezone_name: str, ignore_dst
 
 
 def link(site: str | None, kind: str, pk: int | None) -> str | None:
-    """The page of a location, a deployment or a collection in TRAPPER's own web interface — to check it there."""
+    """The page of a location, a deployment or a collection in TRAPPER's own web interface — to check it there.
+
+    Args:
+        site: The address of TRAPPER, or None.
+        kind: ``"location"``, ``"deployment"`` or ``"collection"``.
+        pk: Its pk, or None.
+
+    Returns:
+        The address of its page; None without a site or a pk.
+
+    Examples:
+        >>> link("https://trapper.example/", "deployment", 42)
+        'https://trapper.example/geomap/deployment/detail/42/'
+    """
     if site is None or pk is None:
         return None
     path = {"location": "geomap/location/detail", "deployment": "geomap/deployment/detail", "collection": "storage/collection/detail"}[kind]
@@ -128,8 +231,19 @@ def link(site: str | None, kind: str, pk: int | None) -> str | None:
 
 
 def trapper_message(exc: Exception) -> str:
-    """TRAPPER answers a refused task with a dict — {'data': {'message': …, 'errors': …}} — that an exception shows as its repr; this is what it
-    says, in words. Anything else is its own text."""
+    """What TRAPPER says of a task it refused, in words: it answers with a dict — ``{'data': {'message': …, 'errors': …}}`` — that an exception shows
+    as its repr.
+
+    Args:
+        exc: The error.
+
+    Returns:
+        Its message and its errors; anything else, its own text.
+
+    Examples:
+        >>> trapper_message(Exception("{'data': {'message': 'Invalid package', 'errors': 'no yaml'}}"))
+        'Invalid package. no yaml.'
+    """
     text = str(exc)
     try:
         parsed = ast.literal_eval(text) if text.lstrip().startswith("{") else None
@@ -144,10 +258,20 @@ def trapper_message(exc: Exception) -> str:
 # ── the deployment kept and its package ──
 
 def preprocessed(deployment_id: str, collection: str, metadata: object, log: object) -> tuple[dict, dict]:
-    """The deployment and what its preprocessing recorded — the dates the yaml needs.
+    """A deployment kept, and what its preprocessing recorded — the dates the yaml needs.
+
+    Args:
+        deployment_id: The deployment.
+        collection: Its collection.
+        metadata: Its deployment.json, or None.
+        log: Its preprocessing.json, or None.
+
+    Returns:
+        ``(metadata, log)``.
 
     Raises:
-        UploaderError: it isn't a deployment kept in the collection, or it wasn't preprocessed."""
+        UploaderError: It isn't a deployment kept in the collection, or it wasn't preprocessed.
+    """
     if not isinstance(metadata, dict):
         raise UploaderError(f"{deployment_id} isn't a deployment kept in {collection}: it has no deployment.json.")
     if not isinstance(log, dict) or not log.get("images"):
@@ -156,10 +280,19 @@ def preprocessed(deployment_id: str, collection: str, metadata: object, log: obj
 
 
 def images_to_send(deployment: str, log: dict, missing: list[str]) -> list[dict]:
-    """The images the preprocessing recorded, all of which must be there (`missing` are those that aren't).
+    """The images the preprocessing recorded, all of which must be there.
+
+    Args:
+        deployment: The deployment, to say it.
+        log: Its preprocessing.json.
+        missing: Those of them that aren't there.
+
+    Returns:
+        The images.
 
     Raises:
-        UploaderError: there are none, or one of them is missing."""
+        UploaderError: There are none, or one of them is missing.
+    """
     entries = log.get("images", [])
     if missing:
         raise UploaderError(f"{len(missing)} image(s) the preprocessing recorded are missing from {deployment}: {', '.join(missing[:3])}…")
@@ -169,7 +302,19 @@ def images_to_send(deployment: str, log: dict, missing: list[str]) -> list[dict]
 
 
 def split_by_size(items: list[tuple[int, T]], max_bytes: int | None) -> list[list[T]]:
-    """Groups of items whose sizes add up to at most max_bytes (one bigger than that goes alone)."""
+    """Groups of items whose sizes add up to at most some bytes — one bigger than that goes alone.
+
+    Args:
+        items: ``(size, item)`` of each, in order.
+        max_bytes: The most a group may weigh; None or 0 for one group.
+
+    Returns:
+        The groups, in order.
+
+    Examples:
+        >>> split_by_size([(4, "a"), (4, "b"), (9, "c"), (1, "d")], 8)
+        [['a', 'b'], ['c'], ['d']]
+    """
     if not max_bytes:
         return [[item for _, item in items]] if items else []
     parts: list[list[T]] = []
@@ -187,7 +332,18 @@ def split_by_size(items: list[tuple[int, T]], max_bytes: int | None) -> list[lis
 
 
 def date_recorded(iso: str) -> str:
-    """A date as the yaml wants it: ISO 8601 in UTC, "2024-07-01T09:00:00+0000"."""
+    """A date as the yaml wants it: ISO 8601 in UTC. A date with no offset is taken as UTC.
+
+    Args:
+        iso: The date, ISO 8601.
+
+    Returns:
+        ``YYYY-MM-DDThh:mm:ss+0000``.
+
+    Examples:
+        >>> date_recorded("2024-07-01T11:00:00+02:00")
+        '2024-07-01T09:00:00+0000'
+    """
     parsed = datetime.fromisoformat(iso)
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
@@ -195,12 +351,39 @@ def date_recorded(iso: str) -> str:
 
 
 def package_base(project_id: int, stamp: str, collection: str, deployment_id: str, part: int) -> str:
+    """The name of one part of the package of a deployment, without its extension.
+
+    Args:
+        project_id: The classification project.
+        stamp: When it is made.
+        collection: The collection, as TRAPPER names it.
+        deployment_id: The deployment.
+        part: Its number, from 1.
+
+    Returns:
+        ``package_<project>_<stamp>_<collection>_<deployment>_part<nnn>``.
+
+    Examples:
+        >>> package_base(3, "20261201-090000", "DONA-R0003", "r0003-dona_01", 1)
+        'package_3_20261201-090000_DONA-R0003_r0003-dona_01_part001'
+    """
     return f"{PACKAGE_NAME}_{project_id}_{stamp}_{collection}_{deployment_id}_part{part:03d}"
 
 
 def package_definition(collection: str, project_id: int, timezone_name: str, ignore_dst: bool, named: str, resources: list[dict]) -> dict:
-    """What TRAPPER reads to build the collection: the classification project's pk, the timezone, the folder of the zip, and the deployment —
-    named as TRAPPER has it, in lower case — with its resources."""
+    """What TRAPPER reads to build the collection — the yaml of a part.
+
+    Args:
+        collection: The collection, as TRAPPER names it.
+        project_id: The classification project's pk.
+        timezone_name: The timezone the package declares.
+        ignore_dst: Whether it ignores summer time.
+        named: The deployment, named as TRAPPER has it, in lower case.
+        resources: Its images (see ``resource``).
+
+    Returns:
+        ``{"collections": [{"name", "project_id", "timezone", "timezone_ignore_dst", "resources_dir", "deployments": [...]}]}``.
+    """
     return {"collections": [{
         "name": collection, "project_id": project_id, "timezone": timezone_name, "timezone_ignore_dst": ignore_dst, "resources_dir": collection,
         "deployments": [{"deployment_id": named, "resources": resources}],
@@ -208,14 +391,35 @@ def package_definition(collection: str, project_id: int, timezone_name: str, ign
 
 
 def resource(name: str, date: str, mime: str, width: int | None, height: int | None, size: int) -> dict:
+    """An image as the yaml says it.
+
+    Args:
+        name: Its name, in the zip.
+        date: When it was taken, ISO 8601.
+        mime: Its type.
+        width: Its width, or None.
+        height: Its height, or None.
+        size: Its size, in bytes.
+
+    Returns:
+        ``{"name", "file", "date_recorded", "mime_type", "file_width", "file_height", "file_size", "file_fps", "file_duration"}``.
+    """
     return {"name": name, "file": name, "date_recorded": date_recorded(date), "mime_type": mime,
             "file_width": width, "file_height": height, "file_size": size, "file_fps": None, "file_duration": None}
 
 
 def csv_row(deployment: Any, log: dict) -> dict:
-    """A deployment's row of its collection's deployments csv, as wildintel-tools' preparation wrote it: deploymentID, locationID,
-    deploymentStart, deploymentEnd (the first and the last image, in UTC) and cameraModel — plus the location's longitude and latitude at the end,
-    which TRAPPER's own deployment import needs to create a location."""
+    """The row of a deployment in the deployments csv of its collection, as wildintel-tools wrote it — plus the location's longitude and latitude,
+    which TRAPPER's own import of deployments needs to create a location.
+
+    Args:
+        deployment: The deployment.
+        log: Its preprocessing.json.
+
+    Returns:
+        ``{"deploymentID", "locationID", "deploymentStart", "deploymentEnd", "cameraModel", "longitude", "latitude"}`` — the start and the end are
+        its first and last image, in UTC.
+    """
     dates = sorted(date_recorded(e["date"]) for e in log.get("images", []) if e.get("date"))
     camera = deployment.camera_model or next((e["camera"] for e in log.get("images", []) if e.get("camera")), "")
     return {"deploymentID": deployment.deployment_id, "locationID": deployment.location_id or "",
@@ -224,13 +428,37 @@ def csv_row(deployment: Any, log: dict) -> dict:
 
 
 def megabytes(size: float) -> str:
+    """A size in megabytes, as it is said.
+
+    Args:
+        size: In bytes.
+
+    Returns:
+        The megabytes, with one decimal.
+
+    Examples:
+        >>> megabytes(524288000)
+        '500.0'
+    """
     return f"{size / (1024 * 1024):.1f}"
 
 
 # ── what is checked before an upload ──
 
 def locations_message(known: set[str], location_ids: list[str] | None) -> str:
-    """What the access check says of the locations: how many can be read, and which of those of the deployments are there or would be created."""
+    """What the check of the access says of the locations: how many can be read, and which of those of the deployments are there or would be created.
+
+    Args:
+        known: The ids of the locations TRAPPER has, in lower case.
+        location_ids: Those of the deployments, or None.
+
+    Returns:
+        The sentence.
+
+    Examples:
+        >>> locations_message({"dona_01"}, ["DONA_01", "DONA_02"])
+        'The 1 location(s) of the research project can be read. Already in TRAPPER: DONA_01. Would be created: DONA_02.'
+    """
     wanted = sorted({i for i in (location_ids or []) if i}, key=str.lower)
     present = [i for i in wanted if i.lower() in known]
     missing = [i for i in wanted if i.lower() not in known]
@@ -258,13 +486,24 @@ TRAPPER_DATETIME = "%Y-%m-%dT%H:%M:%S"
 
 
 def wall_clock(value: str | None, timezone_name: str | None, ignore_dst: bool = False) -> str | None:
-    """A date as TRAPPER's import form wants it: the camera's wall clock as YYYY-MM-DDThh:mm:ss, with no designator — the form is told the
-    timezone on its own, and reads the date in it. A date with an offset ("…+02:00", "…Z") is moved to the wall clock of timezone_name; with
-    ignore_dst, to the one its standard time has, which is the clock of a camera that never changed to summer time. A date with no offset is
-    already a wall clock: it is kept.
+    """A date as TRAPPER's import form wants it: the camera's wall clock, with no designator — the form is told the timezone on its own, and reads the
+    date in it.
+
+    Args:
+        value: The date, ISO 8601, or None.
+        timezone_name: The timezone of the location, or None.
+        ignore_dst: Whether the camera never changed to summer time: its standard time all year.
+
+    Returns:
+        ``YYYY-MM-DDThh:mm:ss``: a date with an offset moved to the wall clock of the timezone; one with none kept as it is. None as it was given.
 
     Raises:
-        ValueError: it isn't an ISO 8601 date, or timezone_name isn't a timezone."""
+        ValueError: It isn't an ISO 8601 date, or the timezone isn't one.
+
+    Examples:
+        >>> wall_clock("2026-07-01T10:00:00Z", "Europe/Madrid"), wall_clock("2026-07-01T10:00:00Z", "Europe/Madrid", ignore_dst=True)
+        ('2026-07-01T12:00:00', '2026-07-01T11:00:00')
+    """
     if not value:
         return value
     parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -278,6 +517,18 @@ def wall_clock(value: str | None, timezone_name: str | None, ignore_dst: bool = 
 
 
 def _csv_value(value: Any) -> str:
+    """A value as a cell of the csv.
+
+    Args:
+        value: The value.
+
+    Returns:
+        Empty for none, ``true`` or ``false``, a list joined with commas, anything else as text.
+
+    Examples:
+        >>> _csv_value(None), _csv_value(True), _csv_value(["a", "b"])
+        ('', 'true', 'a,b')
+    """
     if value is None:
         return ""
     if isinstance(value, bool):
@@ -288,7 +539,20 @@ def _csv_value(value: Any) -> str:
 
 
 def deployment_csv(deployment: dict, timezone_name: str | None = None, ignore_dst: bool = False) -> str:
-    """The one-row csv TRAPPER's import form takes, in its column order; the dates as the wall clock of the timezone (see wall_clock)."""
+    """The one-row csv TRAPPER's import form takes, in its column order; the dates as the wall clock of the timezone (see ``wall_clock``).
+
+    Args:
+        deployment: The deployment, by its own fields.
+        timezone_name: The timezone of the location, or None.
+        ignore_dst: Whether summer time is ignored.
+
+    Returns:
+        The csv, its header and its row.
+
+    Examples:
+        >>> deployment_csv({"deployment_id": "R0003-DONA_01"}).splitlines()[1][:20]
+        '"R0003-DONA_01","","'
+    """
     values = dict(deployment)
     for field in ("start_date", "end_date"):
         values[field] = wall_clock(values.get(field), timezone_name, ignore_dst)
@@ -298,10 +562,29 @@ def deployment_csv(deployment: dict, timezone_name: str | None = None, ignore_ds
 
 
 def plain(value: Any) -> Any:
-    """A date as its ISO string — everything else TRAPPER exports is already plain."""
+    """A value as plain data: a date as its ISO string — everything else TRAPPER exports is already plain.
+
+    Args:
+        value: The value.
+
+    Returns:
+        It, plain.
+    """
     return value.isoformat() if isinstance(value, datetime) else value
 
 
 def by_name(rows: list[dict], key: str) -> list[dict]:
-    """Rows in the order of one of their names, ignoring case."""
+    """Rows in the order of one of their names, ignoring case.
+
+    Args:
+        rows: The rows.
+        key: The name they are sorted by.
+
+    Returns:
+        The rows, sorted.
+
+    Examples:
+        >>> [r["name"] for r in by_name([{"name": "b"}, {"name": "A"}], "name")]
+        ['A', 'b']
+    """
     return sorted(rows, key=lambda r: (r[key] or "").lower())

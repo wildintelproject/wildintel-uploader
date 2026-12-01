@@ -13,5 +13,12 @@ __all__ = ["closes_collection"]
 
 
 def closes_collection(visit: Visit) -> bool:
-    """Whether a visit collects the card of the camera that a visit before it left — so a deployment ends with it."""
+    """Whether a visit collects the card of the camera a visit before it left — so a deployment ends with it.
+
+    Args:
+        visit: The visit.
+
+    Returns:
+        True when it does: a Revision or a Desinstallation, not a Stolen one, of a visit that was made, with something on the card.
+    """
     return rules.closes_collection(visit)

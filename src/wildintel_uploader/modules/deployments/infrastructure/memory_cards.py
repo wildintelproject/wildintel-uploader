@@ -18,18 +18,32 @@ logger = logging.getLogger(__name__)
 
 
 def base_dir() -> Path:
-    """The folder of the copies — asked each time, as the temporary folder of the system says."""
+    """The folder the copies of the cards are made in — asked each time, as the temporary folder of the system says.
+
+    Returns:
+        ``BASE_NAME`` inside the temporary folder of the system.
+
+    Example::
+
+        base_dir()
+        Path("/tmp/wildintel-sd")
+    """
     return Path(tempfile.gettempdir()) / rules.BASE_NAME
 
 
 class CopiesInTemp(CardCopies):
+    """The folder of the copies of the cards, inside the temporary folder of the system (CardCopies)."""
+
     def base(self) -> Path:
+        """See CardCopies.base."""
         return base_dir().resolve()
 
     def resolve(self, path: str) -> Path:
+        """See CardCopies.resolve."""
         return Path(path).expanduser().resolve()
 
     def holders(self) -> list[tuple[Path, float]]:
+        """See CardCopies.holders."""
         base = base_dir()
         if not base.is_dir():
             return []
@@ -43,13 +57,16 @@ class CopiesInTemp(CardCopies):
         return kept
 
     def shortfall(self, needed: int) -> str | None:
+        """See CardCopies.shortfall."""
         return disk_space.shortfall(base_dir(), needed, rules.WHAT, rules.WHERE)
 
     def new_holder(self) -> Path:
+        """See CardCopies.new_holder: a folder named ``card-…``, made with the folder of the copies if it is not there."""
         base_dir().mkdir(parents=True, exist_ok=True)
         return Path(tempfile.mkdtemp(prefix="card-", dir=base_dir()))
 
     def copy(self, card: Path, file: Path, to: Path) -> None:
+        """See CardCopies.copy."""
         target = to / file
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -58,6 +75,7 @@ class CopiesInTemp(CardCopies):
             raise rules.not_copied(exc) from exc
 
     def remove(self, holder: Path) -> bool:
+        """See CardCopies.remove: what can't be removed is logged, and False says so."""
         if not holder.is_dir():
             return False
         try:
@@ -69,10 +87,26 @@ class CopiesInTemp(CardCopies):
 
 
 def _run(command: list[str]) -> subprocess.CompletedProcess:
+    """Runs a command of the system, without raising for what it returns.
+
+    Args:
+        command: The command and its arguments.
+
+    Returns:
+        What it did: its return code, and its output and its errors as text.
+    """
     return subprocess.run(command, capture_output=True, text=True, check=False)
 
 
 def _eject_windows(path: Path) -> dict:
+    """Ejects the drive a card is on, with PowerShell — only when Windows says the drive is removable.
+
+    Args:
+        path: The card.
+
+    Returns:
+        ``{"ejected", "message"}``.
+    """
     drive = path.drive  # "E:"
     if not drive:
         return {"ejected": False, "message": "The card is not on a drive of its own."}
@@ -87,6 +121,14 @@ def _eject_windows(path: Path) -> dict:
 
 
 def _eject_macos(path: Path) -> dict:
+    """Ejects the volume a card is on (``/Volumes/<name>``), with diskutil.
+
+    Args:
+        path: The card.
+
+    Returns:
+        ``{"ejected", "message"}``.
+    """
     parts = path.resolve().parts
     if len(parts) < 3 or parts[1] != "Volumes":
         return {"ejected": False, "message": "The card is not a mounted volume."}
@@ -98,7 +140,15 @@ def _eject_macos(path: Path) -> dict:
 
 
 def _udisks_removable(disk: str) -> bool:
-    """Whether udisks does not take the drive for a system one — the reader of a laptop (an mmcblk) is neither removable nor hotplug for lsblk, yet it holds cards."""
+    """Whether udisks does not take a drive for one of the system — the reader of a laptop (an mmcblk) is neither removable nor hotplug for lsblk,
+    yet it holds cards.
+
+    Args:
+        disk: The device of the drive (``/dev/mmcblk0``).
+
+    Returns:
+        True when udisks says it is not of the system, or is removable.
+    """
     info = _run(["udisksctl", "info", "-b", disk]).stdout.lower()
     hint = re.search(r"hintsystem:\s*(\w+)", info)
     removable = re.search(r"\bremovable:\s*(\w+)", info)
@@ -106,7 +156,16 @@ def _udisks_removable(disk: str) -> bool:
 
 
 def _eject_linux(path: Path) -> dict:
-    """Unmounts the partition the folder is on and powers the drive off, with udisks — only when the system says the drive is removable."""
+    """Unmounts the partition a card is on and powers the drive off, with udisks — only when the system says the drive is removable.
+
+    Not every reader can be powered off: unmounted is enough to take the card out.
+
+    Args:
+        path: The card.
+
+    Returns:
+        ``{"ejected", "message"}``.
+    """
     mount = _run(["findmnt", "-n", "-o", "SOURCE,TARGET", "--target", str(path.resolve())])
     fields = mount.stdout.strip().split(maxsplit=1)
     if mount.returncode != 0 or len(fields) != 2 or not fields[0].startswith("/dev/"):
@@ -125,7 +184,10 @@ def _eject_linux(path: Path) -> dict:
 
 
 class CardOnDisk(MemoryCard):
+    """A memory card on this computer: its files read, and the removable drive it is on ejected with what the system has (MemoryCard)."""
+
     def files(self, card: str) -> tuple[Path, list[tuple[Path, int]]]:
+        """See MemoryCard.files."""
         source = Path(card).expanduser()
         if not source.is_dir():
             raise rules.not_a_folder(card)
@@ -135,6 +197,7 @@ class CardOnDisk(MemoryCard):
             raise rules.unreadable(card, exc) from exc
 
     def eject(self, card: str) -> dict:
+        """See MemoryCard.eject: with PowerShell on Windows, diskutil on macOS and udisks on Linux; on any other system the person is asked to eject it."""
         path = Path(card).expanduser()
         system = platform.system()
         try:

@@ -10,7 +10,28 @@ from wildintel_uploader.modules.settings.domain.rules import in_range, tidy_fiel
 
 @dataclass(frozen=True)
 class PreprocessingSettings:
-    """What is done to the images as they go into their collection: the steps a new import starts with, and their values."""
+    """The section PREPROCESSING of settings.toml, as the domain has it: what is done to the images as they go into their collection — the steps a new
+    import starts with, and their values.
+
+    Attributes:
+        rename: Whether they are renamed ``<DEPLOYMENT>__<YYYYMMDD>_<n>.<EXT>``.
+        resize: Whether they are resized.
+        resize_width: Images wider than this are resized to it, 100 to 20000.
+        metadata: Whether authorship, rights and license are written as XMP.
+        owner: The owner, for the metadata.
+        publisher: The publisher.
+        coverage: Where the images were taken; blank, the location of the deployment.
+        license_url: The license.
+        ignore_dst: Whether the camera's clock is read as if it never changed to summer time.
+        convert_to_utc: Whether the capture dates, in names and metadata, are kept in UTC.
+
+    Raises:
+        SettingsError: ``resize_width`` out of its range.
+
+    Examples:
+        >>> PreprocessingSettings(owner="  EBD  ").owner
+        'EBD'
+    """
     rename: bool = True                     # <DEPLOYMENT>__<YYYYMMDD>_<n>.<EXT>
     resize: bool = True
     resize_width: int = 2400                # images wider than this are resized to it
@@ -23,6 +44,7 @@ class PreprocessingSettings:
     convert_to_utc: bool = True             # the capture dates, in names and metadata, in UTC
 
     def __post_init__(self) -> None:
+        """Checks the width, and takes the spaces around the texts off."""
         in_range("PREPROCESSING.resize_width", self.resize_width, 100, 20000)
         for name in ("owner", "publisher", "coverage", "license_url"):
             tidy_field(self, name, (getattr(self, name) or "").strip())

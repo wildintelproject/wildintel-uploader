@@ -5,12 +5,28 @@ from wildintel_uploader.modules.fileinfo.domain.models import DEFAULT_CAMERA_LEV
 
 
 class PrevalidationError(ValueError):
-    """What can't be checked at all: a folder that isn't one."""
+    """What can't be checked at all: a folder that isn't one, a research project that can't be read."""
 
 
 class ImageOptions:
-    """What the settings and the caller say of the checks of the images: every file of a field that lacks it (detail), the EXIF fields wanted,
-    how a camera is told, and what the research project already has (by the SHA-1 of its originals) to say which images were imported before."""
+    """What the settings and the caller say of the checks of the images.
+
+    Args:
+        detail: Whether every file of a field that lacks it is given, or only a few examples.
+        exif_fields: The EXIF fields wanted besides the capture date; None for ``["Model"]``.
+        camera_levels: How a camera is told (see ValidationSettings); None for the default levels.
+        imported: What the research project already has, by the SHA-1 of its originals — to say which images were imported before; None not to.
+
+    Attributes:
+        detail: The same.
+        exif_fields: The same, or its default.
+        camera_levels: The same, or its default.
+        imported: The same.
+
+    Examples:
+        >>> ImageOptions().exif_fields
+        ['Model']
+    """
 
     def __init__(self, *, detail: bool = False, exif_fields: list[str] | None = None, camera_levels: list[list[str]] | None = None,
                  imported: dict[str, list[dict]] | None = None) -> None:

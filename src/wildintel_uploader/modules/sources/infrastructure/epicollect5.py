@@ -22,11 +22,23 @@ _tokens: dict[tuple[str, str], tuple[str, float]] = {}
 
 
 def forget_tokens() -> None:
+    """Forgets every token kept."""
     _tokens.clear()
 
 
 def _token(client_id: str | None, client_secret: str | None) -> tuple[str | None, bool]:
-    """(token, whether it was already kept). No client, no token: a public project needs none."""
+    """The token of a client — kept while it is valid: every read would ask for a new one, and Epicollect5 limits how many it gives.
+
+    Args:
+        client_id: The client id, or None.
+        client_secret: Its secret, or None.
+
+    Returns:
+        ``(token, whether it was kept already)``; no client, no token: a public project needs none.
+
+    Raises:
+        SourceError: Epicollect5 refuses the client — or asks to wait, having given too many.
+    """
     if not (client_id and client_secret):
         return None, False
     key = (client_id, client_secret)
@@ -48,7 +60,16 @@ def _token(client_id: str | None, client_secret: str | None) -> tuple[str | None
 
 
 def _ask(client_id: str | None, client_secret: str | None, request: Callable[[str | None], Any]) -> Any:
-    """request(token)'s answer. A kept token that Epicollect5 no longer takes — it answers with errors — is replaced once."""
+    """Asks Epicollect5 something with the token of a client; a kept token it no longer takes — it answers with errors — is replaced once.
+
+    Args:
+        client_id: The client id, or None.
+        client_secret: Its secret, or None.
+        request: What is asked, given the token.
+
+    Returns:
+        The answer.
+    """
     token, kept = _token(client_id, client_secret)
     answer = request(token)
     if kept and isinstance(answer, dict) and answer.get("errors"):
@@ -59,7 +80,10 @@ def _ask(client_id: str | None, client_secret: str | None, request: Callable[[st
 
 
 class PyEpicollect5(Epicollect5):
+    """Epicollect5 through pyepicollect (Epicollect5): the definition of a project and its entries, a page of 1000 at a time."""
+
     def project(self, slug: str, client_id: str | None, client_secret: str | None) -> dict[str, Any]:
+        """See Epicollect5.project."""
         try:
             return _ask(client_id, client_secret, lambda token: pyepicollect.api.get_project(slug, token))
         except SourceError:
@@ -69,6 +93,7 @@ class PyEpicollect5(Epicollect5):
             raise Unreachable(str(exc)) from exc
 
     def entries(self, slug: str, client_id: str | None, client_secret: str | None) -> list[dict[str, Any]]:
+        """See Epicollect5.entries."""
         try:
             return self._entries(slug, client_id, client_secret)
         except SourceError:
@@ -79,6 +104,19 @@ class PyEpicollect5(Epicollect5):
 
     @staticmethod
     def _entries(slug: str, client_id: str | None, client_secret: str | None) -> list[dict[str, Any]]:
+        """Every entry of a project, page after page.
+
+        Args:
+            slug: The project.
+            client_id: The client id, or None.
+            client_secret: Its secret.
+
+        Returns:
+            The entries.
+
+        Raises:
+            SourceError: Epicollect5 answers with an error.
+        """
         entries: list[dict] = []
         page = 1
         while True:
@@ -94,4 +132,5 @@ class PyEpicollect5(Epicollect5):
             page += 1
 
     def forget_tokens(self) -> None:
+        """See Epicollect5.forget_tokens."""
         forget_tokens()

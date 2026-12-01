@@ -15,12 +15,17 @@ logger = logging.getLogger(__name__)
 
 
 class CatalogCameras(CameraRecords):
-    """The record of a camera as the catalog keeps it — through its contract, given when it is needed."""
+    """The record of a camera as the catalog keeps it — through its contract, given when it is needed (CameraRecords).
+
+    Args:
+        catalog: Gives the catalog.
+    """
 
     def __init__(self, catalog) -> None:
         self._catalog = catalog
 
     def camera(self, research_project_id: str | None, camera_id: str | None) -> dict | None:
+        """See CameraRecords.camera."""
         camera = self._catalog().camera(research_project_id, camera_id) if research_project_id and camera_id else None
         if camera is None:
             return None
@@ -28,23 +33,32 @@ class CatalogCameras(CameraRecords):
 
 
 class LevelsInUse(CameraLevels):
-    """How a camera is told, as VALIDATION says — `validation` gives it, asked each time."""
+    """How a camera is told, as VALIDATION says (CameraLevels).
+
+    Args:
+        validation: Gives the section VALIDATION, asked each time.
+    """
 
     def __init__(self, validation: Callable[[], Any]) -> None:
         self._validation = validation
 
     def levels(self) -> list[list[str]]:
+        """See CameraLevels.levels."""
         return self._validation().camera_levels
 
 
 class SavedPostvalidationReports(PostvalidationReports):
-    """Through the contract of the reports."""
+    """The reports of the checks, through the contract of the reports (PostvalidationReports).
+
+    Args:
+        reports: The reports.
+    """
 
     def __init__(self, reports: ReportsService) -> None:
         self._reports = reports
 
     def postvalidation(self, result: dict, deployment_id: str, folder: Path, parameters: dict) -> str | None:
-        """None when it can't be written: that is no reason to fail what it reports."""
+        """See PostvalidationReports.postvalidation: one that can't be written is logged."""
         from wildintel_uploader.shared.logs import debugging
         try:
             return self._reports.save_postvalidation(result, deployment_id, folder, parameters)
@@ -54,11 +68,16 @@ class SavedPostvalidationReports(PostvalidationReports):
 
 
 class RevisionsOfTheDeployments(PreviousRevisions):
-    """As the deployments say them — through their contract, given when it is needed."""
+    """The previous revisions of a location, as the deployments say them — through their contract, given when it is needed (PreviousRevisions).
+
+    Args:
+        deployments: Gives the contract of the deployments.
+    """
 
     def __init__(self, deployments) -> None:
         self._deployments = deployments
 
     def of(self, research_project_id: str, deployment_id: str) -> list:
+        """See PreviousRevisions.of."""
         return [Revision(r["revision"], r["deployment_id"], DeploymentTimes(r["image_count"], r["times"]))
                 for r in self._deployments().previous_revisions(research_project_id, deployment_id)]

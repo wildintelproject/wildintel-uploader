@@ -28,7 +28,7 @@ _RECORD_FILE_NAMES = frozenset({PROJECT_FILE, *RECORD_FILES.values()})
 # ── the tables ──
 
 class _Audited(SQLModel):
-    """The id and the dates every record keeps of itself, and what it says that this version does not know."""
+    """The columns every row has: the id and the dates of its record, and what it says that this version does not know (``extra``, a JSON column)."""
     id: Optional[str] = Field(default=None, index=True)
     created_at: Optional[str] = None
     updated_at: Optional[str] = None
@@ -37,6 +37,7 @@ class _Audited(SQLModel):
 
 
 class TrapperRow(_Audited, table=True):
+    """A person, as a row of ``trappers``; ``row`` keeps the order they were written in."""
     __tablename__ = "trappers"
     row: Optional[int] = Field(default=None, primary_key=True)   # the order they were written in
     username: str = Field(index=True)
@@ -48,6 +49,7 @@ class TrapperRow(_Audited, table=True):
 
 
 class ProjectRow(_Audited, table=True):
+    """A research project, as a row of ``research_projects``, by its acronym."""
     __tablename__ = "research_projects"
     acronym: str = Field(primary_key=True)
     name: str
@@ -65,6 +67,7 @@ class ProjectRow(_Audited, table=True):
 
 
 class LocationRow(_Audited, table=True):
+    """A location, as a row of ``locations``: ``project`` is the acronym of its research project; ``row`` keeps the order they were written in."""
     __tablename__ = "locations"
     row: Optional[int] = Field(default=None, primary_key=True)   # the order they were written in
     project: str = Field(index=True)                              # the acronym of its research project
@@ -83,6 +86,7 @@ class LocationRow(_Audited, table=True):
 
 
 class _Equipment(_Audited):
+    """The columns a camera and an SD card have both: their research project, their label and their status."""
     row: Optional[int] = Field(default=None, primary_key=True)
     project: str = Field(index=True)
     label: str
@@ -94,6 +98,7 @@ class _Equipment(_Audited):
 
 
 class CameraRow(_Equipment, table=True):
+    """A camera, as a row of ``cameras``."""
     __tablename__ = "cameras"
     camera_id: Optional[str] = None
     camera_make: Optional[str] = None
@@ -104,12 +109,14 @@ class CameraRow(_Equipment, table=True):
 
 
 class SdCardRow(_Equipment, table=True):
+    """An SD card, as a row of ``sd_cards``."""
     __tablename__ = "sd_cards"
     brand: Optional[str] = None
     capacity: Optional[str] = None
 
 
 class RoleRow(_Audited, table=True):
+    """A role, as a row of ``roles``: by the id of its trapper, or by the name it was given."""
     __tablename__ = "roles"
     row: Optional[int] = Field(default=None, primary_key=True)
     project: str = Field(index=True)
@@ -133,31 +140,89 @@ _PROJECT = ("acronym", "name", "sampling_design", "sensor_method", "animal_types
 # ── rows and the domain, one into the other ──
 
 def _audit(row: _Audited) -> Audit:
+    """The audit of the record of a row.
+
+    Args:
+        row: The row.
+
+    Returns:
+        Its id and dates.
+    """
     return Audit(**{k: getattr(row, k) for k in _AUDIT})
 
 
 def _trapper(row: TrapperRow) -> Trapper:
+    """The person of a row.
+
+    Args:
+        row: The row.
+
+    Returns:
+        The person.
+    """
     return Trapper(**{k: getattr(row, k) for k in _TRAPPER}, audit=_audit(row), extra=dict(row.extra or {}))
 
 
 def _trapper_row(trapper: Trapper) -> TrapperRow:
+    """A person as a row.
+
+    Args:
+        trapper: The person.
+
+    Returns:
+        The row.
+    """
     return TrapperRow(**{k: getattr(trapper, k) for k in _TRAPPER}, **{k: getattr(trapper.audit, k) for k in _AUDIT}, extra=dict(trapper.extra))
 
 
 def _project(row: ProjectRow) -> ResearchProject:
+    """The research project of a row.
+
+    Args:
+        row: The row.
+
+    Returns:
+        The research project.
+    """
     return ResearchProject(**{k: getattr(row, k) for k in _PROJECT}, audit=_audit(row), extra=dict(row.extra or {}))
 
 
 def _location(row: LocationRow) -> Location:
+    """The location of a row.
+
+    Args:
+        row: The row.
+
+    Returns:
+        The location.
+    """
     return Location(**{k: getattr(row, k) for k in _LOCATION}, audit=_audit(row), extra=dict(row.extra or {}))
 
 
 def _location_row(project: str, location: Location) -> LocationRow:
+    """A location as a row.
+
+    Args:
+        project: Its research project.
+        location: The location.
+
+    Returns:
+        The row.
+    """
     return LocationRow(project=project, **{k: getattr(location, k) for k in _LOCATION}, **{k: getattr(location.audit, k) for k in _AUDIT},
                        extra=dict(location.extra))
 
 
 def _set_project(row: ProjectRow, project: ResearchProject) -> ProjectRow:
+    """A row of a research project, with what the research project says.
+
+    Args:
+        row: The row.
+        project: The research project.
+
+    Returns:
+        The same row, changed.
+    """
     for k in _PROJECT:
         setattr(row, k, getattr(project, k))
     for k in _AUDIT:
@@ -170,19 +235,47 @@ def _set_project(row: ProjectRow, project: ResearchProject) -> ProjectRow:
 
 @lru_cache(maxsize=8)
 def _engine(url: str) -> Engine:
+    """An engine for a database, one for each URL for as long as the app lives.
+
+    Args:
+        url: The URL of the database.
+
+    Returns:
+        The engine.
+    """
     return create_engine(url)
 
 
 def sqlite_engine(path: Path) -> Engine:
-    """An engine for a SQLite database in a file — its folder made the first time —, one for each file for as long as the app lives."""
+    """An engine for a SQLite database in a file — its folder made the first time —, one for each file for as long as the app lives.
+
+    Args:
+        path: The file of the database.
+
+    Returns:
+        The engine.
+
+    Example::
+
+        SqlCatalogRepository(sqlite_engine(data_folder / "catalog.sqlite3"))   # DATA.catalog_database, else this one
+    """
     path = path.expanduser().resolve()
     path.parent.mkdir(parents=True, exist_ok=True)
     return _engine(f"sqlite:///{path}")
 
 
 class SqlCatalogRepository(CatalogRepository):
-    """The catalog in the database of `engine` — its tables made when they are not there, and migrated when they are of a version before. It keeps records only: the folders of the research
-    projects are not its own (ports.ProjectFolders)."""
+    """The catalog in a database (CatalogRepository) — SQLite in a file by default, or any database SQLAlchemy reaches.
+
+    Its tables are made when they are not there, and migrated when they are of a version before (sql_migrations). It keeps records only: the
+    folders of the research projects are not its own (ports.ProjectFolders).
+
+    Args:
+        engine: The database.
+
+    Raises:
+        StorageError: The database is of a later version of the app.
+    """
 
     def __init__(self, engine: Engine) -> None:
         self.engine = engine
@@ -190,7 +283,9 @@ class SqlCatalogRepository(CatalogRepository):
         migrate(engine, lambda e: SQLModel.metadata.create_all(e, tables=_TABLES), [t.name for t in _TABLES])
 
     def checkpoint(self, project: str) -> Callable[[], None]:
-        """What the tables hold of a research project and the people, read now, and written back as it was — no rows where there were none."""
+        """See CatalogRepository.checkpoint: what the tables hold of a research project and the people, read now, and written back as it was — no rows
+        where there were none.
+        """
         trappers, roles, locations = self.read_trappers(), self.read_roles(project), self.read_locations(project)
         equipment = {kind: self.read_equipment(project, kind) for kind in ("cameras", "sd_cards")}
 
@@ -205,11 +300,12 @@ class SqlCatalogRepository(CatalogRepository):
     # the people
 
     def read_trappers(self) -> list[Trapper]:
+        """See CatalogRepository.read_trappers."""
         with Session(self.engine) as session:
             return [_trapper(r) for r in session.exec(select(TrapperRow).order_by(col(TrapperRow.row)))]
 
     def write_trappers(self, trappers: Iterable[Trapper]) -> None:
-        """All of them at once, in one transaction: what was there is replaced."""
+        """See CatalogRepository.write_trappers: all of them at once, in one transaction — what was there is replaced."""
         with Session(self.engine) as session:
             session.exec(delete(TrapperRow))  # type: ignore[call-overload]
             session.add_all([_trapper_row(t) for t in trappers])
@@ -218,15 +314,18 @@ class SqlCatalogRepository(CatalogRepository):
     # the research projects
 
     def read_projects(self) -> list[ResearchProject]:
+        """See CatalogRepository.read_projects."""
         with Session(self.engine) as session:
             return [_project(r) for r in session.exec(select(ProjectRow).order_by(func.lower(ProjectRow.acronym)))]
 
     def read_project(self, acronym: str) -> ResearchProject | None:
+        """See CatalogRepository.read_project."""
         with Session(self.engine) as session:
             row = session.get(ProjectRow, acronym)
             return _project(row) if row is not None else None
 
     def add_project(self, project: ResearchProject) -> None:
+        """See CatalogRepository.add_project."""
         with Session(self.engine) as session:
             if session.get(ProjectRow, project.acronym) is not None:
                 raise StorageError(f"The research project '{project.acronym}' already exists.")
@@ -234,6 +333,11 @@ class SqlCatalogRepository(CatalogRepository):
             session.commit()
 
     def save_project(self, project: ResearchProject) -> None:
+        """See CatalogRepository.save_project.
+
+        Raises:
+            StorageError: It is not kept.
+        """
         with Session(self.engine) as session:
             row = session.get(ProjectRow, project.acronym)
             if row is None:
@@ -242,16 +346,18 @@ class SqlCatalogRepository(CatalogRepository):
             session.commit()
 
     def files_of(self, acronym: str) -> set[str]:
+        """See CatalogRepository.files_of: none of its own — only those a move from the files may have left."""
         return set(_RECORD_FILE_NAMES)   # none of its own: those a move from the files may have left
 
     # the locations
 
     def read_locations(self, project: str) -> list[Location]:
+        """See CatalogRepository.read_locations."""
         with Session(self.engine) as session:
             return [_location(r) for r in session.exec(select(LocationRow).where(col(LocationRow.project) == project).order_by(col(LocationRow.row)))]
 
     def write_locations(self, project: str, locations: list[Location]) -> None:
-        """All the locations of the research project at once, in one transaction: what it had is replaced."""
+        """See CatalogRepository.write_locations: all of them at once, in one transaction — what it had is replaced."""
         with Session(self.engine) as session:
             session.exec(delete(LocationRow).where(col(LocationRow.project) == project))  # type: ignore[call-overload]
             session.add_all([_location_row(project, loc) for loc in locations])
@@ -260,6 +366,7 @@ class SqlCatalogRepository(CatalogRepository):
     # the equipment and the roles
 
     def read_equipment(self, project: str, kind: str) -> list:
+        """See CatalogRepository.read_equipment."""
         row_class: Any
         row_class, domain_class, fields = _EQUIPMENT[kind]
         with Session(self.engine) as session:
@@ -267,6 +374,7 @@ class SqlCatalogRepository(CatalogRepository):
             return [domain_class(**{k: getattr(r, k) for k in fields}, audit=_audit(r), extra=dict(r.extra or {})) for r in rows]
 
     def write_equipment(self, project: str, kind: str, items: list) -> None:
+        """See CatalogRepository.write_equipment."""
         row_class: Any
         row_class, _, fields = _EQUIPMENT[kind]
         with Session(self.engine) as session:
@@ -276,11 +384,13 @@ class SqlCatalogRepository(CatalogRepository):
             session.commit()
 
     def read_roles(self, project: str) -> list[Role]:
+        """See CatalogRepository.read_roles."""
         with Session(self.engine) as session:
             rows = session.exec(select(RoleRow).where(col(RoleRow.project) == project).order_by(col(RoleRow.row)))
             return [Role(trapper=r.trapper, role=r.role, trapper_ref=r.trapper_ref, audit=_audit(r), extra=dict(r.extra or {})) for r in rows]
 
     def write_roles(self, project: str, roles: list[Role]) -> None:
+        """See CatalogRepository.write_roles."""
         with Session(self.engine) as session:
             session.exec(delete(RoleRow).where(col(RoleRow.project) == project))  # type: ignore[call-overload]
             session.add_all([RoleRow(project=project, trapper=None if r.trapper_ref else r.trapper, trapper_ref=r.trapper_ref, role=r.role,

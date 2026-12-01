@@ -18,11 +18,28 @@ logger = logging.getLogger(__name__)
 
 
 def _now() -> datetime:
+    """The time now, in UTC.
+
+    Returns:
+        The time, aware.
+    """
     return datetime.now(timezone.utc)
 
 
 def _first_then(events: Iterator[dict], what: str, empty: dict | None = None) -> Iterator[dict]:
-    """The events, the first taken now — what can't be done at all is said before answering; what fails later says what failed."""
+    """Events, the first taken now: what can't be done at all is said before answering; what fails later says what failed.
+
+    Args:
+        events: The events.
+        what: What they do, to say what failed (``"The backup"``).
+        empty: The event given when there is none.
+
+    Returns:
+        The same events — the first already taken.
+
+    Raises:
+        BackupError: The first event can't be taken; or, later, anything fails — told as ``"<what> failed: …"``.
+    """
     def told() -> Iterator[dict]:
         try:
             yield from events
@@ -45,6 +62,16 @@ def _first_then(events: Iterator[dict], what: str, empty: dict | None = None) ->
 
 
 class BackupUseCases(BackupService):
+    """Makes, reads and restores the backups (BackupService).
+
+    Args:
+        records: The records of the research projects.
+        folders: Their folders in the collections folder.
+        archives: The backups as files.
+        settings: The settings of the app.
+        version: The version of the app, written in the manifest.
+        now: The time now.
+    """
     def __init__(self, records: ProjectRecords, folders: ProjectFolders, archives: Archives, settings: AppSettings, version: Callable[[], str],
                  now: Callable[[], datetime] = _now) -> None:
         self._records, self._folders, self._archives, self._settings, self._version, self._now = records, folders, archives, settings, version, now
@@ -52,8 +79,7 @@ class BackupUseCases(BackupService):
     # ── what a research project has ──
 
     def describe(self, project: str) -> dict:
-        """What a research project has that can be put in a backup: how many locations, cameras, SD cards and visits, and each deployment of each
-        collection with its files and how many bytes they are — those that are images apart."""
+        """See BackupService.describe."""
         self._records.require_project(project)
         collections = []
         for collection in (c for c in self._folders.collections(project) if rules.is_collection(c)):
@@ -76,10 +102,17 @@ class BackupUseCases(BackupService):
     # ── making one ──
 
     def settings_snapshot(self) -> dict:
-        """The global settings as they go in a backup."""
+        """The settings of the app as they go in a backup (domain.archive.settings_for_a_backup).
+
+        Returns:
+            The settings, without secrets, the folders of this computer or the fieldwork — with the people.
+        """
         return rules.settings_for_a_backup(self._settings.as_data(), self._settings.secrets(), self._records.trappers())
 
     def create(self, dest_dir: Path | None, project: str | None, choice: Choice) -> Iterator[dict]:
+        """See BackupService.create: one made to be downloaded is made in ``Archives.staging_dir``, and its last event says which file the browser asks
+        for (``"download"``).
+        """
         staged = dest_dir is None
         folder = self._archives.staging_dir() if dest_dir is None else dest_dir
         events = _first_then(self._made(folder, project, choice), "The backup")
@@ -91,6 +124,20 @@ class BackupUseCases(BackupService):
         return told()
 
     def _made(self, dest_dir: Path, project: str | None, choice: Choice) -> Iterator[dict]:
+        """The steps of making a backup (see ``create``): the entries chosen — the settings, the records, the visits, each deployment with the files of
+        its collection —, its manifest, and the archive written.
+
+        Args:
+            dest_dir: The folder it is made in.
+            project: The research project, or None.
+            choice: What goes in it.
+
+        Returns:
+            The events.
+
+        Raises:
+            BackupError: The folder is not there, nothing was chosen, or a deployment chosen is not in the research project.
+        """
         self._archives.check_destination(dest_dir)
         wants_project = rules.wanted(choice, project)
         yield {"type": "step", "message": "Looking at what is going in…"}
@@ -141,6 +188,7 @@ class BackupUseCases(BackupService):
         yield {"type": "done", "path": str(target), "bytes": size, "files": len(entries) + 1, "manifest": manifest}
 
     def download(self, name: str) -> Path:
+        """See BackupService.download."""
         if not rules.is_download_name(name):
             raise BackupGone("There is no such backup.")
         path = self._archives.staging_dir() / name
@@ -152,6 +200,17 @@ class BackupUseCases(BackupService):
 
     @staticmethod
     def _manifest(archive) -> dict:
+        """The manifest of a backup opened, checked (domain.archive.checked_manifest).
+
+        Args:
+            archive: The backup, opened.
+
+        Returns:
+            The manifest.
+
+        Raises:
+            BackupError: It has none, or it is not of a backup this version reads.
+        """
         try:
             manifest = json.loads(archive.read(rules.MANIFEST))
         except (KeyError, ValueError) as exc:
@@ -159,8 +218,7 @@ class BackupUseCases(BackupService):
         return rules.checked_manifest(manifest)
 
     def read(self, path: Path) -> dict:
-        """What a backup holds — its manifest — and what of it is already here: the research project, each deployment, and how many of its visits
-        (the same site and instant) are already kept."""
+        """See BackupService.read."""
         with self._archives.open(path) as archive:
             manifest = self._manifest(archive)
             names = archive.names()
@@ -183,10 +241,19 @@ class BackupUseCases(BackupService):
     # ── restoring ──
 
     def _checkpoint(self, project: str | None, *, trappers: bool) -> Callable[[], None]:
-        """What a restoration may change, as it is now, and how to put it back exactly (ProjectRecords.checkpoint): the records of the research
-        project — itself, its locations, cameras, SD cards, roles, history and visits — when it is restored into, and the people when the settings are. A research project that was not
-        here is left as the restoration made it: restoring it again finishes it. The settings are written last, so nothing written after them is
-        undone."""
+        """What a restoration may change, as it is now, and how to put it back exactly (ProjectRecords.checkpoint).
+
+        The records of the research project — itself, its locations, cameras, SD cards, roles, history and visits — when it is restored into, and the
+        people when the settings are. A research project that was not here is left as the restoration made it: restoring it again finishes it. The
+        settings are written last, so nothing written after them is undone.
+
+        Args:
+            project: The research project restored into, or None.
+            trappers: Whether the people may change.
+
+        Returns:
+            A function that puts it all back.
+        """
         records = self._records
         people = records.trappers() if trappers else None
         undo_project: Callable[[], None] = lambda: None   # noqa: E731
@@ -201,9 +268,25 @@ class BackupUseCases(BackupService):
 
 
     def restore(self, path: Path, choice: Choice, replace: bool) -> Iterator[dict]:
+        """See BackupService.restore."""
         return _first_then(self._restored(path, choice, replace), "The restoration", empty={"type": "done", "summary": {}})
 
     def _restored(self, path: Path, choice: Choice, replace: bool) -> Iterator[dict]:
+        """The steps of a restoration (see ``restore``): all that can be known is checked first — what the backup lacks, and where each file would go —;
+        then the records, the visits, the files of the deployments and, last, the settings are written; and, if anything fails or it is stopped, what
+        was written is undone.
+
+        Args:
+            path: The backup.
+            choice: What is taken from it.
+            replace: Whether what the backup has wins over what is here.
+
+        Returns:
+            The events.
+
+        Raises:
+            BackupError: What can't be restored, before anything is touched.
+        """
         records, folders = self._records, self._folders
         with self._archives.open(path) as archive:
             manifest = self._manifest(archive)

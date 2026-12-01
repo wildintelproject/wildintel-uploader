@@ -8,7 +8,9 @@ class of `domain/checks/` — plain Python over what is known of the images (`Me
 
 | Contract | What it is | Operations |
 |---|---|---|
-| `PrevalidationService` |  | `validators`, `validate`, `check_folder` |
+| `PrevalidationService` | The checks of the images of a folder: which there are, run over a folder, or as an import asks for them (with the settings, the images imported before and the report) | `validators`, `validate`, `check_folder` |
+
+Each operation says what it takes, what it gives and what it refuses, with an example, in `domain/ports.py`.
 
 ## How it is used
 
@@ -26,6 +28,19 @@ How each check starts in an import — `required` (it has to pass), `warn`, or `
 `VALIDATION` in `settings.toml`: which checks are on, the EXIF fields asked for, how a camera is told (`camera_levels`), and how each starts
 (`defaults`). Their rules are in `domain/settings.py`; their format in the file in `infrastructure/settings.py`.
 
+## The checks
+
+| Key | Class | What it finds |
+|---|---|---|
+| `corrupted` | `Corrupted` | The images that fail to fully decode |
+| `sequence` | `ShootingOrder` | The shots whose date goes against their number (a clock reset, a misnamed file, two cards mixed) |
+| `structure` | `Structure` | The subfolders holding files |
+| `camera` | `Cameras` | The distinct cameras, told by the first level of `camera_levels` every image has |
+| `exif` | `ExifFields` | The images that lack the capture date or a field of `exif_fields` |
+| `duplicates` | `Duplicates` | The files with the same content, and the images imported before into the research project (by the SHA-1 of their originals) |
+
+They run in that order over one `MediaFolder`, so what one reads (the cameras, the dates, the hashes) is there for the next.
+
 ## Adding a check
 
 A file `domain/checks/x.py` with a class `X(ImageValidator)` — its `key`, `label`, `description` and `run(folder, options) -> dict` —, a line
@@ -33,10 +48,13 @@ in the registry of `domain/checks/__init__.py` (the order they run in), and a te
 
 ## What it refuses
 
-`PrevalidationError` — a folder that cannot be checked.
+`PrevalidationError` — a folder that cannot be checked, or a research project whose images imported before can't be read.
 
 ## How it is made
 
 - `domain/` — the models, the settings, the ports, the base of a check (`validators.py`) and the checks (`checks/`).
 - `application/use_cases.py` — running the checks it is given, in their order, over a `MediaFolder`.
-- `infrastructure/` — `adapters.py` (the images imported before, the report), `settings.py`, `api_schemas.py`.
+- `infrastructure/` — `adapters.py` (the images imported before, the settings in use, the report), `settings.py` (the section in the file),
+  `api_schemas.py` (the JSON of the web API).
+
+The examples of the docstrings of `domain/` are run by `tests/unit/prevalidation/test_prevalidation_examples.py`.

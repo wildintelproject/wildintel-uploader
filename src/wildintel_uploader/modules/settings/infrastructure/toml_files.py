@@ -23,7 +23,14 @@ ENV_PREFIX = "WILDINTEL_UPLOADER"
 
 
 def _version(config_file: Path) -> tuple:
-    """What a settings file is now: its size and when it was last changed, and the variables of the environment that override it."""
+    """What a settings file is now: when it changes, it is read again.
+
+    Args:
+        config_file: The file.
+
+    Returns:
+        Its size, when it was last changed, and the variables of the environment that override it.
+    """
     status = config_file.stat()
     return status.st_size, status.st_mtime_ns, tuple(sorted((k, v) for k, v in os.environ.items() if k.startswith(ENV_PREFIX)))
 
@@ -31,7 +38,15 @@ def _version(config_file: Path) -> tuple:
 def _read_file(config_file: Path) -> Settings:
     """The settings of a file as the schema validates them — read with Dynaconf, every time: what was kept before a field existed gets it.
 
-    Raises UnreadableSettings — of the domain, not of Dynaconf, the TOML parser or Pydantic — if the file is not TOML or not settings."""
+    Args:
+        config_file: The file.
+
+    Returns:
+        The settings, in the format of the file.
+
+    Raises:
+        UnreadableSettings: It is not TOML, or not settings — the domain's error, not Dynaconf's, the TOML parser's or Pydantic's.
+    """
     try:
         dynaconf_settings = Dynaconf(settings_files=[str(config_file)], envvar_prefix=ENV_PREFIX)
         settings = Settings.model_validate(dynaconf_settings.to_dict(), context={"migrate": True})
@@ -52,15 +67,33 @@ _files: CachedReading[Settings] = CachedReading(_read_file, _version, lambda set
 
 
 def read_settings_file(config_file: Path) -> Settings:
-    """The settings of a file — written with the defaults first if there is none —, read again only when the file or the environment changed."""
+    """The settings of a file — written with the defaults first if there is none —, read again only when the file or the environment changed.
+
+    Args:
+        config_file: The file.
+
+    Returns:
+        The settings, in the format of the file.
+
+    Raises:
+        UnreadableSettings: It can't be read.
+    """
     if not config_file.exists():
         write_settings_file(Settings(), config_file)
     return _files.read(config_file)
 
 
 def write_settings_file(settings: Settings, config_file: Path) -> None:
-    """Writes the settings to a file of their own and puts it in place at once: two saves at the same time (or a read in the middle of one) never
-    leave a half-written settings file, which the app could not read again. Nothing the domain refuses is written (SettingsError)."""
+    """Writes settings to a file of their own and puts it in place at once: two saves at the same time (or a read in the middle of one) never leave a
+    half-written settings file, which the app could not read again.
+
+    Args:
+        settings: The settings, in the format of the file.
+        config_file: The file.
+
+    Raises:
+        SettingsError: A value the domain refuses: nothing is written.
+    """
     to_domain(settings)
     config_file.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=config_file.parent, prefix=f".{config_file.name}.", suffix=".tmp")
@@ -74,21 +107,39 @@ def write_settings_file(settings: Settings, config_file: Path) -> None:
 
 
 class TomlSettingsStore(SettingsStore):
-    """A SettingsStore over the TOML files: `default_file` is the default config, `configs_dir` holds the others (<id>.toml), and `pointer` names the
-    one in use."""
+    """The settings in TOML files (SettingsStore).
+
+    Args:
+        default_file: The default config.
+        configs_dir: The folder of the others (``<id>.toml``).
+        pointer: The file that names the one in use.
+    """
 
     def __init__(self, default_file: Path, configs_dir: Path, pointer: Path) -> None:
         self.default_file, self.configs_dir, self.pointer = default_file, configs_dir, pointer
 
     def _path(self, config_id: str) -> Path:
+        """The file of a config.
+
+        Args:
+            config_id: The config.
+
+        Returns:
+            The default file, or ``<configs_dir>/<id>.toml``.
+        """
         return self.default_file if config_id == DEFAULT_CONFIG_ID else self.configs_dir / f"{config_id}.toml"
 
     def _ids(self) -> list[str]:
+        """The ids of the configs.
+
+        Returns:
+            ``default``, then the others by name.
+        """
         extra = sorted(p.stem for p in self.configs_dir.glob("*.toml")) if self.configs_dir.is_dir() else []
         return [DEFAULT_CONFIG_ID, *(config_id for config_id in extra if config_id != DEFAULT_CONFIG_ID)]
 
     def active_id(self) -> str:
-        """The one the pointer names — the default one if it is missing, empty or names a file that is gone."""
+        """See SettingsStore.active_id: the one the pointer names — the default one if it is missing, empty or names a file that is gone."""
         try:
             config_id = self.pointer.read_text(encoding="utf-8").strip()
         except OSError:
@@ -96,15 +147,25 @@ class TomlSettingsStore(SettingsStore):
         return config_id if config_id in self._ids() else DEFAULT_CONFIG_ID
 
     def active_path(self) -> Path:
+        """The file of the config in use.
+
+        Returns:
+            The file.
+        """
         return self._path(self.active_id())
 
     def list(self) -> list[ConfigInfo]:
+        """See SettingsStore.list."""
         active = self.active_id()
         return [ConfigInfo(id=config_id, name="Default config" if config_id == DEFAULT_CONFIG_ID else config_id, path=str(self._path(config_id)),
                            active=config_id == active) for config_id in self._ids()]
 
     def create(self, name: str) -> str:
-        """Named after `name`, made file-name safe and unique among the others."""
+        """See SettingsStore.create: named after the name, made file-name safe and unique among the others.
+
+        Raises:
+            BadConfigName: The name has no letter or digit.
+        """
         base = re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
         if not base:
             raise BadConfigName("A config needs a name with at least one letter or digit.")
@@ -117,21 +178,34 @@ class TomlSettingsStore(SettingsStore):
         return config_id
 
     def set_active(self, config_id: str) -> None:
+        """See SettingsStore.set_active.
+
+        Raises:
+            UnknownConfig: There is no such config.
+        """
         if config_id not in self._ids():
             raise UnknownConfig(config_id)
         self.pointer.parent.mkdir(parents=True, exist_ok=True)
         self.pointer.write_text(config_id, encoding="utf-8")
 
     def path_of(self, config_id: str) -> Path:
+        """See SettingsStore.path_of.
+
+        Raises:
+            UnknownConfig: There is no such config.
+        """
         if config_id not in self._ids():
             raise UnknownConfig(config_id)
         return self._path(config_id)
 
     def load(self) -> models.Settings:
+        """See SettingsStore.load."""
         return to_domain(read_settings_file(self.active_path()))
 
     def save(self, settings: models.Settings) -> None:
+        """See SettingsStore.save."""
         write_settings_file(to_schema(settings), self.active_path())
 
     def has_file(self, path: Path) -> bool:
+        """See SettingsStore.has_file."""
         return path.is_file()

@@ -24,11 +24,31 @@ logger = logging.getLogger(__name__)
 
 
 def _step(name: str, status: str, message: str) -> dict:
+    """An event of a step of a repair.
+
+    Args:
+        name: The step: ``inspect``, ``dates``, ``deployment``, ``preprocessing``, ``images`` or ``seal``.
+        status: ``"running"``, ``"done"`` or ``"skipped"``.
+        message: What the person is told.
+
+    Returns:
+        ``{"type": "step", "step", "status", "message"}``.
+    """
     return {"type": "step", "step": name, "status": status, "message": message}
 
 
 class Repairing:
-    """`catalog` is the catalog of the collections folder the folder is of; `defaults` the settings of the preprocessing, as a dict."""
+    """Repairs the deployments kept in the collections folder: the collections and the folders that are deployments, the state of one, and its
+    metadata written again from what the folder holds, then sealed and reported.
+
+    Args:
+        folder: The collections folder, as a repair reads and writes it.
+        sealing: The seal of a deployment.
+        reports: Where the report of a repair is kept.
+        catalog: The catalog of the collections folder the folder is of.
+        defaults: The settings of the preprocessing, as a dict.
+        now: The time now.
+    """
 
     def __init__(self, folder: RepairFolder, sealing: Callable[[], Sealing], reports: Callable[[], ReportsService], catalog: Callable[[], CatalogLocations],
                  defaults: Callable[[], dict], now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> None:
@@ -37,19 +57,23 @@ class Repairing:
     # ── what the contract asks: the errors as the deployments' ──
 
     def collections(self, project: str) -> list[dict]:
+        """See DeploymentsRepairing.repair_collections."""
         try:
             return self.list_collections(project)
         except rules.RepairError as exc:
             raise DeploymentsFailed(str(exc)) from exc
 
     def inspect(self, project: str, collection: str, deployment_id: str) -> dict:
+        """See DeploymentsRepairing.inspect."""
         try:
             return self.inspection(project, collection, deployment_id)
         except rules.RepairError as exc:
             raise DeploymentMissing(str(exc)) from exc
 
     def repair(self, project: str, collection: str, deployment_id: str) -> Iterator[dict]:
-        """What fails mid-way says so with its words — what the repair itself refuses as it was, anything else as "The repair failed: …"."""
+        """See DeploymentsRepairing.repair: what fails mid-way says so with its words — what the repair itself refuses as it was, anything else as
+        "The repair failed: …".
+        """
         try:
             events = self.repair_stream(project, collection, deployment_id)
         except rules.RepairError as exc:
@@ -69,6 +93,19 @@ class Repairing:
     # ── what is there ──
 
     def _deployment(self, project: str, collection: str, deployment_id: str) -> Path:
+        """The folder of a deployment kept.
+
+        Args:
+            project: The research project.
+            collection: The collection.
+            deployment_id: The id of the deployment.
+
+        Returns:
+            Its folder.
+
+        Raises:
+            RepairError: The names are not a collection's and a deployment's, or it is not in the collection.
+        """
         rules.check_names(collection, deployment_id)
         dest = self._folder.collection(project, collection) / deployment_id
         if dest not in self._folder.folders(dest.parent):
@@ -76,8 +113,23 @@ class Repairing:
         return dest
 
     def list_collections(self, project: str) -> list[dict]:
-        """The collections kept for a research project and the folders in each that are deployments — whatever state they are in, even one with
-        no metadata at all. Cheap: nothing is read but the folder's names."""
+        """The collections of a research project and the folders in each that are deployments — whatever state they are in, even one with no metadata
+        at all. Cheap: nothing is read but the names of the folders.
+
+        Args:
+            project: The research project.
+
+        Returns:
+            ``[{"name", "path", "deployments": [{"deployment_id", "images", "files", "synced"}]}, …]``.
+
+        Raises:
+            RepairError: The research project can't be a folder name.
+
+        Example::
+
+            repairing.list_collections("DONA")[0]["name"]
+            "R0003"
+        """
         out = []
         for name, path in self._folder.collections(project):
             if not rules.is_collection(name):
@@ -89,10 +141,37 @@ class Repairing:
         return out
 
     def _log(self, collection_dir: Path, deployment_id: str) -> tuple[dict | None, str]:
+        """The row of a deployment in the old FileTimestampLog.csv of its collection, and what it says of the log.
+
+        Args:
+            collection_dir: The folder of the collection.
+            deployment_id: The id of the deployment.
+
+        Returns:
+            ``(the row or None, "row" | "no row" | "no log" | what is wrong with the log)``.
+        """
         row, problem = self._folder.log_row(collection_dir, deployment_id)
         return row, problem or ("row" if row else ("no row" if self._folder.has_log(collection_dir) else "no log"))
 
     def inspection(self, project: str, collection: str, deployment_id: str) -> dict:
+        """The state of a deployment kept (domain.repair.inspection).
+
+        Args:
+            project: The research project.
+            collection: The collection.
+            deployment_id: The id of the deployment.
+
+        Returns:
+            ``{"deployment_id", "status", "seal", "files", "images", "log", "problems"}``.
+
+        Raises:
+            RepairError: It is not there.
+
+        Example::
+
+            repairing.inspection("DONA", "R0003", "R0003-DONA_01")["status"]
+            "broken"
+        """
         dest = self._deployment(project, collection, deployment_id)
         files = {name: self._folder.file_state(dest, name) for name in rules.METADATA_FILES}
         _, log = self._log(dest.parent, deployment_id)
@@ -102,15 +181,44 @@ class Repairing:
     # ── repairing ──
 
     def repair_stream(self, project: str, collection: str, deployment_id: str) -> Iterator[dict]:
-        """Repairs one deployment. Events: {"type": "step", "step", "status", "message"} — "inspect", "dates", "deployment", "preprocessing",
-        "images", "seal" — and, last, {"type": "done", "deployment_id", "images", "written", "problems", "status", "report_id"}. RepairError when the
-        deployment isn't there or was synced from TRAPPER; mid-way, when what is needed to rebuild it isn't known."""
+        """Repairs one deployment: its deployment.json, preprocessing.json and images.json written again from the images, and sealed again.
+
+        Args:
+            project: The research project.
+            collection: The collection.
+            deployment_id: The id of the deployment.
+
+        Returns:
+            The events: ``{"type": "step", "step", "status", "message"}`` for ``inspect``, ``dates``, ``deployment``, ``preprocessing``, ``images``
+            and ``seal``; and, last, ``{"type": "done", "deployment_id", "images", "written", "problems", "status", "report_id"}``.
+
+        Raises:
+            RepairError: It is not there, or was synced from TRAPPER; mid-way, when what is needed to rebuild it isn't known.
+
+        Example::
+
+            list(repairing.repair_stream("DONA", "R0003", "R0003-DONA_01"))[-1]["status"]
+            "valid"
+        """
         dest = self._deployment(project, collection, deployment_id)
         if self._folder.synced(dest):
             raise rules.RepairError(f"{deployment_id} was synced from TRAPPER, so it can't be modified here.")
         return self._events(project, deployment_id, dest)
 
     def _events(self, project: str, deployment_id: str, dest: Path) -> Iterator[dict]:
+        """The steps of a repair, one after the other (see ``repair_stream``).
+
+        Args:
+            project: The research project.
+            deployment_id: The id of the deployment.
+            dest: Its folder.
+
+        Returns:
+            The events of the repair.
+
+        Raises:
+            RepairError: What is needed to rebuild it isn't known: its period, its timezone, a valid deployment.json.
+        """
         folder = self._folder
         old_deployment = folder.read_json(dest, DEPLOYMENT_METADATA_FILE)
         old_deployment = old_deployment if isinstance(old_deployment, dict) else None

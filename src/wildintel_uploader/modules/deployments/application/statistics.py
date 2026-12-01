@@ -12,24 +12,58 @@ from wildintel_uploader.modules.postvalidation.domain.statistics import Revision
 
 
 class RevisionStatistics:
+    """The statistics of the deployments kept: each deployment of a revision against the previous revisions of its location, two deployments side
+    by side, and what an import is filled from.
+
+    Args:
+        folders: The deployments kept.
+        settings: What a sequence is and what is similar.
+    """
     def __init__(self, folders: RevisionFolders, settings: StatisticsSettings) -> None:
         self._folders, self._settings = folders, settings
 
     # ── the history of a location ──
 
     def revisions_before(self, project: str | None, deployment_id: str) -> list[Revision]:
-        """The previous revisions of the location of a deployment, with when their images were taken — oldest first."""
+        """The previous revisions of the location of a deployment, with when their images were taken — for its statistical checks.
+
+        Args:
+            project: The research project; None for none.
+            deployment_id: The id of the deployment.
+
+        Returns:
+            The revisions, oldest first; none without a research project.
+
+        Example::
+
+            statistics.revisions_before("DONA", "R0003-DONA_01")[0].deployment_id
+            "R0001-DONA_01"
+        """
         if not project:
             return []
         return [Revision(k.revision, k.deployment_id, self._folders.times(k.where)) for k in rules.earlier(self._folders.kept(project), deployment_id)]
 
     def before(self, project: str, deployment_id: str) -> list[dict]:
+        """See DeploymentsCollections.previous_revisions."""
         return [{"revision": r.revision, "deployment_id": r.deployment_id, "image_count": r.times.image_count, "times": list(r.times.times)}
                 for r in self.revisions_before(project, deployment_id)]
 
     def previous(self, project: str, deployment_id: str) -> dict | None:
-        """What was kept of the closest earlier revision of the deployment's location — {"revision", "deployment_id", "deployment"} —, or None
-        (R0002-DONA_01 is filled from R0001-DONA_01)."""
+        """What was kept of the closest earlier revision of the location of a deployment: what its import is filled from (R0002-DONA_01 from
+        R0001-DONA_01).
+
+        Args:
+            project: The research project.
+            deployment_id: The id of the deployment.
+
+        Returns:
+            ``{"revision", "deployment_id", "deployment"}``; None when there is none with a deployment.json.
+
+        Example::
+
+            statistics.previous("DONA", "R0002-DONA_01")["deployment_id"]
+            "R0001-DONA_01"
+        """
         for previous in reversed(rules.earlier(self._folders.kept(project), deployment_id)):
             details = self._folders.details(previous.where)
             if isinstance(details, dict):
@@ -37,13 +71,27 @@ class RevisionStatistics:
         return None
 
     def next(self, project: str, location_id: str) -> dict:
+        """See DeploymentsCollections.next_revision."""
         return rules.next_revision(self._folders.kept(project), location_id)
 
     # ── the metrics ──
 
     def metrics(self, where: object, gap_seconds: float) -> dict:
-        """A deployment's metrics, kept beside it while its images.json and the gap are the same — so the history of a location is not read again
-        for each collection."""
+        """The metrics of a deployment, kept beside it while its images.json and the gap are the same — so that the history of a location is not read
+        again for each collection.
+
+        Args:
+            where: The deployment, as RevisionFolders.kept tells it.
+            gap_seconds: The gap that starts a new sequence.
+
+        Returns:
+            The metrics (domain.statistics.deployment_metrics).
+
+        Example::
+
+            statistics.metrics(where, 60.0)["image_count"]
+            900.0
+        """
         cached = self._folders.cached_metrics(where, gap_seconds)
         if cached is not None:
             return cached
@@ -52,9 +100,7 @@ class RevisionStatistics:
         return metrics
 
     def revision(self, project: str, collection: str) -> list[dict]:
-        """Each deployment of a collection against the previous revisions of its location — {"deployment_id", "location", "revision", "metrics",
-        "checks", "status", "revisions"} —, as the settings of the postvalidation say. `status` is "review" if a check is not similar,
-        "insufficient_history" if none could be judged, else "ok". DeploymentMissing when the collection isn't there."""
+        """See DeploymentsStatistics.revision_statistics."""
         deployments = self._folders.in_collection(project, collection)
         if deployments is None:
             raise DeploymentMissing(f"The collection '{collection}' isn't in the research project '{project}'.")
@@ -83,7 +129,7 @@ class RevisionStatistics:
         return rows
 
     def compare(self, project: str, first: str, second: str) -> dict:
-        """Two deployments side by side — typically the same location in two revisions."""
+        """See DeploymentsStatistics.compare."""
         kept = {k.deployment_id: k for k in self._folders.kept(project)}
         for deployment_id in (first, second):
             if deployment_id not in kept:

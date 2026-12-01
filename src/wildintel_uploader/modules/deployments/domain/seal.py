@@ -23,18 +23,56 @@ NOT_SEALED = {"status": "none", "changed": [], "missing": [], "added": [], "depl
 
 
 def seal_of(body: dict) -> str:
-    """The hash of everything the seal says (all but the seal itself), however it was written."""
+    """The hash of everything a seal says (all but the seal itself), however it was written: the same for the same content, whatever the order of its keys.
+
+    Args:
+        body: A seal, with or without its ``"seal"``.
+
+    Returns:
+        The SHA-256, in hex, of its content as canonical JSON (sorted keys, no spaces).
+
+    Examples:
+        >>> seal_of({"b": 1, "a": 2}) == seal_of({"a": 2, "b": 1, "seal": "anything"})
+        True
+        >>> len(seal_of({}))
+        64
+    """
     text = json.dumps({k: v for k, v in body.items() if k != "seal"}, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def turned_on(section: object, names) -> frozenset[str]:
-    """The checks of those names a section of the settings turns on."""
+    """The checks of those names a section of the settings turns on.
+
+    Args:
+        section: A section of the settings, with a yes/no attribute for each check.
+        names: The names of the checks to look at.
+
+    Returns:
+        Those whose attribute is true.
+
+    Examples:
+        >>> from types import SimpleNamespace
+        >>> sorted(turned_on(SimpleNamespace(corrupted=True, exif=False), ["corrupted", "exif"]))
+        ['corrupted']
+    """
     return frozenset(name for name in names if getattr(section, name))
 
 
 def per_image_validations(found: dict) -> dict[str, dict[str, str]]:
-    """For each source image, the problem each image check found with it (a check with none is not listed): check -> {image: problems}."""
+    """What each image check found wrong with each source image.
+
+    Args:
+        found: What the validation found: ``corrupted``, ``sequence_issues``, ``duplicates`` and ``exif_missing``, as it gives them.
+
+    Returns:
+        ``{check: {image: problems}}`` — the problems of an image joined with ``"; "``; an image with none, or a check that found none, is not listed.
+
+    Examples:
+        >>> per_image_validations({"corrupted": [{"path": "a.jpg", "error": "truncated"}],
+        ...                        "duplicates": [{"files": ["b.jpg", "c.jpg"]}]})
+        {'corrupted': {'a.jpg': 'truncated'}, 'duplicates': {'b.jpg': 'same content as c.jpg', 'c.jpg': 'same content as b.jpg'}}
+    """
     problems: dict[str, dict[str, list[str]]] = {}
 
     def add(check: str, path: str, message: str) -> None:
@@ -55,8 +93,26 @@ def per_image_validations(found: dict) -> dict[str, dict[str, str]]:
 
 def checked(images: list[str], found: dict, consistency: dict, image_checks: frozenset[str], deployment_checks: frozenset[str],
             stat_checks: frozenset[str]) -> dict:
-    """What the checks found, as the seal says it: {"validated", "postvalidated", "images": {source name: {"validations", "postvalidations"}},
-    "deployment": {"validations", "postvalidations"}} — an image's check holds "ok" or what is wrong, the deployment's {"ok", "message"}."""
+    """What the checks found, as the seal says it: of each image and of the deployment.
+
+    Args:
+        images: The names of the source images.
+        found: What the validation found (see ``per_image_validations``), and ``subdirectories``, ``cameras`` and ``cameras_without_info``.
+        consistency: What the postvalidation found: ``out_of_range``, ``camera_mismatches`` and a result ``{"ok", "message", …}`` per check.
+        image_checks: The checks of the validation that were run.
+        deployment_checks: The checks of the postvalidation that were run.
+        stat_checks: The statistical checks that were run.
+
+    Returns:
+        ``{"validated", "postvalidated", "images": {name: {"validations", "postvalidations"}}, "deployment": {"validations", "postvalidations"}}`` —
+        an image's check holds ``"ok"`` or what is wrong with it, the deployment's ``{"ok", "message"}``.
+
+    Examples:
+        >>> c = checked(["a.jpg"], {"corrupted": [{"path": "a.jpg", "error": "truncated"}], "subdirectories": []}, {},
+        ...             frozenset({"corrupted", "structure"}), frozenset(), frozenset())
+        >>> c["images"]["a.jpg"]["validations"], c["deployment"]["validations"]["structure"]["ok"]
+        ({'corrupted': 'truncated'}, True)
+    """
     image_problems = per_image_validations(found)
     out_of_range = {i["path"]: f"{i['date']} is out of the range for the {i['rule']} image ({i['expected']})" for i in consistency.get("out_of_range", [])}
     mismatches = {i["path"]: f"camera {i['detected']} is not the deployment's" for i in consistency.get("camera_mismatches", [])}
@@ -87,9 +143,29 @@ def checked(images: list[str], found: dict, consistency: dict, image_checks: fro
 
 def body(deployment_id: str, sealed_at: str, metadata_sha256: str, checks: dict, images: list[tuple[str, str]], *, originals: dict[str, str] | None,
          source_hashes: dict[str, str] | None, preprocessing: dict | None, recovered: bool) -> dict:
-    """The seal of a deployment: `images` are (name, sha256) of what it holds; `originals` maps each to the source image it came from (the same
-    name when it is None) — how a preprocessed, renamed image gets the checks of its original —; `source_hashes` the SHA-1 of those originals;
-    `recovered` says a repair wrote it, from what the folder held."""
+    """The seal of a deployment: what it holds, the hash of each image, and what the checks found of each.
+
+    Args:
+        deployment_id: The id of the deployment.
+        sealed_at: When it is sealed, ISO 8601.
+        metadata_sha256: The SHA-256 of its deployment.json.
+        checks: What the checks found, as ``checked`` gives it.
+        images: ``(name, sha256)`` of each image it holds.
+        originals: The source image each came from — how a preprocessed, renamed image gets the checks of its original —; None when each is its own.
+        source_hashes: The SHA-1 of those originals, when they are known.
+        preprocessing: What the preprocessing did, or None.
+        recovered: Whether a repair writes it, from what the folder held.
+
+    Returns:
+        The seal, with its ``"seal"``: the hash of all the rest (``seal_of``).
+
+    Examples:
+        >>> checks = {"validated": [], "postvalidated": [], "images": {}, "deployment": {"validations": {}, "postvalidations": {}}}
+        >>> s = body("R0003-DONA_01", "2026-12-01T09:00:00Z", "d0", checks, [("a.jpg", "h1")], originals=None,
+        ...          source_hashes=None, preprocessing=None, recovered=False)
+        >>> s["images"][0]["original"], s["seal"] == seal_of(s)
+        ('a.jpg', True)
+    """
     entries = []
     for name, digest in images:
         original = (originals or {}).get(name, name)
@@ -108,14 +184,45 @@ def body(deployment_id: str, sealed_at: str, metadata_sha256: str, checks: dict,
 
 
 def recorded(seal: dict) -> tuple[dict[str, str], str, bool]:
-    """What a seal recorded — {image: sha256}, the hash of deployment.json — and whether the seal itself was changed. KeyError or TypeError when
-    it is not a seal."""
+    """What a seal recorded, to check a deployment against it.
+
+    Args:
+        seal: The seal, as seal.json holds it.
+
+    Returns:
+        ``({image: sha256}, the sha256 of deployment.json, whether the seal itself was changed)``.
+
+    Raises:
+        KeyError: It is not a seal.
+        TypeError: It is not a seal.
+
+    Examples:
+        >>> s = {"images": [{"name": "a.jpg", "sha256": "h1"}], "deployment": {"sha256": "d0"}}
+        >>> s["seal"] = seal_of(s)
+        >>> recorded(s)
+        ({'a.jpg': 'h1'}, 'd0', False)
+    """
     return {e["name"]: e["sha256"] for e in seal["images"]}, seal["deployment"]["sha256"], seal_of(seal) != seal["seal"]
 
 
 def verdict(images: dict[str, str], now: dict[str, str], present: list[str], deployment_changed: bool, seal_changed: bool) -> dict:
-    """Whether a deployment is still what its seal says — `images` as sealed, `now` the hashes of those still there, `present` every image there
-    is —: {"status": "valid" | "broken", "changed", "missing", "added", "deployment_changed", "seal_changed"}."""
+    """Whether a deployment is still what its seal says.
+
+    Args:
+        images: ``{image: sha256}`` as sealed.
+        now: ``{image: sha256}`` now, of those sealed that are still there.
+        present: Every image there is now.
+        deployment_changed: Whether deployment.json is no longer what was sealed.
+        seal_changed: Whether the seal itself was changed.
+
+    Returns:
+        ``{"status": "valid" | "broken", "changed", "missing", "added", "deployment_changed", "seal_changed"}`` — the images of each kind, sorted.
+
+    Examples:
+        >>> v = verdict({"a.jpg": "h1", "b.jpg": "h2"}, {"a.jpg": "hX"}, ["a.jpg", "c.jpg"], False, False)
+        >>> v["status"], v["changed"], v["missing"], v["added"]
+        ('broken', ['a.jpg'], ['b.jpg'], ['c.jpg'])
+    """
     changed = sorted(n for n in now if now[n] != images[n])
     missing = sorted(n for n in images if n not in present)
     added = sorted(n for n in present if n not in images)

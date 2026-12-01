@@ -25,19 +25,63 @@ STATUS = {"valid": "valid", "broken": "broken", "none": "unsealed"}
 
 
 class RepairError(DeploymentImportError):
-    """A deployment that can't be inspected or repaired — and why."""
+    """A deployment that can't be inspected or repaired — and why.
+
+    Examples:
+        >>> isinstance(RepairError("…"), DeploymentImportError)
+        True
+    """
 
 
 def is_collection(name: str) -> bool:
+    """Whether a folder name can be a collection: R + four digits, maybe with a suffix after an underscore.
+
+    Args:
+        name: The name of the folder.
+
+    Returns:
+        True for ``R0003`` or ``R0003_old``.
+
+    Examples:
+        >>> is_collection("R0003"), is_collection("DONA_01")
+        (True, False)
+    """
     return bool(_COLLECTION.match(name))
 
 
 def is_deployment(name: str) -> bool:
+    """Whether a folder name can be a deployment: R + four digits, a hyphen and something after it.
+
+    Args:
+        name: The name of the folder.
+
+    Returns:
+        True for ``R0003-DONA_01``.
+
+    Examples:
+        >>> is_deployment("R0003-DONA_01"), is_deployment("R0003")
+        (True, False)
+    """
     return bool(_DEPLOYMENT.match(name))
 
 
 def check_names(collection: str, deployment_id: str | None = None) -> None:
-    """Raises RepairError when they are not a collection's name and a deployment's id."""
+    """Checks the names of a collection and of a deployment before their folders are looked at.
+
+    Args:
+        collection: The name of the collection.
+        deployment_id: The id of the deployment; None to check the collection only.
+
+    Raises:
+        RepairError: They are not a collection's name and a deployment's id.
+
+    Examples:
+        >>> check_names("R0003", "R0003-DONA_01")
+        >>> check_names("R0003", "DONA_01")
+        Traceback (most recent call last):
+        ...
+        wildintel_uploader.modules.deployments.domain.repair.RepairError: 'DONA_01' isn't a deployment's id.
+    """
     if not is_collection(collection):
         raise RepairError(f"'{collection}' isn't a collection's name.")
     if deployment_id is not None and not is_deployment(deployment_id):
@@ -45,7 +89,21 @@ def check_names(collection: str, deployment_id: str | None = None) -> None:
 
 
 def zone(name: str):
-    """A timezone — an unknown one is a RepairError's kind of error."""
+    """A timezone, by its name.
+
+    Args:
+        name: The name of the timezone (``Europe/Madrid``).
+
+    Returns:
+        The timezone.
+
+    Raises:
+        DeploymentImportError: The timezone is not known.
+
+    Examples:
+        >>> str(zone("Europe/Madrid"))
+        'Europe/Madrid'
+    """
     try:
         return pre.zone_of(name)
     except pre.PreprocessingError as exc:
@@ -53,9 +111,28 @@ def zone(name: str):
 
 
 def inspection(deployment_id: str, files: dict[str, str], images: int, log: str, synced: bool, seal: dict | None) -> dict:
-    """The state of a deployment: {"deployment_id", "status": "valid" | "broken" | "unsealed" | "synced", "seal", "files": {name: "ok" | "missing"
-    | "unreadable"}, "images", "log": "row" | "no row" | "no log" | <what is wrong with it>, "problems"}. Valid is what its seal says — nothing
-    else decides it."""
+    """The state of a deployment kept in the collections folder: whether it is valid, and what is wrong with it.
+
+    Valid is what its seal says — nothing else decides it.
+
+    Args:
+        deployment_id: The id of the deployment.
+        files: The state of each of its metadata files: ``"ok"``, ``"missing"`` or ``"unreadable"``.
+        images: How many images its folder holds.
+        log: Its row in an old FileTimestampLog.csv: ``"row"``, ``"no row"``, ``"no log"``, or what is wrong with the log.
+        synced: Whether it was synced from TRAPPER: it is not touched.
+        seal: Whether it is still what its seal says, as ``seal.verdict`` gives it (or ``NOT_SEALED``).
+
+    Returns:
+        ``{"deployment_id", "status": "valid" | "broken" | "unsealed" | "synced", "seal", "files", "images", "log", "problems"}`` — the problems as
+        the person is told them.
+
+    Examples:
+        >>> from wildintel_uploader.modules.deployments.domain.seal import NOT_SEALED
+        >>> i = inspection("R0003-DONA_01", {"deployment.json": "ok", "seal.json": "missing"}, 12, "no log", False, NOT_SEALED)
+        >>> i["status"], i["problems"]
+        ('unsealed', ['It has no seal: its images were never sealed.'])
+    """
     if synced:
         return {"deployment_id": deployment_id, "status": "synced", "seal": None, "files": files, "images": images, "log": log,
                 "problems": ["It was synced from TRAPPER: what TRAPPER holds is not modified here."]}
@@ -78,8 +155,29 @@ def inspection(deployment_id: str, files: dict[str, str], images: int, log: str,
 
 
 def options_of(defaults: dict, old: dict | None, location_time: dict, name_zone: str | None) -> pre.PreprocessOptions:
-    """The options the images were preprocessed with: the ones a preprocessing.json that is left says, else the settings' (`defaults`) — with
-    the location's timezone and summer-time setting — since nothing else says."""
+    """The options the images of a deployment were preprocessed with, as well as they can be known.
+
+    The ones a preprocessing.json that is left says prevail; else the settings', with the location's timezone and summer time — since nothing
+    else says.
+
+    Args:
+        defaults: The options of the preprocessing in the settings.
+        old: The preprocessing.json that is left, or None.
+        location_time: The location's ``timezone`` and ``ignore_dst``.
+        name_zone: A timezone to fall back on when none of them says one.
+
+    Returns:
+        The options.
+
+    Raises:
+        RepairError: There is no timezone to read the capture dates in.
+        DeploymentImportError: The timezone is not known.
+
+    Examples:
+        >>> o = options_of({"resize_width": 1920}, {"options": {"resize": False}}, {"timezone": "Europe/Madrid"}, None)
+        >>> o.resize, o.resize_width, o.timezone
+        (False, 1920, 'Europe/Madrid')
+    """
     names = {f.name for f in fields(pre.PreprocessOptions)}
     base = {k: v for k, v in defaults.items() if k in names}
     base.update({k: v for k, v in location_time.items() if k in ("timezone", "ignore_dst")})
@@ -94,6 +192,21 @@ def options_of(defaults: dict, old: dict | None, location_time: dict, name_zone:
 
 
 def row_times(row: dict) -> tuple[datetime, datetime]:
+    """The start and the end of a deployment, as its row of an old FileTimestampLog.csv says them.
+
+    Args:
+        row: The row: ``StartDate``, ``StartTime``, ``EndDate``, ``EndTime`` (``2026:06:01`` and ``09:00:00``).
+
+    Returns:
+        ``(start, end)``, naive: the camera's wall clock.
+
+    Raises:
+        RepairError: The row can't be read.
+
+    Examples:
+        >>> row_times({"StartDate": "2026:06:01", "StartTime": "09:00:00", "EndDate": "2026:07:01", "EndTime": "10:30:00"})
+        (datetime.datetime(2026, 6, 1, 9, 0), datetime.datetime(2026, 7, 1, 10, 30))
+    """
     try:
         return (datetime.strptime(f"{row['StartDate']} {row['StartTime']}", "%Y:%m:%d %H:%M:%S"),
                 datetime.strptime(f"{row['EndDate']} {row['EndTime']}", "%Y:%m:%d %H:%M:%S"))
@@ -102,11 +215,27 @@ def row_times(row: dict) -> tuple[datetime, datetime]:
 
 
 def period(deployment_id: str, row: dict | None, old_deployment: dict | None, computed: tuple[datetime, datetime] | None) -> tuple[datetime, datetime, str]:
-    """When the deployment was, and what says so: the timestamp log's row prevails over the images, else the deployment.json that was left,
-    else the images.
+    """When the deployment was, and what says so.
+
+    The timestamp log's row prevails over the images; else the deployment.json that was left; else the images.
+
+    Args:
+        deployment_id: The id of the deployment, to name it.
+        row: Its row of an old FileTimestampLog.csv, or None.
+        old_deployment: The deployment.json that was left, or None.
+        computed: ``(first, last)`` capture date of its images, or None when there are none.
+
+    Returns:
+        ``(start, end, note)`` — the note says where they come from.
 
     Raises:
-        RepairError: nothing says it, or what says it ends before it starts."""
+        RepairError: Nothing says it, or what says it ends before it starts.
+
+    Examples:
+        >>> from datetime import datetime
+        >>> period("R0003-DONA_01", None, None, (datetime(2026, 6, 1, 9), datetime(2026, 7, 1, 10)))[2]
+        'read from its images'
+    """
     start = end = None
     if row:
         start, end = row_times(row)
@@ -130,7 +259,27 @@ def period(deployment_id: str, row: dict | None, old_deployment: dict | None, co
 
 def deployment_record(deployment_id: str, location_id: str | None, location: dict, models: set, camera_ids: set, old: dict | None,
                       start: str, end: str) -> dict:
-    """deployment.json rebuilt: what is left of it prevails over the location's details and the camera the images say, with the period."""
+    """The deployment.json of a deployment, rebuilt.
+
+    What is left of it prevails over the location's details and over the camera the images say; the period is the one given.
+
+    Args:
+        deployment_id: The id of the deployment.
+        location_id: Its location.
+        location: The location's details: ``name``, ``latitude``, ``longitude``, ``coordinate_uncertainty``.
+        models: The camera models its images say: one is taken, several or none say nothing.
+        camera_ids: The serial numbers its images say: the same.
+        old: The deployment.json that was left, or None.
+        start: Its start, ISO 8601.
+        end: Its end, ISO 8601.
+
+    Returns:
+        The deployment.json, without the fields that are None.
+
+    Examples:
+        >>> deployment_record("R0003-DONA_01", "DONA_01", {"name": "Doñana 1"}, {"BTC-8A"}, {"A", "B"}, {"camera_model": "Other"}, "s", "e")
+        {'deployment_id': 'R0003-DONA_01', 'location_id': 'DONA_01', 'location_name': 'Doñana 1', 'camera_model': 'Other', 'start_date': 's', 'end_date': 'e'}
+    """
     found = {"deployment_id": deployment_id, "location_id": location_id, "location_name": location.get("name"), "latitude": location.get("latitude"),
              "longitude": location.get("longitude"), "coordinate_uncertainty": location.get("coordinate_uncertainty"),
              "camera_model": next(iter(models)) if len(models) == 1 else None, "camera_id": next(iter(camera_ids)) if len(camera_ids) == 1 else None}
@@ -139,14 +288,48 @@ def deployment_record(deployment_id: str, location_id: str | None, location: dic
 
 
 def what_changed(old: dict | None, body: dict) -> str:
+    """What a repair did to a metadata file, as the person is told it.
+
+    Args:
+        old: The file as it was, or None when it was not there.
+        body: The file as it is written.
+
+    Returns:
+        ``"rebuilt"`` for one that was not there; else ``"updated: "`` and the fields that changed.
+
+    Examples:
+        >>> what_changed(None, {"a": 1}), what_changed({"a": 1, "b": 2}, {"a": 1, "b": 3})
+        ('rebuilt', 'updated: b')
+    """
     return "rebuilt" if old is None else "updated: " + ", ".join(sorted(k for k in body if (old or {}).get(k) != body[k]))
 
 
 def preprocessing_problems(deployment_id: str, records: list[dict], options: pre.PreprocessOptions, old: dict[str, dict],
                            identified: dict[str, bool] | None) -> dict[str, dict[str, str]]:
-    """The checks of the preprocessing the folder can answer: check -> {image: what is wrong}. Names: <DEPLOYMENT>__<YYYYMMDD>_<n>.<EXT> with the
-    day of the capture date and a number once each; size: not wider than the width asked for; metadata: the XMP identifier is there
-    (`identified`, when ExifTool could say); hash: the file is the one that was preprocessed."""
+    """The checks of the preprocessing that the folder of a deployment can answer, image by image.
+
+    - names: ``<DEPLOYMENT>__<YYYYMMDD>_<n>.<EXT>``, with the day of the capture date and each number once;
+    - size: not wider than the width asked for;
+    - metadata: the XMP identifier is there (when ExifTool could say);
+    - hash: the file is the one that was preprocessed.
+
+    Args:
+        deployment_id: The id of the deployment.
+        records: The images: ``name``, ``date`` (ISO 8601), ``width``, ``final_hash``.
+        options: The options they were preprocessed with.
+        old: The record of each image in the images.json that was left, by name.
+        identified: Whether each image has the identifier in its XMP, by name; None when ExifTool could not say.
+
+    Returns:
+        ``{check: {image: what is wrong}}`` for ``preprocessing_names``, ``preprocessing_size``, ``preprocessing_metadata`` and
+        ``preprocessing_hash`` — each there, empty when nothing is wrong.
+
+    Examples:
+        >>> from wildintel_uploader.modules.preprocessing.domain.models import PreprocessOptions
+        >>> recs = [{"name": "R0003-DONA_01__20260601_1.JPG", "date": "2026-06-02T09:00:00", "width": 2400, "final_hash": "h"}]
+        >>> preprocessing_problems("R0003-DONA_01", recs, PreprocessOptions(), {}, None)["preprocessing_names"]
+        {'R0003-DONA_01__20260601_1.JPG': 'its name says 20260601 and its capture date is 20260602'}
+    """
     problems: dict[str, dict[str, str]] = {"preprocessing_names": {}, "preprocessing_size": {}, "preprocessing_metadata": {}, "preprocessing_hash": {}}
     pattern = re.compile(rf"^{re.escape(deployment_id.upper())}__(\d{{8}})_(\d+)(\.[A-Z]+)$")
     numbers: dict[str, list[str]] = {}

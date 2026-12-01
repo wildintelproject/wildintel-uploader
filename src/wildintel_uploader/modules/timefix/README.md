@@ -8,7 +8,10 @@ A run can be shifted by an offset, or images whose time can't be trusted taken o
 
 | Contract | What it is | Operations |
 |---|---|---|
-| `TimeFixService` |  | `timeline`, `shift`, `remove` |
+| `TimeFixService` | The timeline of the images of a folder against a deployment's period; a run shifted; images taken out | `timeline`, `shift`, `remove` |
+
+The visit whose deployment the images are checked against is a `VisitOfTheImages` (research project, location, day and time). Each operation says
+what it takes, what it gives and what it refuses, with an example, in `domain/ports.py`.
 
 ## How it is used
 
@@ -17,15 +20,41 @@ timeline = timefix.timeline(folder, VisitOfTheImages("DONA", "DONA_01", "2026-03
 timefix.shift(folder, visit, first="IMG_0010.JPG", last="IMG_0099.JPG", offset_seconds=3600, reason="The clock was an hour behind.")
 ```
 
-The web app has `/api/timefix/…`.
+Each one gives the timeline as it is after it. The web app has `/api/timefix/…`.
+
+## Segments and suggestions
+
+A camera's clock goes wrong: it is reset to its factory date when the batteries run out, someone sets it an hour or a day off, it jumps when the
+settings are lost halfway. So the images, in the order the camera numbered them, are split where the time goes backwards — each piece a
+**segment**, taken with one setting of the clock (`domain/rules.py`).
+
+| Segment state | |
+|---|---|
+| `ok` | All its images are in the deployment's period, widened by `POSTVALIDATION.tolerance_hours` |
+| `partly` | Some are |
+| `outside` | None is |
+
+For a segment that is not `ok`, an offset is suggested: the first segment to start when the deployment started, a later one to go on from a
+second after the one before ended. The period is the visits' — from the visit that left the camera to the next one at the same location that
+collected the card —, as the cameras' clock shows it.
+
+## The fixes
+
+The fixes are made to the **copy** of the card (the card itself is never touched), and no second copy is kept: a shift is undone by shifting
+back. Every fix is written down in `time_corrections.json`, beside the images — what (`shift` or `remove`), to which images, by how much, why,
+when and by whom. A shift changes every date of the images with ExifTool (`DateTimeOriginal`, `CreateDate`, `ModifyDate`), keeping their
+modification times; without ExifTool nothing is shifted.
 
 ## What it refuses
 
-`TimeFixError` — the message says why (the visit isn't there, no later visit collected its card…).
+`TimeFixError` — the message says why: a folder that isn't one, the visit isn't there or no later visit collected its card, an offset of 0, an
+image that isn't in the folder, a run that goes backwards, no ExifTool.
 
 ## How it is made
 
-- `domain/` — the rules (the period, the runs, the suggestions: `rules.py`) and the ports.
-- `application/use_cases.py` — the contract over the ports.
-- `infrastructure/` — the images and their dates (`images.py`), the fixes written down (`corrections.py`), the visits through their contract
-  (`outside.py`), `api_schemas.py`.
+- `domain/` — plain Python: the rules (the period, the segments, the suggestions, the timeline: `rules.py`) and the ports (`ports.py`).
+- `application/use_cases.py` — `TimeFixUseCases`, the contract over the ports.
+- `infrastructure/` — the images and their dates shifted with ExifTool (`images.py`), the fixes written down (`corrections.py`), the visits
+  through their contract and the tolerance of the settings (`outside.py`), `api_schemas.py` (the JSON of the web API).
+
+The examples of the docstrings of `domain/` and `infrastructure/images.py` are run by `tests/unit/timefix/test_timefix_examples.py`.

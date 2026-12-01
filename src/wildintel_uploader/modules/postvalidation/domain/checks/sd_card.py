@@ -6,6 +6,17 @@ from wildintel_uploader.modules.fileinfo.domain.folder import MediaFolder
 from wildintel_uploader.modules.postvalidation.domain.models import DeploymentContext, ok, problem
 
 class SdCardOfTheVisit(DeploymentValidator):
+    """Whether the card the images are said to come from is the one the visit left in the camera.
+
+    It is of the visit: it runs only in the wizard, where the visit is known (a seal or a repair has none).
+
+    What it finds is ``{"sd_card": {"ok", "message"}}`` (see ``run``).
+
+    Attributes:
+        key: ``"sd_card"`` — the name the settings, the reports and the pages use.
+        label: Its name, as the pages show it.
+        description: What it looks for, as the pages show it.
+    """
     key = "sd_card"
     label = "SD card"
     description = "The card the images are said to come from is the one the visit left in the camera."

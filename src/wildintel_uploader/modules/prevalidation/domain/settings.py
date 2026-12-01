@@ -16,7 +16,30 @@ IMAGE_CHECK_DEFAULTS: Mapping[str, str] = {c: "warn" for c in IMAGE_CHECKS}
 
 @dataclass(frozen=True)
 class ValidationSettings:
-    """Which checks of the images an import offers — each looks at the folder alone —, and how they start."""
+    """The section VALIDATION of settings.toml, as the domain has it: which checks of the images an import offers — each looks at the folder alone —,
+    how they start, how a camera is told and the EXIF fields every image should have.
+
+    Attributes:
+        corrupted: Whether the corrupted images are looked for.
+        sequence: Whether the order of the shots is checked.
+        structure: Whether the folder holding files in subfolders is checked.
+        camera: Whether the images are checked to be of one camera.
+        camera_levels: How two images are told to be of the same camera: levels of EXIF fields, the most reliable first — the first level every
+            image has is used. Each level its fields once, as written, and each level once; a level with no field is left out.
+        exif: Whether the EXIF fields are checked.
+        exif_fields: The EXIF fields expected on every image besides the capture date (DateTimeOriginal), which is always expected — so it is not
+            one of them. Each once, as written.
+        duplicates: Whether the duplicates are looked for.
+        defaults: How each check starts in an import: ``required`` (it has to pass), ``warn``, or ``skip`` (offered unticked).
+
+    Raises:
+        SettingsError: A name that can't be an EXIF field, or a default that is not one.
+
+    Examples:
+        >>> s = ValidationSettings(camera_levels=(("Model", "model"), ("Model",)), exif_fields=("DateTimeOriginal", "ISO"))
+        >>> s.camera_levels, s.exif_fields
+        ((('Model',),), ('ISO',))
+    """
     corrupted: bool = True
     sequence: bool = True
     structure: bool = True
@@ -31,6 +54,7 @@ class ValidationSettings:
 
     def __post_init__(self) -> None:
         # each level its fields once, as written, and each level once; a level with no field is left out
+        """Tidies the settings: each level and each field once, the capture date left out of the fields, the defaults checked."""
         levels: list[tuple[str, ...]] = []
         for level in self.camera_levels:
             names: list[str] = []

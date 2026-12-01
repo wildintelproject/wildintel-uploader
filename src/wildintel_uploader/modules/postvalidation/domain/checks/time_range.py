@@ -8,6 +8,15 @@ from wildintel_uploader.modules.fileinfo.domain.folder import MediaFolder
 from wildintel_uploader.modules.postvalidation.domain.models import DeploymentContext, natural_key, parse_iso
 
 class TimeRange(DeploymentValidator):
+    """Whether the dates of the images fit the deployment, with a leeway (#208).
+
+    What it finds is ``{"out_of_range": [...], "images_span", "tolerance_hours"}`` (see ``run``).
+
+    Attributes:
+        key: ``"time_range"`` — the name the settings, the reports and the pages use.
+        label: Its name, as the pages show it.
+        description: What it looks for, as the pages show it.
+    """
     key = "time_range"
     label = "Dates of the images"
     description = ("Whether the dates of the images fit the deployment, with a leeway (#208): an image before the start or after the collection, "

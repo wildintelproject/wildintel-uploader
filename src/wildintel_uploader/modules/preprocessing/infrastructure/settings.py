@@ -6,9 +6,7 @@ from pydantic import BaseModel, Field, field_validator
 
 
 class PreprocessingSettings(BaseModel):
-    """What is done to the images as they are imported into their collection —
-    which preprocessing steps a new run starts with, and the values they use.
-    The wizard lists them before the import, and a run can still switch each off."""
+    """The section PREPROCESSING of settings.toml as Pydantic reads and writes it. What each field means is in its ``description``."""
 
     rename: bool = Field(default=True, description="Rename the images <DEPLOYMENT>__<YYYYMMDD>_<n>.<EXT>. (PREPROCESSING.rename)")
     resize: bool = Field(default=True, description="Resize the images to a width, keeping their proportions. (PREPROCESSING.resize)")
@@ -34,6 +32,14 @@ class PreprocessingSettings(BaseModel):
     @field_validator("owner", "publisher", "coverage", "license_url")
     @classmethod
     def _stripped(cls, value: str) -> str:
+        """A text without the spaces around it.
+
+        Args:
+            value: The text.
+
+        Returns:
+            The text.
+        """
         return value.strip()
 
 

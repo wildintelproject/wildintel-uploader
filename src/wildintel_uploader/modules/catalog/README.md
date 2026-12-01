@@ -15,7 +15,23 @@ catalog through its contract; the catalog needs nothing of them but a little of 
 | **Person** (`Trapper`) and **role** (`Role`) | The people are kept for all the research projects, by their username; a role is of a person in one project | active, inactive, archived |
 | **History** | A line for each change of status of a location, a camera or an SD card: what changed, from what to what, when and why | Written as the changes happen; rebuilt from the visits for what was changed before it was kept |
 
-Every record keeps its id and its dates (`Audit`), and is removed logically: it stays, with the day it was removed.
+Every record keeps its id and its dates (`Audit`), and is removed logically: it stays, with the day it was removed. What a record says that this
+version does not know — written by another version, or by a sync — is its `extra`, kept as it is and written back.
+
+## How a list is saved
+
+The people, the cameras, the SD cards and the roles are saved as whole lists — the settings page sends them all (`domain/rules.py`):
+
+- a record is **the one kept when it says its id** — so one renamed is the same one, and what points to it still does —, else when it has the
+  same key: a person by their username (whatever its case), a camera or an SD card by its label (as written: 7b and 7B are two), a role by
+  its person and its role;
+- one that is new gets an id and its dates; one kept is updated now only if it says something else;
+- one the list no longer has is **removed** — kept, with when —, and one listed again comes back;
+- an archived person is out of use for good: they stay as they were; and the settings page can't change an archived camera or SD card
+  (`save_fieldwork`: `EquipmentArchived`).
+
+A role is kept by the id of its person, so a person renamed still has it; a role of someone who is not among the people keeps the name it was
+given.
 
 ## Its contract
 
@@ -30,6 +46,8 @@ Every record keeps its id and its dates (`Audit`), and is removed logically: it 
 | `CatalogCheckpoints` | What a save of many writes puts back when one of them fails | `checkpoint` |
 | `CatalogFieldwork` | The field work of the settings page — the people, and the cameras, SD cards and roles of each research project | `fieldwork`, `save_fieldwork` |
 | `CatalogService` | All of them: what the module offers | — |
+
+Each operation says what it takes, what it gives and what it refuses, with an example, in `domain/ports.py`.
 
 ## How it is used
 
@@ -70,8 +88,24 @@ From the outside: the web API (`/api/catalog/…`, and `/api/setup/…`, `/api/d
 
 ## What it refuses
 
-A `CatalogError` naming the field and why (`ProjectExists`, `LocationArchived`, `EquipmentArchived`, `SiteStatusRefused`…), or a
-`LookupError` for what is not there (`UnknownProject`, `UnknownLocation`, `UnknownCamera`, `UnknownTrapper`):
+A `CatalogError` naming the field (`field`) and why (`message`), or a `LookupError` for what is not there:
+
+| Error | When |
+|---|---|
+| `CatalogError` | A record or a list that can't be: a field out of its range, a timezone that is not one, two people with one username… |
+| `ProjectExists`, `LocationExists` | One with that acronym, or that id, is kept already |
+| `ProjectArchived` | The research project is archived: nothing of it changes any more |
+| `ProjectHasVisits` | It has visits: it can't go back to planned |
+| `ProjectNotEmpty` | Its folder holds collections, deployments or images: it can't be removed |
+| `ProjectNotActive` | New visits are only kept to an active one |
+| `NewLocationStatus` | A location made by hand starts pending or planned |
+| `LocationTimeFixed` | The timezone and the summer time of a location are fixed when it is made |
+| `LocationArchived`, `EquipmentArchived` | Archived for good: it can't be changed |
+| `SiteStatusRefused`, `EquipmentStatusRefused` | What the visits say against a status asked for by hand — the reason is theirs |
+| `LocationFromTrapper`, `LocationHasVisits` | A location that can't be removed: it came from TRAPPER, or it has visits (it is archived instead) |
+| `EquipmentWithoutProject` | A camera or an SD card of no research project |
+| `UnknownProject`, `UnknownLocation`, `UnknownCamera`, `UnknownTrapper` | It is not kept (a `LookupError`) |
+
 
 ```python
 try:
@@ -93,4 +127,8 @@ except LocationExists:
   (`api_schemas.py`).
 
 To move the catalog from the files to a database or back: `wucli catalog migrate` — everything copied as it is kept, ids and dates too, and read
-back to see it is the same.
+back to see it is the same. A database keeps the version of its tables, and is brought to the last one when it is opened (`sql_migrations.py`;
+see the developer manual, *Storage*).
+
+The examples of the docstrings of `domain/`, `infrastructure/mapping.py`, `infrastructure/sql_migrations.py` and `infrastructure/api_schemas.py`
+are run by `tests/unit/catalog/test_catalog_examples.py`.

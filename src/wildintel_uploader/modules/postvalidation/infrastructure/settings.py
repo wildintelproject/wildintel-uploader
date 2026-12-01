@@ -9,9 +9,9 @@ from wildintel_uploader.modules.settings.domain.rules import check_defaults
 
 
 class PostvalidationSettings(BaseModel):
-    """Which of the postvalidation checks the wizard shows — and so runs — and
-    the parameters those that take one start from. They need what the wizard
-    knows of the deployment: its id, collection, location and dates."""
+    """The section POSTVALIDATION of settings.toml as Pydantic reads and writes it: which of the checks of a deployment the wizard shows — and so runs
+    — and the parameters of those that take one. What each field means is in its ``description``.
+    """
 
     deployment_id: bool = Field(default=True, description="Deployment id format. (POSTVALIDATION.deployment_id)")
     collection_prefix: bool = Field(default=True, description="Deployment id starts with its collection. (POSTVALIDATION.collection_prefix)")
@@ -32,6 +32,14 @@ class PostvalidationSettings(BaseModel):
     @field_validator("defaults", mode="before")
     @classmethod
     def _defaults(cls, value):
+        """How each check starts, checked: one of ``required``, ``warn`` or ``skip`` for each check, the missing ones as they started before.
+
+        Args:
+            value: The defaults, as the file has them.
+
+        Returns:
+            The defaults.
+        """
         return check_defaults(value, DEPLOYMENT_CHECKS, DEPLOYMENT_CHECK_DEFAULTS)
     sequence_gap_seconds: float = Field(
         default=60.0,

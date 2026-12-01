@@ -36,36 +36,91 @@ session_number = visit_rules.session_number   # the number of a revision: R0013 
 
 
 def collection_name(number: int) -> str:
+    """The name of a collection.
+
+    Args:
+        number: The number of the revision.
+
+    Returns:
+        ``R`` and four digits.
+
+    Examples:
+        >>> collection_name(3)
+        'R0003'
+    """
     return f"R{number:04d}"
 
 
 
 def _leaves_camera(v: Visit) -> bool:
+    """Whether a visit leaves a camera: an Installation or a Revision.
+
+    Args:
+        v: The visit.
+
+    Returns:
+        True when it does.
+    """
     return bool({"Installation", "Revision"} & set(v.get("actions") or []))
 
 
 
 def _camera_stays(v: Visit) -> bool:
-    """Whether a camera is left out after the visit: one put up (an Installation — also when the visit found the other stolen, or took it away), or the one that
-    was there and stays (a Revision that does not take it away nor finds it stolen)."""
+    """Whether a camera is left out after a visit: one put up (an Installation — also when the visit found the other stolen, or took it away), or the
+    one that was there and stays (a Revision that neither takes it away nor finds it stolen).
+
+    Args:
+        v: The visit.
+
+    Returns:
+        True when one is.
+    """
     actions = set(v.get("actions") or [])
     return "Installation" in actions or ("Revision" in actions and not {"Desinstallation", "Stolen"} & actions)
 
 
 
 def _not_revised(v: Visit) -> bool:
+    """Whether a visit could not be made: its status says it was not revised.
+
+    Args:
+        v: The visit.
+
+    Returns:
+        True when it could not.
+    """
     return str(v.get("camera_status") or "").lower() in visit_rules.NOT_REVISED
 
 
 
 def _text(value) -> str | None:
+    """A value as a text.
+
+    Args:
+        value: The value.
+
+    Returns:
+        The text without the spaces around it; None when it is empty.
+    """
     text = str(value).strip() if value not in (None, "") else None
     return text or None
 
 
 
 def _both(setup, retrieval) -> str | None:
-    """A text both visits give: one value when they agree or only one gives it, else "Setup: … | Retrieval: …"."""
+    """A text both visits of a deployment give.
+
+    Args:
+        setup: What the visit that left the camera says.
+        retrieval: What the visit that collected the card says.
+
+    Returns:
+        One value when they agree or only one gives it, else ``Setup: … | Retrieval: …``; None when neither does.
+
+    Examples:
+        >>> _both("Pine", "Pine"), _both("Pine", "Scrub"), _both(None, "Scrub")
+        ('Pine', 'Setup: Pine | Retrieval: Scrub', 'Scrub')
+    """
     setup, retrieval = _text(setup), _text(retrieval)
     if not setup or not retrieval or setup.lower() == retrieval.lower():
         return setup or retrieval
@@ -74,6 +129,14 @@ def _both(setup, retrieval) -> str | None:
 
 
 def _list(value) -> list[str]:
+    """A value as a list of texts: a list, or a text whose items are separated by ``|``, ``;`` or commas.
+
+    Args:
+        value: The value.
+
+    Returns:
+        The texts.
+    """
     if isinstance(value, (list, tuple)):
         return [str(t).strip() for t in value if str(t).strip()]
     return [t.strip() for t in re.split(r"[|;,]", str(value or "")) if t.strip()]
@@ -81,6 +144,14 @@ def _list(value) -> list[str]:
 
 
 def _shown(value) -> str:
+    """A value as it is said in the comments.
+
+    Args:
+        value: The value.
+
+    Returns:
+        The text.
+    """
     if isinstance(value, bool):
         return "yes" if value else "no"
     return str(value)
@@ -88,8 +159,16 @@ def _shown(value) -> str:
 
 
 def _merged(start: Visit, end: Visit | None) -> tuple[dict, list[str]]:
-    """The details of a deployment from its visits, by the name the visit gives them (camera_model, tags…): the ones both visits say are put together,
-    and the retrieval's values that could not be kept beside the setup's come back as notes for the comments."""
+    """The details of a deployment from its two visits, by the name a visit gives them (``camera_model``, ``tags``…): those both visits say are put
+    together, and the values of the retrieval that could not be kept beside the setup's come back as notes for the comments.
+
+    Args:
+        start: The visit that left the camera.
+        end: The visit that collected the card, or None.
+
+    Returns:
+        ``(details, notes)``.
+    """
     out: dict[str, object] = {}
     retrieval_notes: list[str] = []
     for key, name, kind in _EXTRAS:
@@ -113,7 +192,15 @@ def _merged(start: Visit, end: Visit | None) -> tuple[dict, list[str]]:
 
 
 def _fields(start: Visit, end: Visit | None) -> tuple[dict, list[str]]:
-    """The Camtrap DP fields of a deployment from its visits — {Camtrap DP's name: value}, a list as its values apart by " | " — and the retrieval's notes."""
+    """The Camtrap DP fields of a deployment from its two visits — a list as its values apart by ``|`` —, and the notes of the retrieval.
+
+    Args:
+        start: The visit that left the camera.
+        end: The visit that collected the card, or None.
+
+    Returns:
+        ``({Camtrap DP's name: value}, notes)``.
+    """
     merged, notes = _merged(start, end)
     names = {key: name for key, name, _ in _EXTRAS}
     return {names[k]: (" | ".join(v) if isinstance(v, list) else v) for k, v in merged.items()}, notes
@@ -121,16 +208,31 @@ def _fields(start: Visit, end: Visit | None) -> tuple[dict, list[str]]:
 
 
 def _camera_id(visit: Visit) -> str | None:
-    """The cameraID of the deployment a visit left (#231): the serial number of its camera, as its record says it, else what the visit calls it (its label).
-    The deployment keeps it as it is then: it points to nothing."""
+    """The cameraID of the deployment a visit left (#231): the serial number of its camera, as its record says it, else what the visit calls it (its
+    label). The deployment keeps it as it is then: it points to nothing.
+
+    Args:
+        visit: The visit that left the camera.
+
+    Returns:
+        The cameraID, or None.
+    """
     return _text(visit.get("camera_serial")) or _text(visit.get("camera_id"))
 
 
 
 def merged_details(start: Visit, end: Visit | None) -> dict:
-    """What the two visits of a deployment say of it, as the fields of the form of a deployment have them — the same mix the FieldworkLog gets: who set it up
-    (the setup's, with the retrieval's beside when it differs), the camera, the details of the camera and the site, the tags of both, and the comments of
-    both as "Setup: … | Retrieval: …". Only the fields they say something of."""
+    """What the two visits of a deployment say of it, as the fields of the form of a deployment have them: who set it up (the setup's, with the
+    retrieval's beside when it differs), the camera, the details of the camera and the site, the tags of both, and the comments of both as
+    ``Setup: … | Retrieval: …``. Only the fields they say something of.
+
+    Args:
+        start: The visit that left the camera.
+        end: The visit that collected the card, or None.
+
+    Returns:
+        The fields, by the names of the form.
+    """
     merged, notes = _merged(start, end)
     details = {k: (" | ".join(v) if k == "deployment_groups" and isinstance(v, list) else v) for k, v in merged.items()}
     setup_by = _both(start.get("setup_by") or start.get("trappers"), (end or {}).get("trappers"))
@@ -142,8 +244,17 @@ def merged_details(start: Visit, end: Visit | None) -> dict:
 
 
 def _comments(start: Visit, end: Visit | None, retrieval_notes: list[str]) -> str:
-    """What both visits noted: "Setup: …" and "Retrieval: …", each only when it says something — the retrieval's with the values of its fields that could not
-    be kept beside the setup's."""
+    """What both visits noted: ``Setup: …`` and ``Retrieval: …``, each only when it says something — the retrieval's with the values of its fields that
+    could not be kept beside the setup's.
+
+    Args:
+        start: The visit that left the camera.
+        end: The visit that collected the card, or None.
+        retrieval_notes: Those values.
+
+    Returns:
+        The comments.
+    """
     parts = []
     if _text(start.get("comments")):
         parts.append(f"Setup: {_text(start['comments'])}")
@@ -155,7 +266,19 @@ def _comments(start: Visit, end: Visit | None, retrieval_notes: list[str]) -> st
 
 
 def _utc(when: str | None, keep_seconds: bool = True) -> str:
-    """An instant as ISO 8601 UTC with a Z — cut to the minute unless the seconds are kept."""
+    """An instant as ISO 8601 in UTC with a Z — cut to the minute unless the seconds are kept.
+
+    Args:
+        when: The instant, or None.
+        keep_seconds: Whether the seconds are kept.
+
+    Returns:
+        The instant; empty for none.
+
+    Examples:
+        >>> _utc("2026-06-01T09:00:42Z", keep_seconds=False)
+        '2026-06-01T09:00:00Z'
+    """
     if not when:
         return ""
     when = when if when.endswith("Z") else when.replace("+00:00", "Z")
@@ -164,8 +287,20 @@ def _utc(when: str | None, keep_seconds: bool = True) -> str:
 
 
 def _deployment(collection: int, start: Visit, end: Visit | None, keep_seconds: bool = True, no_images: str | None = None) -> dict:
-    """A deployment from the visit that left the camera and, once it is collected, the one that collected it. When the camera was stolen the visit that found it
-    so closes the deployment, but nothing was collected: `no_images` says why there are none ("stolen"), and there never will be."""
+    """A deployment, from the visit that left the camera and — once it is collected — the one that collected it. When the camera was stolen the visit
+    that found it so closes the deployment, but nothing was collected: ``no_images`` says why there are none, and there never will be.
+
+    Args:
+        collection: The number of its revision.
+        start: The visit that left the camera.
+        end: The visit that collected the card, or None while it is out.
+        keep_seconds: Whether the seconds are kept.
+        no_images: Why it has no images (``"stolen"``), or None.
+
+    Returns:
+        ``{"deployment_id", "collection", "site", "status": "closed" | "open", "start", "end", "setup_by", "camera_id", "card", "photos_counted",
+        "card_full", "comments", "fields", "start_visit", "end_visit", "no_images"}``.
+    """
     fields, notes = _fields(start, end)
     # who set it up: the one the visit that left it says (else who went); who collected it: who went on the visit that did
     return {
@@ -181,7 +316,25 @@ def _deployment(collection: int, start: Visit, end: Visit | None, keep_seconds: 
 
 
 def deployments(visits: list[Visit], keep_seconds: bool = True) -> list[dict]:
-    """Every deployment the visits say, closed and open, by collection and site — their start and end cut to the minute unless the seconds are kept."""
+    """Every deployment the visits say, closed and open, by collection and site.
+
+    Each site's visits, in order — those that could not be made passed over —, give a deployment for every two where the first left a camera and
+    the second collected its card (or found it stolen): it belongs to the collection the session of the second names, minus one. A camera still
+    out is an open deployment, of the collection the visit that collects it will name.
+
+    Args:
+        visits: The visits, told.
+        keep_seconds: Whether the seconds of their start and end are kept; else they are cut to the minute.
+
+    Returns:
+        The deployments (see ``_deployment``), by collection and site.
+
+    Examples:
+        >>> found = deployments([{"location_id": "DONA_01", "session": "R0001", "when": "2026-06-01T09:00:00Z", "actions": ["Installation"]},
+        ...                      {"location_id": "DONA_01", "session": "R0002", "when": "2026-07-01T09:00:00Z", "actions": ["Revision"], "num_photos": 900}])
+        >>> [(d["deployment_id"], d["status"]) for d in found]
+        [('R0001-DONA_01', 'closed'), ('R0002-DONA_01', 'open')]
+    """
     by_site: dict[str, list[Visit]] = {}
     for v in visits:
         if v.get("when") and not _not_revised(v):
@@ -209,10 +362,17 @@ def deployments(visits: list[Visit], keep_seconds: bool = True) -> list[dict]:
 
 
 def closed(visits: list[Visit]) -> list[ClosedVisit]:
-    """The deployments the visits closed that are still to be imported, newest first: {"visit", "end", "deployment_id", "collection"} — the visit that left the
-    camera, the one that collected its card, and the deployment they make. They are the closed deployments of `deployments`, so the two never disagree (#263):
-    a visit that could not be made (Not revised) is passed over, and the card left before it is collected by the next one made. Not a stolen camera (no card
-    was collected), nor one whose deployment is linked already — on the visit that left the camera or, as it was linked before, on the one that collected it."""
+    """The deployments the visits closed that are still to be imported — the closed deployments of ``deployments``, so the two never disagree (#263):
+    a visit that could not be made is passed over, and the card left before it is collected by the next one made. Not a stolen camera (no card was
+    collected), nor one whose deployment is linked already — on the visit that left the camera or, as it was linked before, on the one that
+    collected it.
+
+    Args:
+        visits: The visits, told.
+
+    Returns:
+        ``[{"visit", "end", "deployment_id", "collection"}, …]``, newest first.
+    """
     out: list[ClosedVisit] = [
         {"visit": d["start_visit"], "end": d["end_visit"], "deployment_id": d["deployment_id"], "collection": d["collection"]}
         for d in deployments(visits)
@@ -222,9 +382,16 @@ def closed(visits: list[Visit]) -> list[ClosedVisit]:
 
 
 def visit_states(visits: list[Visit], keep_seconds: bool = True) -> dict[tuple[str, str], str]:
-    """The state of each visit, by its site (ignoring case) and its instant: not_visited (it could not be made); deployed, collected or stolen for the visit that left
-    a camera — out there still, its card collected by a later visit, or the camera found stolen —; a visit that left none (it took the camera away, found it stolen or
-    only archived the location) is no_camera: it leaves nothing to wait for."""
+    """The state of each visit.
+
+    Args:
+        visits: The visits, told.
+        keep_seconds: Whether the seconds are kept.
+
+    Returns:
+        ``{(site in lower case, instant): state}`` — ``not_visited`` (it could not be made); ``deployed``, ``collected`` or ``stolen`` for a visit
+        that left a camera (out there still, its card collected by a later visit, or the camera found stolen); ``no_camera`` for one that left none.
+    """
     started = {id(d["start_visit"]): d for d in deployments(visits, keep_seconds)}
     states: dict[tuple[str, str], str] = {}
     for v in visits:
@@ -241,8 +408,16 @@ def visit_states(visits: list[Visit], keep_seconds: bool = True) -> dict[tuple[s
 
 
 def locked(visits: list[Visit], keep_seconds: bool = True) -> set[tuple[str, str]]:
-    """The visits that cannot be edited, found by their site (ignoring case) and their instant: those that start or close a deployment that is imported. The deployment is
-    linked on the visit that left the camera — the one it belongs to — (or, as it was linked before, on the one that collected the card): either says it."""
+    """The visits that can't be edited: those that start or close a deployment imported. The deployment is linked on the visit that left the camera
+    (or, as it was linked before, on the one that collected the card): either says it.
+
+    Args:
+        visits: The visits, told.
+        keep_seconds: Whether the seconds are kept.
+
+    Returns:
+        ``{(site in lower case, instant), …}``.
+    """
     out = set()
     for d in deployments(visits, keep_seconds):
         start, end = d["start_visit"], d["end_visit"]
@@ -253,12 +428,24 @@ def locked(visits: list[Visit], keep_seconds: bool = True) -> set[tuple[str, str
 
 
 def visit_book(visits: list[Visit], keep_seconds: bool = True, locations: list[Location] | None = None, unknown: list[UnknownVisit] | None = None, planned: list[str] | None = None) -> list[dict]:
-    """The visits as the visit book shows them, each with the deployment it started — `deployment` (its id) and `deployment_status` ("closed" once a later visit collected
-    its card, "open" while the camera it left is still out) — and neither for a visit that left no camera.
+    """The visits as the visit book shows them, each with the deployment it started — ``deployment`` (its id) and ``deployment_status`` (``closed``
+    once a later visit collected its card, ``open`` while the camera is out) —, neither for a visit that left no camera.
 
-    With the `locations` of the research project, the book also has a row — `not_done` — for each location that has no visit in a session the visits have: a trip is
-    made to every location, so the one that was not visited says so, with no day, no time and no actions. The archived locations are left out. The `planned` revisions — "R0003",
-    planned before any visit was made to them — are sessions the visits have too: each location has its planned visit in them."""
+    With the locations of the research project, the book has a row — ``not_done`` — for each location with no visit in a session the visits have:
+    a trip is made to every location, so one that was not visited says so. The archived locations are left out. The planned revisions are sessions
+    too: each location has its planned visit in them.
+
+    Args:
+        visits: The visits, told.
+        keep_seconds: Whether the seconds are kept.
+        locations: The locations, or None.
+        unknown: The visits not known, or None.
+        planned: The revisions planned before any visit was made to them (``R0003``), or None.
+
+    Returns:
+        The rows: each visit with ``deployment``, ``deployment_status``, ``deployment_no_images``, ``not_done``, ``not_visited``, ``locked`` and
+        ``state``; and a row for each visit not done.
+    """
     started = {id(d["start_visit"]): d for d in deployments(visits, keep_seconds)}
     states = visit_states(visits, keep_seconds)
     fixed = locked(visits, keep_seconds)
@@ -293,7 +480,16 @@ def visit_book(visits: list[Visit], keep_seconds: bool = True, locations: list[L
 
 
 def collections_of(visits: list[Visit], new: list[Visit], keep_seconds: bool = True) -> list[str]:
-    """The collections whose deployments have one of the visits `new` (found by their instant and site) among their two — the ones a new visit changes."""
+    """The collections whose deployments have one of some new visits among their two — those a new visit changes.
+
+    Args:
+        visits: The visits, told, the new ones among them.
+        new: The new visits (found by their instant and site).
+        keep_seconds: Whether the seconds are kept.
+
+    Returns:
+        The collections, sorted.
+    """
     keys = {(str(v.get("location_id", "")).lower(), v.get("when")) for v in new if v.get("when")}
     found = set()
     for d in deployments(visits, keep_seconds):

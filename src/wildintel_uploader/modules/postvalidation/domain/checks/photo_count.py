@@ -6,6 +6,17 @@ from wildintel_uploader.modules.fileinfo.domain.folder import MediaFolder
 from wildintel_uploader.modules.postvalidation.domain.models import DeploymentContext, ok, problem
 
 class PhotoCount(DeploymentValidator):
+    """Whether the folder has the photos the visit counted on the card when it collected it.
+
+    It is of the visit: it runs only in the wizard, where the visit is known (a seal or a repair has none).
+
+    What it finds is ``{"photo_count": {"ok", "message"}}`` (see ``run``).
+
+    Attributes:
+        key: ``"photo_count"`` — the name the settings, the reports and the pages use.
+        label: Its name, as the pages show it.
+        description: What it looks for, as the pages show it.
+    """
     key = "photo_count"
     label = "Number of photos"
     description = "The folder has the photos the visit counted on the card when it collected it."

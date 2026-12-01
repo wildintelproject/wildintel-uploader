@@ -25,10 +25,33 @@ class InvalidTaskId(DeploymentsFailed):
 
 
 def new_task_id() -> str:
+    """A new task id, for a session that starts.
+
+    Returns:
+        A random UUID, in its canonical form.
+
+    Examples:
+        >>> valid_task_id(new_task_id())
+        True
+    """
     return str(uuid.uuid4())
 
 
 def valid_task_id(task_id: object) -> bool:
+    """Whether something is a task id the app makes: a UUID in its canonical form — so that it is the name of one folder and nothing else.
+
+    Args:
+        task_id: What was given as a task id.
+
+    Returns:
+        True for a UUID written as ``str(uuid.UUID(…))`` writes it (lower case, with its hyphens).
+
+    Examples:
+        >>> valid_task_id("0b9d3c1e-6f0a-4a57-9a43-2f0f6b7e8d21")
+        True
+        >>> valid_task_id("0B9D3C1E6F0A4A579A432F0F6B7E8D21"), valid_task_id("../x"), valid_task_id(None)
+        (False, False, False)
+    """
     try:
         return isinstance(task_id, str) and str(uuid.UUID(task_id)) == task_id
     except ValueError:
@@ -36,32 +59,128 @@ def valid_task_id(task_id: object) -> bool:
 
 
 def check_task_id(task_id: str) -> str:
+    """Checks a task id before it is used to find its session.
+
+    Args:
+        task_id: The task id given.
+
+    Returns:
+        The same task id.
+
+    Raises:
+        InvalidTaskId: It is not one the app makes (see ``valid_task_id``).
+
+    Examples:
+        >>> check_task_id("0b9d3c1e-6f0a-4a57-9a43-2f0f6b7e8d21")
+        '0b9d3c1e-6f0a-4a57-9a43-2f0f6b7e8d21'
+        >>> check_task_id("../x")
+        Traceback (most recent call last):
+        ...
+        wildintel_uploader.modules.deployments.domain.sessions.InvalidTaskId: '../x' is not the id of a session.
+    """
     if not valid_task_id(task_id):
         raise InvalidTaskId(f"{task_id!r} is not the id of a session.")
     return task_id
 
 
 def scanned(existing: dict | None, task_id: str, source_dir: str, scan: dict, now: str) -> dict[str, Any]:
+    """The session once its source folder is chosen and scanned: the step that starts it.
+
+    Args:
+        existing: The session kept, if the folder is scanned again; None for a new one.
+        task_id: Its task id.
+        source_dir: The folder chosen.
+        scan: What the scan found.
+        now: The time now, ISO 8601.
+
+    Returns:
+        The session in the phase ``"scanned"``, with what it had (its ``created_at`` too) and the folder and its scan.
+
+    Examples:
+        >>> s = scanned(None, "t", "/media/sd", {"images": 3}, "2026-12-01T09:00:00Z")
+        >>> s["phase"], s["created_at"], s["scan"]
+        ('scanned', '2026-12-01T09:00:00Z', {'images': 3})
+    """
     existing = existing or {}
     return {**existing, "task_id": task_id, "created_at": existing.get("created_at") or now, "updated_at": now, "phase": "scanned",
             "task": "deployment", "source_dir": source_dir, "scan": scan}
 
 
 def _existing(existing: dict | None, task_id: str) -> dict:
+    """The session kept, for a step that adds to it.
+
+    Args:
+        existing: The session kept, or None.
+        task_id: Its task id, to say which one is missing.
+
+    Returns:
+        ``existing``.
+
+    Raises:
+        DeploymentMissing: There is no such session.
+    """
     if existing is None:
         raise DeploymentMissing(f"Session {task_id} not found.")
     return existing
 
 
 def selected(existing: dict | None, task_id: str, selection: dict, now: str) -> dict[str, Any]:
-    """`selection` already without secrets. DeploymentMissing when there is no such session."""
+    """The session once the research project, the classification project and the location — or the local destination — are chosen.
+
+    Args:
+        existing: The session kept.
+        task_id: Its task id.
+        selection: What was chosen, already without secrets.
+        now: The time now, ISO 8601.
+
+    Returns:
+        The session in the phase ``"selected"``, with the selection.
+
+    Raises:
+        DeploymentMissing: There is no such session.
+
+    Examples:
+        >>> selected({"phase": "scanned"}, "t", {"location": "DONA_01"}, "2026-12-01T09:05:00Z")["phase"]
+        'selected'
+    """
     return {**_existing(existing, task_id), "updated_at": now, "phase": "selected", "selection": selection}
 
 
 def ready(existing: dict | None, task_id: str, deployment: dict, now: str) -> dict[str, Any]:
-    """DeploymentMissing when there is no such session."""
+    """The session once the deployment's own fields are filled in: everything the import needs. A failed import leaves it here, to retry it.
+
+    Args:
+        existing: The session kept.
+        task_id: Its task id.
+        deployment: The fields of the deployment.
+        now: The time now, ISO 8601.
+
+    Returns:
+        The session in the phase ``"ready"``, with the deployment.
+
+    Raises:
+        DeploymentMissing: There is no such session.
+
+    Examples:
+        >>> ready(None, "t", {}, "2026-12-01T09:10:00Z")
+        Traceback (most recent call last):
+        ...
+        wildintel_uploader.modules.deployments.domain.models.DeploymentMissing: Session t not found.
+    """
     return {**_existing(existing, task_id), "updated_at": now, "phase": "ready", "deployment": deployment}
 
 
 def newest_first(sessions: list[dict]) -> list[dict]:
+    """The sessions in the order they are offered to resume: the one last changed first.
+
+    Args:
+        sessions: The sessions kept.
+
+    Returns:
+        The same, by ``updated_at`` (or ``created_at``), newest first.
+
+    Examples:
+        >>> [s["task_id"] for s in newest_first([{"task_id": "a", "updated_at": "2026-11-30"}, {"task_id": "b", "created_at": "2026-12-01"}])]
+        ['b', 'a']
+    """
     return sorted(sessions, key=lambda m: m.get("updated_at") or m.get("created_at") or "", reverse=True)

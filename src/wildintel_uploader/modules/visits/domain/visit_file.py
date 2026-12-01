@@ -137,11 +137,19 @@ WAITING = {"revision_not_finished", "revision_without_previous"}
 
 
 class VisitsCsvError(VisitsFailed):
-    """The file can't be read as visits at all."""
+    """The file can't be read as visits at all: it has no rows, or no column for what a visit needs."""
 
 
 class RowError(ValueError):
-    """What is wrong with a row of the file, with the code of the kind of error it is (see ERROR_LABELS)."""
+    """What is wrong with a row of the file.
+
+    Args:
+        code: The kind of error it is (see ``ERROR_LABELS``).
+        message: What is wrong, for the person.
+
+    Attributes:
+        code: The same.
+    """
 
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
@@ -149,8 +157,18 @@ class RowError(ValueError):
 
 
 def card_code(value) -> str | None:
-    """The code of how the card and the batteries were (OK, CarFull, NoBatteries or CarFullNoBatteries), from the code itself or from the other ways it is written;
-    None when it is none of them."""
+    """The code of how the card and the batteries were, from the code itself or from the other ways it is written.
+
+    Args:
+        value: What the cell says.
+
+    Returns:
+        ``OK``, ``CarFull``, ``NoBatteries`` or ``CarFullNoBatteries``; None when it is none of them.
+
+    Examples:
+        >>> card_code("ok"), card_code("nonsense")
+        ('OK', None)
+    """
     text = re.sub(r"[\s_-]+", "", str(value).strip().lower())
     return CODES.get(text) or CODES_OTHER.get(text)
 
@@ -170,18 +188,51 @@ CELL_ERRORS: dict[str, str] = {
 
 
 def actions_of(value) -> list[str] | None:
-    """The actions a cell says, several joined with + ; / | & or a comma — None when one of them is not an action."""
+    """The actions a cell says, several joined with ``+``, ``;``, ``/``, ``|``, ``&`` or a comma.
+
+    Args:
+        value: What the cell says.
+
+    Returns:
+        The actions; None when one of them is not an action.
+
+    Examples:
+        >>> actions_of("Revision + Desinstallation"), actions_of("Revision + Party")
+        (['Revision', 'Desinstallation'], None)
+    """
     names = [ACTIONS.get(a.strip().lower()) for a in re.split(r"[+;/|&,]", str(value)) if a.strip()]
     return None if None in names else [n for n in names if n is not None]
 
 
 def session_of(value) -> str | None:
-    """The revision a cell says — R0013, or its number."""
+    """The revision a cell says — ``R0013``, or its number.
+
+    Args:
+        value: What the cell says.
+
+    Returns:
+        ``R`` and four digits; None when it says none.
+
+    Examples:
+        >>> session_of("13"), session_of("r0013")
+        ('R0013', 'R0013')
+    """
     m = re.search(r"\d+", str(value))
     return f"R{int(m.group(0)):04d}" if m else None
 
 
 def whole_of(value) -> int | None:
+    """A cell as a whole number.
+
+    Args:
+        value: What the cell says.
+
+    Returns:
+        The number; None when it is empty.
+
+    Raises:
+        RowError: It is not a whole number.
+    """
     try:
         return int(float(value))
     except (TypeError, ValueError, OverflowError):
@@ -189,6 +240,17 @@ def whole_of(value) -> int | None:
 
 
 def number_of(value) -> float | None:
+    """A cell as a number — a comma read as a decimal point.
+
+    Args:
+        value: What the cell says.
+
+    Returns:
+        The number; None when it is empty.
+
+    Raises:
+        RowError: It is not a number.
+    """
     try:
         return float(value)
     except (TypeError, ValueError):
@@ -196,11 +258,30 @@ def number_of(value) -> float | None:
 
 
 def yes_no_of(value) -> bool | None:
+    """A cell as a yes or a no.
+
+    Args:
+        value: What the cell says.
+
+    Returns:
+        True or False; None when it is empty.
+
+    Raises:
+        RowError: It is neither.
+    """
     word = str(value).lower()
     return (word in YES) if word in YES | NO else None
 
 
 def tags_of(value) -> list[str]:
+    """The tags a cell says, separated by ``|`` or ``;``.
+
+    Args:
+        value: What the cell says.
+
+    Returns:
+        The tags.
+    """
     return [t.strip() for t in re.split(r"[|;]", str(value)) if t.strip()]
 
 
@@ -254,19 +335,48 @@ ERROR_LABELS: dict[str, str] = {
 
 
 def error_label(code: str) -> str:
-    """The kind of error a code says — see ERROR_LABELS."""
+    """The kind of error a code says.
+
+    Args:
+        code: The code.
+
+    Returns:
+        Its label (see ``ERROR_LABELS``).
+    """
     return ERROR_LABELS.get(code, "Other problem")
 
 
 # ── the columns ──
 
 def column_key(name: str) -> str:
-    """A column name without its number in front (12_Observation), its case, spaces or underscores."""
+    """A column name as it is compared: without its number in front (``12_Observation``), its case, spaces or underscores.
+
+    Args:
+        name: The name of the column.
+
+    Returns:
+        The key.
+
+    Examples:
+        >>> column_key("12_Location_ID")
+        'locationid'
+    """
     return re.sub(r"[^a-z0-9]", "", re.sub(r"^\d+_", "", name.strip().lower()))
 
 
 def suggest(header: list[str]) -> dict[str, str]:
-    """For each field of a visit, the column of the header that most likely gives it."""
+    """For each field of a visit, the column of a header that most likely gives it.
+
+    Args:
+        header: The columns of the file.
+
+    Returns:
+        ``{field: column}``.
+
+    Examples:
+        >>> suggest(["Site", "Date", "Action"])
+        {'location_id': 'Site', 'date': 'Date', 'actions': 'Action'}
+    """
     names = {alias: field for field, aliases in COLUMN_NAMES.items() for alias in aliases} | {column_key(f): f for f, _, _ in FIELDS}
     mapping: dict[str, str] = {}
     for cell in header:
@@ -277,27 +387,46 @@ def suggest(header: list[str]) -> dict[str, str]:
 
 
 def fields_of(header: list[str], mapping: dict[str, str] | None) -> list[str | None]:
-    """The field of a visit each column of the header gives — nothing for a column that is not used."""
+    """The field of a visit each column of a header gives.
+
+    Args:
+        header: The columns of the file.
+        mapping: ``{field: column}``; None for what ``suggest`` says.
+
+    Returns:
+        The field of each column, in its order; None for one that is not used.
+    """
     by_column = {column: field for field, column in (mapping or {}).items() if column}
     return [by_column.get(cell) for cell in header]
 
 
 def field_list() -> list[dict]:
-    """The fields of a visit a file can give: what each is, whether the visit needs it, the entity it is only of, and the entities that need it to
-    be created."""
+    """The fields of a visit a file can give.
+
+    Returns:
+        ``[{"field", "label", "required", "entity", "required_with"}, …]`` — what each is, whether a visit needs it, the entity it is only of,
+        and the entities that need it to be created.
+    """
     needed_by = {f: [e for e, spec in CREATABLE.items() if f in spec["required"]] for f, _, _ in FIELDS}
     return [{"field": f, "label": label, "required": required, "entity": ENTITY_ONLY.get(f), "required_with": needed_by[f]} for f, label, required in FIELDS]
 
 
 def rows_of(table: list[list[str]], mapping: dict[str, str] | None, defaults: dict[str, str] | None = None,
             create: dict[str, bool] | None = None) -> tuple[dict[str, str], list[dict[str, str]]]:
-    """The file's columns, as the visit's fields they are, and its rows keyed by those fields — `table` being the file's rows, the first its header.
+    """The columns of a file, as the fields of a visit they are, and its rows keyed by those fields.
 
-    `defaults` ({field: value}) is what a field is when its column is not in the file or a cell of it is empty; a field with a default counts as given. `create` ({locations, cameras,
-    sd_cards}: bool) says which entities are created when they do not exist: the fields they need (see CREATABLE) are required too.
+    Args:
+        table: The rows of the file, the first its header.
+        mapping: ``{field: column}``; None for what ``suggest`` says.
+        defaults: What a field is when its column is not in the file or a cell of it is empty; a field with a default counts as given.
+        create: Which entities are created when they don't exist (``{"locations", "cameras", "sd_cards"}``): the fields they need are then needed.
+
+    Returns:
+        ``(columns, rows)`` — ``{field: column}``, and each row as ``{field: text}``.
 
     Raises:
-        VisitsCsvError: a required column is missing."""
+        VisitsCsvError: The file has no rows, or no column for a field a visit needs.
+    """
     fields = fields_of(table[0], mapping)
     defaults = {f: v.strip() for f, v in (defaults or {}).items() if f and str(v).strip()}
     present = {f for f in fields if f} | set(defaults)
@@ -314,7 +443,22 @@ def rows_of(table: list[list[str]], mapping: dict[str, str] | None, defaults: di
 # ── when a visit was ──
 
 def real(date: str, time: str) -> tuple[str, str]:
-    """The day and the time, once they are known to be a day and a time that exist (the 13th month, the 25th hour)."""
+    """The day and the time, once they are known to be a day and a time that exist (not the 13th month, nor the 25th hour).
+
+    Args:
+        date: The day, ``YYYY-MM-DD``.
+        time: The time, ``HH:MM`` or ``HH:MM:SS``.
+
+    Returns:
+        ``(date, time)``, as they were given.
+
+    Raises:
+        RowError: One of them does not exist.
+
+    Examples:
+        >>> real("2026-06-01", "09:30")
+        ('2026-06-01', '09:30')
+    """
     try:
         dt.date.fromisoformat(date)
         dt.time.fromisoformat(time)
@@ -324,8 +468,21 @@ def real(date: str, time: str) -> tuple[str, str]:
 
 
 def when(row: dict[str, str], location: Location, time_source: str = "created_at") -> tuple[str, str]:
-    """The day and the time of a visit: when its entry was created (created_at, UTC, as Epicollect writes it), else its date and time — or, when `time_source`
-    is "hour", the date and the hour typed in the form (the wall clock of its location) when the row has them, else the time its entry was created."""
+    """The day and the time of a visit: when its entry was created (``created_at``, UTC, as Epicollect writes it), else its date and time — or, when
+    ``time_source`` is ``hour``, the date and the hour typed in the form (the wall clock of its location) when the row has them, else when its entry
+    was created.
+
+    Args:
+        row: The row.
+        location: Its location: its timezone.
+        time_source: ``created_at`` or ``hour`` (``FIELDLOG.time_source``).
+
+    Returns:
+        ``(date, time)``, on the wall clock of the location.
+
+    Raises:
+        RowError: It has neither, or they don't exist.
+    """
     if "created_at" in row and not (time_source == "hour" and "date" in row and "time" in row):
         try:
             created = dt.datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
@@ -350,7 +507,16 @@ def when(row: dict[str, str], location: Location, time_source: str = "created_at
 
 
 def archived_by(locations: list[Location], visits: list[Visit]) -> list[Location]:
-    """The locations as the visits leave them: one that a visit archives (its actions have Archive) is archived on the day of that visit, unless it already was before."""
+    """The locations as some visits leave them: one a visit archives (its actions have Archive) is archived on the day of that visit, unless it
+    already was before.
+
+    Args:
+        locations: The locations.
+        visits: The visits.
+
+    Returns:
+        The locations.
+    """
     archived_on: dict[str, str] = {}
     for v in visits:
         if "Archive" in (v.get("actions") or []):
@@ -366,7 +532,18 @@ def archived_by(locations: list[Location], visits: list[Visit]) -> list[Location
 
 
 def minute_before(time: str) -> str:
-    """The minute before a time of the day (HH:MM[:SS]), and the first of the day for the first."""
+    """The minute before a time of the day — the first of the day for the first.
+
+    Args:
+        time: The time, ``HH:MM`` or ``HH:MM:SS``.
+
+    Returns:
+        ``HH:MM:SS``.
+
+    Examples:
+        >>> minute_before("09:30"), minute_before("00:00:00")
+        ('09:29:00', '00:00:00')
+    """
     h, m = (int(x) for x in time.split(":")[:2])
     total = max(h * 60 + m - 1, 0)
     return f"{total // 60:02d}:{total % 60:02d}:00"
@@ -375,8 +552,20 @@ def minute_before(time: str) -> str:
 # ── what a row creates ──
 
 def username_of(name: str, taken: set[str]) -> str:
-    """The username of a trapper made from the name a visit says: the name without accents, in lower case, with a dot between its words (`Ana Pérez` is `ana.perez`) — another number
-    when it is taken (`ana.perez2`). It is what the trapper is called in the app: it can be changed in the settings."""
+    """The username of a person made from the name a visit says: without accents, in lower case, with a dot between its words — another number when
+    it is taken. It is what the person is called in the app: it can be changed in the settings.
+
+    Args:
+        name: The name.
+        taken: The usernames taken, in lower case.
+
+    Returns:
+        The username.
+
+    Examples:
+        >>> username_of("Ana Pérez", set()), username_of("Ana Pérez", {"ana.perez"})
+        ('ana.perez', 'ana.perez2')
+    """
     ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii")
     base = re.sub(r"[^a-z0-9]+", ".", ascii_name.lower()).strip(".") or "trapper"
     username, n = base, 1
@@ -389,8 +578,16 @@ def username_of(name: str, taken: set[str]) -> str:
 def location_fields(site: str, row: dict[str, str]) -> Location:
     """What a row says of the location it creates: its id, its coordinates (the location's, not the visit's) and its timezone.
 
+    Args:
+        site: The location.
+        row: The row.
+
+    Returns:
+        The location.
+
     Raises:
-        RowError: the row has no coordinates or timezone, or does not say whether its cameras follow summer time."""
+        RowError: The row has no coordinates or timezone, or does not say whether its cameras follow summer time.
+    """
     try:
         latitude, longitude = float(row["location_latitude"]), float(row["location_longitude"])
     except (KeyError, ValueError) as exc:
@@ -411,8 +608,15 @@ def location_fields(site: str, row: dict[str, str]) -> Location:
 # ── a file of visits written by the app ──
 
 def export_rows(visits: list[Visit]) -> list[list[str]]:
-    """The visits as rows the import reads back as they are: a header of EXPORT_FIELDS, then a row for each visit from the oldest — the actions
-    joined with +, the tags with |, the yes/no fields as yes or no."""
+    """Some visits as rows the import reads back as they are: a header of ``EXPORT_FIELDS``, then a row for each visit from the oldest — the actions
+    joined with ``+``, the tags with ``|``, the yes/no fields as ``yes`` or ``no``.
+
+    Args:
+        visits: The visits, told.
+
+    Returns:
+        The rows, the header first.
+    """
     def cell(visit: Visit, field: str) -> str:
         value: Any = cast(dict, visit).get(field)   # a field named as the export names it
         if value is None:

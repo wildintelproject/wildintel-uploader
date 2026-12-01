@@ -13,7 +13,17 @@ from wildintel_uploader.modules.prevalidation.domain.validators import ImageVali
 
 
 class PrevalidationUseCases(PrevalidationService):
-    """Over the validators it is given (domain/checks, put together in wiring), in their order."""
+    """The checks of the images (PrevalidationService): the validators asked for, in their order, over one MediaFolder — so that what one reads is
+    there for the next —, each told when it starts and ends.
+
+    Args:
+        info: What is known of the files (modules.fileinfo).
+        pmap: How the images are gone through in parallel.
+        validators: The classes of the validators, in the order they run (domain/checks, put together in wiring).
+        imported: The images imported before into a research project; None not to look for them.
+        settings: The section VALIDATION in use; None for the defaults.
+        reports: Where the report is kept; None to keep none.
+    """
 
     def __init__(self, info: FileInfoService, pmap: ParallelMap, validators: tuple[type[ImageValidator], ...], *, imported: ImportedImages | None = None,
                  settings: PrevalidationSettings | None = None, reports: PrevalidationReports | None = None) -> None:
@@ -21,11 +31,13 @@ class PrevalidationUseCases(PrevalidationService):
         self._imported, self._settings, self._reports = imported, settings, reports
 
     def validators(self, keys: frozenset[str] | None = None) -> list[ImageValidator]:
+        """See PrevalidationService.validators."""
         return [v() for v in self._validators if keys is None or v.key in keys]
 
     def validate(self, folder: Path, validators: Sequence[ImageValidator] | None = None, *, detail: bool = False,
                  imported: dict[str, list[dict]] | None = None, progress: Progress | None = None, exif_fields: list[str] | None = None,
                  camera_levels: list[list[str]] | None = None, on_check: OnCheck | None = None) -> dict:
+        """See PrevalidationService.validate."""
         if not self._info.is_folder(folder):
             raise PrevalidationError(f"Not a folder: {folder}")
         media = MediaFolder(folder, self._info, self._pmap, progress)
@@ -44,6 +56,7 @@ class PrevalidationUseCases(PrevalidationService):
 
     def check_folder(self, folder: Path, checks: frozenset[str] | None = None, *, research_project_id: str | None = None,
                      deployment_id: str | None = None, progress: Progress | None = None, on_check: OnCheck | None = None) -> dict:
+        """See PrevalidationService.check_folder."""
         imported = None
         if research_project_id and self._imported is not None and (checks is None or "duplicates" in checks):
             imported = self._imported.source_hashes(research_project_id, deployment_id)

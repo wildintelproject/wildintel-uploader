@@ -65,3 +65,5 @@ reader's own, and never leaves the module.
 - `application/use_cases.py` — the contract over its ports: what is in memory first, then on disk, then read.
 - `infrastructure/` — `exiftool.py` and `pillow.py` (the readers), `files.py` (the stamps, the hashes, the files of a folder), `memory.py` and
   `store.py` (what is remembered).
+
+The examples of the docstrings of `domain/models.py` are run by `tests/unit/fileinfo/test_fileinfo_examples.py`.

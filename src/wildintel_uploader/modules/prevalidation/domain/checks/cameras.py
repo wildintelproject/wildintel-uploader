@@ -53,6 +53,15 @@ def camera_groups(folder: MediaFolder, images: list[Path], levels: list[list[str
 
 
 class Cameras(ImageValidator):
+    """The distinct cameras among the images, with how many each took — a deployment is one camera, so more than one means images of different cameras got mixed.
+
+    What it finds is ``{"cameras": [{"values", "count", …}, …], "camera_by", "cameras_without_info"}``. (see run).
+
+    Attributes:
+        key: ``"camera"`` — the name the settings, the reports and the pages use.
+        label: Its name, as the pages show it.
+        description: What it looks for, as the pages show it.
+    """
     key = "camera"
     label = "One camera"
     description = ("The distinct cameras among the images, with how many each took and a few examples — a deployment is one camera, so more than "

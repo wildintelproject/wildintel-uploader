@@ -14,12 +14,29 @@ from wildintel_uploader.modules.deployments.infrastructure import collections as
 
 
 class PhotosOnDisk(PhotoFolder):
-    """`root` says the collections folder, asked each time."""
+    """The folder of a deployment in the collections folder, as its photos are looked at (PhotoFolder).
+
+    Args:
+        root: The collections folder, asked each time.
+    """
 
     def __init__(self, root: Callable[[], Path]) -> None:
         self._root = root
 
     def _folder(self, project: str, collection: str, deployment_id: str) -> Path:
+        """The folder of a deployment kept — never one outside the folder of its research project.
+
+        Args:
+            project: The research project.
+            collection: The collection.
+            deployment_id: The id of the deployment.
+
+        Returns:
+            The folder, resolved.
+
+        Raises:
+            DeploymentMissing: The research project can't be a folder name, or the folder is not there (or is outside it).
+        """
         try:
             project_dir = layout.project_dir(self._root(), project)
         except layout.LocalFolderError as exc:
@@ -30,9 +47,11 @@ class PhotosOnDisk(PhotoFolder):
         return folder
 
     def names(self, project: str, collection: str, deployment_id: str) -> list[str]:
+        """See PhotoFolder.names."""
         return [p.name for p in self._folder(project, collection, deployment_id).iterdir() if p.is_file()]
 
     def taken(self, project: str, collection: str, deployment_id: str) -> dict[str, str | None]:
+        """See PhotoFolder.taken."""
         folder = self._folder(project, collection, deployment_id)
         try:
             return {image["name"]: image.get("local_time") for image in json.loads((folder / IMAGES_FILE).read_text(encoding="utf-8")).get("images", [])}
@@ -40,6 +59,7 @@ class PhotosOnDisk(PhotoFolder):
             return {}
 
     def jpeg(self, project: str, collection: str, deployment_id: str, name: str, size: int) -> bytes:
+        """See PhotoFolder.jpeg: turned as its EXIF says, at quality 75."""
         from PIL import Image, ImageOps
 
         folder = self._folder(project, collection, deployment_id)

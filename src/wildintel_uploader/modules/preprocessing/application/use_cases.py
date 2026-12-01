@@ -22,7 +22,19 @@ logger = logging.getLogger(__name__)
 
 
 class PreprocessingUseCases(PreprocessingService):
-    """Over the steps it is given (infrastructure/steps, put together in wiring), in their order."""
+    """The preprocessing (PreprocessingService): a deployment prepared step by step in the ``.staging`` folder of its collection — the images in
+    parallel, each going through the steps in their order; then the steps over all of them —, its records written beside it, and, once saved,
+    moved to its place and sealed.
+
+    Args:
+        info: What is known of the files.
+        folders: The folders of the collections.
+        reports: Where the report is kept.
+        image_steps: The classes of the steps done to each image, in their order.
+        folder_steps: The classes of the steps done to all of them, in their order.
+        workers: How many images are prepared at a time.
+        exiftool: Where ExifTool is, or None.
+    """
 
     def __init__(self, info: FileInfoService, folders: DeploymentFolders, reports: Reports, *, image_steps: tuple[type[ImageStep], ...],
                  folder_steps: tuple[type[FolderStep], ...], workers: Callable[[], int], exiftool: Callable[[], str | None]) -> None:
@@ -32,6 +44,7 @@ class PreprocessingUseCases(PreprocessingService):
 
     def preprocess(self, source_dir: Path, collection_dir: Path, collection_name: str | None, deployment: DeploymentRecord, options: PreprocessOptions,
                    consolidate: bool = True) -> Iterator[dict]:
+        """See PreprocessingService.preprocess."""
         source, collection = source_dir.expanduser(), collection_dir.expanduser()
         dest = collection / deployment.deployment_id
         work = self._folders.staging(collection, deployment.deployment_id)
@@ -55,6 +68,13 @@ class PreprocessingUseCases(PreprocessingService):
 
     def _prepare(self, source: Path, collection: Path, collection_name: str | None, dest: Path, work: Path, job: Job, image_steps: list[ImageStep],
                  folder_steps: list[FolderStep], consolidate: bool) -> Iterator[dict]:
+        """The steps of a preprocessing (see ``preprocess``), once all that can be known was checked: the images prepared in parallel — one that fails is
+        skipped, the rest go on —, the other files copied as they are, the steps over all of them, images.json and preprocessing.json written, and,
+        with ``consolidate``, put in place and sealed. Its report is kept; one that can't be written does not fail it.
+
+        Returns:
+            The events.
+        """
         deployment, options = job.deployment, job.options
         self._folders.write_collection_metadata(collection, collection_name)
         files = sorted(self._folders.files(source), key=lambda p: natural_key(p.relative_to(source)))
@@ -115,9 +135,22 @@ class PreprocessingUseCases(PreprocessingService):
 
     def _put_in_place(self, source: Path, dest: Path, work: Path, deployment: DeploymentRecord, images: list[dict], options: dict, *,
                       staged: bool) -> bool:
-        """The deployment prepared in `work` moved to its place in the collection (when it is staged), and its metadata and seal written there,
-        where the seal's checks look for the rest of the project. If they cannot be written, it goes back to its staging folder — never left in
-        the collection unsealed —, and consolidating it again finishes it."""
+        """A deployment prepared moved to its place in the collection (when it is staged), and its metadata and seal written there, where the seal's
+        checks look for the rest of the project. If they can't be written, it goes back to its staging folder — never left in the collection unsealed
+        —, and consolidating it again finishes it.
+
+        Args:
+            source: The folder the images came from.
+            dest: Its place.
+            work: Its staging folder.
+            deployment: The deployment.
+            images: The records of its images.
+            options: The options it was preprocessed with.
+            staged: Whether it is in its staging folder (else in its place already, left by a version before).
+
+        Returns:
+            Whether it was sealed.
+        """
         if staged:
             self._folders.publish(work, dest)
         try:
@@ -133,6 +166,7 @@ class PreprocessingUseCases(PreprocessingService):
             raise
 
     def consolidate(self, source_dir: Path, collection_dir: Path, deployment: DeploymentRecord) -> Iterator[dict]:
+        """See PreprocessingService.consolidate."""
         source, collection = source_dir.expanduser(), collection_dir.expanduser()
         dest = collection / deployment.deployment_id
         work = self._folders.staging(collection, deployment.deployment_id)
@@ -155,6 +189,11 @@ class PreprocessingUseCases(PreprocessingService):
 
     def _consolidate(self, source: Path, dest: Path, work: Path, deployment: DeploymentRecord, staged: bool, log: dict, images: list,
                      options: dict) -> Iterator[dict]:
+        """The steps of a consolidation (see ``consolidate``).
+
+        Returns:
+            The events.
+        """
         yield {"type": "sealing"}
         sealed = self._put_in_place(source, dest, work, deployment, images, options, staged=staged)
         logger.info("Deployment %s consolidated in %s", deployment.deployment_id, dest)

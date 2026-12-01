@@ -16,7 +16,17 @@ _KINDS = {f.name: f.default_factory for f in fields(models.Settings)}  # type: i
 
 
 def to_domain(kept: schema.Settings) -> models.Settings:
-    """The settings of the domain, from what the schema validated."""
+    """The settings of the domain, from what the schema validated. What the file still holds of the field work goes across as it is.
+
+    Args:
+        kept: The settings, in the format of the file.
+
+    Returns:
+        The settings of the domain.
+
+    Raises:
+        SettingsError: A value the domain does not take.
+    """
     sections = {}
     for name, section in models.Settings.SECTIONS.items():
         data = getattr(kept, section)
@@ -33,7 +43,14 @@ def to_domain(kept: schema.Settings) -> models.Settings:
 
 
 def _plain(value):
-    """Tuples as lists, mappings as dicts: what the schema and TOML take."""
+    """A value as the schema and TOML take it: tuples as lists, mappings as dicts, a Secret as what it holds — the file keeps it there, and only there.
+
+    Args:
+        value: The value.
+
+    Returns:
+        The plain value.
+    """
     if isinstance(value, (tuple, list)):
         return [_plain(v) for v in value]
     if isinstance(value, dict):
@@ -44,6 +61,13 @@ def _plain(value):
 
 
 def to_schema(settings: models.Settings) -> schema.Settings:
-    """The format of the file, from the settings of the domain — validated again, as anything written to it is."""
+    """The format of the file, from the settings of the domain — validated again, as anything written to it is.
+
+    Args:
+        settings: The settings of the domain.
+
+    Returns:
+        The settings, in the format of the file.
+    """
     data = {section: _plain(asdict(getattr(settings, name))) for name, section in models.Settings.SECTIONS.items()}
     return schema.Settings.model_validate(data)

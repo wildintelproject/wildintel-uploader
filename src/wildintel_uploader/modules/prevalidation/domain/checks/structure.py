@@ -6,6 +6,15 @@ from wildintel_uploader.modules.prevalidation.domain.validators import ImageVali
 from wildintel_uploader.modules.fileinfo.domain.folder import MediaFolder
 
 class Structure(ImageValidator):
+    """The folders, other than the one chosen, holding files — some deployments expect every image directly in one flat folder.
+
+    What it finds is ``{"subdirectories": [...]}``: the subfolders with files. (see run).
+
+    Attributes:
+        key: ``"structure"`` — the name the settings, the reports and the pages use.
+        label: Its name, as the pages show it.
+        description: What it looks for, as the pages show it.
+    """
     key = "structure"
     label = "Folder structure"
     description = "Folders other than the one chosen holding files — some deployments expect every image directly in one flat folder."

@@ -6,6 +6,15 @@ from wildintel_uploader.modules.fileinfo.domain.folder import MediaFolder
 from wildintel_uploader.modules.postvalidation.domain.models import COLLECTION_NAME_RE, DeploymentContext, collection_of, collection_for, ok, problem
 
 class CollectionPrefix(DeploymentValidator):
+    """Whether the R0033 prefix of the id is the collection it goes in.
+
+    What it finds is ``{"collection_prefix": {"ok", "message"}}`` (see ``run``).
+
+    Attributes:
+        key: ``"collection_prefix"`` — the name the settings, the reports and the pages use.
+        label: Its name, as the pages show it.
+        description: What it looks for, as the pages show it.
+    """
     key = "collection_prefix"
     label = "Collection prefix"
     description = "The R0033 prefix of the id is the collection it goes in."

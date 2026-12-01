@@ -14,29 +14,69 @@ logger = logging.getLogger(__name__)
 
 
 class TimeFixUseCases(TimeFixService):
+    """The fixes of the dates (TimeFixService), over their ports. No second copy of the card is kept: a shift is undone by shifting back.
+
+    Args:
+        visits: The visits of a location.
+        folders: The folders of images.
+        dates: When the images say they were taken.
+        shifter: What moves their dates.
+        corrections: Where the fixes are written down.
+        tolerance: The tolerance of the settings.
+    """
     def __init__(self, visits: VisitsOfTheLocation, folders: ImageFolder, dates: ImageDates, shifter: DateShifter, corrections: Corrections,
                  tolerance: Tolerance) -> None:
         self._visits, self._folders, self._dates, self._shifter = visits, folders, dates, shifter
         self._corrections, self._tolerance = corrections, tolerance
 
     def period(self, visit: VisitOfTheImages) -> Period:
+        """The period of the deployment a visit started (domain.rules.deployment_period).
+
+        Args:
+            visit: The visit that left the camera.
+
+        Returns:
+            ``(start, end)``.
+
+        Raises:
+            TimeFixError: The visit isn't there, or no later visit collected its card.
+        """
         return rules.deployment_period(self._visits.visits(visit.research_project_id, visit.location_id), visit.research_project_id,
                                        visit.location_id, visit.date, visit.time)
 
     def _period(self, visit: VisitOfTheImages | None) -> Period | None:
+        """The period of the deployment of a visit, when it is given.
+
+        Args:
+            visit: The visit, or None.
+
+        Returns:
+            ``(start, end)``, or None.
+        """
         return self.period(visit) if visit is not None else None
 
     def _timeline(self, folder: Path, period: Period | None) -> dict:
+        """The timeline of a folder: its images, their dates read in one run of ExifTool (#227), and the fixes made.
+
+        Args:
+            folder: The folder.
+            period: The deployment's period, or None.
+
+        Returns:
+            The timeline.
+        """
         images = self._folders.images(folder)
         read = self._dates.dates(images)   # one run of ExifTool for all of them (#227)
         return rules.timeline(str(folder), [p.name for p in images], [read.get(p) for p in images], period, self._tolerance.hours(),
                               self._corrections.read(folder))
 
     def timeline(self, folder: str, visit: VisitOfTheImages | None = None) -> dict:
+        """See TimeFixService.timeline."""
         period = self._period(visit)
         return self._timeline(self._folders.open(folder), period)
 
     def shift(self, folder: str, visit: VisitOfTheImages | None, first: str, last: str | None, offset_seconds: int, reason: str = "") -> dict:
+        """See TimeFixService.shift."""
         period = self._period(visit)
         path = self._folders.open(folder)
         if not offset_seconds:
@@ -51,6 +91,7 @@ class TimeFixUseCases(TimeFixService):
         return self._timeline(path, period)
 
     def remove(self, folder: str, visit: VisitOfTheImages | None, names: list[str], reason: str = "") -> dict:
+        """See TimeFixService.remove."""
         period = self._period(visit)
         path = self._folders.open(folder)
         present = {p.name: p for p in self._folders.images(path)}

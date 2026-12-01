@@ -21,7 +21,13 @@ from wildintel_uploader.shared.errors import StorageError
 
 @dataclass(frozen=True)
 class Migration:
-    """What takes the tables from the version before to `version`: `change` runs inside the transaction that writes the version."""
+    """What takes the tables of the catalog from the version before to the next.
+
+    Attributes:
+        version: The version it brings them to: 2, 3, 4…
+        says: What it changes, for a person.
+        change: What it does to the tables; it runs inside the transaction that writes the version.
+    """
     version: int
     says: str
     change: Callable[[Connection], None]
@@ -36,11 +42,36 @@ _schema_version = Table("schema_version", _versions, Column("version", Integer, 
 
 
 def latest(migrations: Sequence[Migration] = MIGRATIONS) -> int:
+    """The last version of the tables.
+
+    Args:
+        migrations: The migrations, in order.
+
+    Returns:
+        The version of the last one; 1 when there are none.
+
+    Examples:
+        >>> latest(()), latest((Migration(2, "a column", lambda c: None),))
+        (1, 2)
+    """
     return migrations[-1].version if migrations else 1
 
 
 def version_of(engine: Engine, tables: Sequence[str]) -> int | None:
-    """The version of the tables of a database — 1 if they were made before the versions were kept —, None if it has none of them yet."""
+    """The version of the tables of a database.
+
+    Args:
+        engine: The database.
+        tables: The names of the tables of the catalog.
+
+    Returns:
+        The version ``schema_version`` keeps; 1 if the tables were made before the versions were kept; None if it has none of them yet.
+
+    Examples:
+        >>> from sqlalchemy import create_engine
+        >>> version_of(create_engine("sqlite://"), ["trappers"]) is None
+        True
+    """
     names = set(inspect(engine).get_table_names())
     if "schema_version" in names:
         with engine.connect() as connection:
@@ -51,7 +82,28 @@ def version_of(engine: Engine, tables: Sequence[str]) -> int | None:
 
 
 def migrate(engine: Engine, create: Callable[[Engine], None], tables: Sequence[str], migrations: Sequence[Migration] = MIGRATIONS) -> int:
-    """Brings the tables of a database to the last version — made with `create` if there are none — and says the version they are at."""
+    """Brings the tables of a database to the last version — made as they are now if there are none — and says the version they are at.
+
+    Each migration a database lacks is made in order, each in a transaction of its own, with its version.
+
+    Args:
+        engine: The database.
+        create: Makes the tables as they are now.
+        tables: The names of the tables of the catalog.
+        migrations: The migrations, in order.
+
+    Returns:
+        The version the tables are at: the last one.
+
+    Raises:
+        ValueError: The migrations are not 2, 3, 4… in order.
+        StorageError: The database is of a later version of the app: it is never changed.
+
+    Examples:
+        >>> from sqlalchemy import create_engine
+        >>> migrate(create_engine("sqlite://"), lambda e: None, ["trappers"])
+        1
+    """
     numbers = [m.version for m in migrations]
     if numbers != list(range(2, 2 + len(numbers))):
         raise ValueError(f"The migrations of the catalog are not 2, 3, 4… in order: {numbers}")
@@ -78,8 +130,15 @@ def migrate(engine: Engine, create: Callable[[Engine], None], tables: Sequence[s
 
 
 def _in_one_transaction(engine: Engine, work: Callable[[Connection], None]) -> None:
-    """All of `work` or none of it — its changes to the tables too. SQLite's driver commits before a change to a table (ALTER TABLE…) unless it is
-    told not to begin transactions by itself: then the one begun here holds the change, and a migration that fails half way leaves nothing."""
+    """Runs some work on a database all of it or none of it — its changes to the tables too.
+
+    SQLite's driver commits before a change to a table (``ALTER TABLE…``) unless it is told not to begin transactions by itself: then the one
+    begun here holds the change, and a migration that fails half way leaves nothing.
+
+    Args:
+        engine: The database.
+        work: What is done, given the connection.
+    """
     if engine.dialect.name != "sqlite":
         with engine.begin() as connection:
             work(connection)
@@ -95,6 +154,12 @@ def _in_one_transaction(engine: Engine, work: Callable[[Connection], None]) -> N
 
 
 def _write(engine: Engine, version: int) -> None:
+    """Writes the version the tables are at.
+
+    Args:
+        engine: The database.
+        version: The version.
+    """
     with engine.begin() as connection:
         connection.execute(_schema_version.delete())
         connection.execute(_schema_version.insert().values(version=version))

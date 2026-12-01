@@ -18,12 +18,35 @@ PROGRESS_EVERY = 25     # a message each so many images
 
 
 def revisions(names: list[str]) -> list[str]:
-    """The names of a classification project's collections that start with R — each once —, sorted."""
+    """The collections of a classification project that are revisions: those whose name starts with R — each once.
+
+    Args:
+        names: The names of its collections.
+
+    Returns:
+        The names, sorted.
+
+    Examples:
+        >>> revisions(["R0002", "photos", "r0001", "R0002"])
+        ['r0001', 'R0002']
+    """
     return sorted({n for n in names if n and n.upper().startswith("R")}, key=str.lower)
 
 
 def deployments_of(deployments: list[dict], collection: str) -> list[tuple[str, dict]]:
-    """The (id in upper case, deployment) pairs of TRAPPER whose id starts with the collection's code."""
+    """The deployments of TRAPPER that belong to a collection: those whose id starts with its code.
+
+    Args:
+        deployments: The deployments TRAPPER has.
+        collection: The collection.
+
+    Returns:
+        ``[(id in upper case, deployment), …]``.
+
+    Examples:
+        >>> [i for i, _ in deployments_of([{"deployment_id": "r0003-dona_01"}, {"deployment_id": "r0004-dona_01"}], "R0003")]
+        ['R0003-DONA_01']
+    """
     found = []
     for deployment in deployments:
         deployment_id = (deployment["deployment_id"] or "").upper()
@@ -37,8 +60,20 @@ def deployments_of(deployments: list[dict], collection: str) -> list[tuple[str, 
 
 
 def wall_clock(value: str, timezone_name: str | None, ignore_dst: bool) -> datetime:
-    """The camera's wall-clock time of an ISO 8601 moment TRAPPER holds: in the location's timezone, on its standard time all year when it ignores
-    summer time. Without a timezone, the time as written."""
+    """The camera's wall-clock time of a moment TRAPPER holds: in the location's timezone — on its standard time all year when it ignores summer time.
+
+    Args:
+        value: The moment, ISO 8601.
+        timezone_name: The timezone of the location, or None.
+        ignore_dst: Whether it ignores summer time.
+
+    Returns:
+        The time, naive; without a timezone (or with one that is not), as written.
+
+    Examples:
+        >>> wall_clock("2026-07-01T10:00:00Z", "Europe/Madrid", True)
+        datetime.datetime(2026, 7, 1, 11, 0)
+    """
     moment = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if moment.tzinfo is None or not timezone_name:
         return moment.replace(tzinfo=None)
@@ -51,20 +86,47 @@ def wall_clock(value: str, timezone_name: str | None, ignore_dst: bool) -> datet
 
 
 def new_project(research_project: dict, project_id: str) -> ResearchProject:
-    """A research project TRAPPER has, as one made by hand starts — the fields of TRAPPER's form at their first option —, with the pk it has there."""
+    """A research project TRAPPER has, as one made by hand starts — the fields of TRAPPER's form at their first option —, with the pk it has there.
+
+    Args:
+        research_project: The research project as TRAPPER has it.
+        project_id: Its acronym here.
+
+    Returns:
+        The research project.
+    """
     return ResearchProject(acronym=project_id, name=research_project.get("name") or project_id, status="active", trapper_pk=research_project["pk"])
 
 
 def new_location(location: dict) -> Location:
-    """A location TRAPPER has, as it is kept here: its id in upper case, pending until a visit is made to it."""
+    """A location TRAPPER has, as it is kept here: its id in upper case, pending until a visit is made to it.
+
+    Args:
+        location: The location as TRAPPER has it.
+
+    Returns:
+        The location.
+    """
     return Location(location_id=location["location_id"].upper(), name=location.get("name"), timezone=location.get("timezone"),
                     ignore_dst=location.get("ignore_dst"), latitude=location.get("latitude"), longitude=location.get("longitude"),
                     trapper_pk=location["pk"], status="pending")
 
 
 def deployment_record(deployment: dict, deployment_id: str) -> dict:
-    """A deployment as TRAPPER exports it, as a deployment is kept: the empty values left out (TRAPPER gives "" for what it doesn't have), the
-    dates' offset written ±hh:mm (it gives +0000) and the ids in upper case. What is left is checked when it is kept."""
+    """A deployment as TRAPPER exports it, as a deployment is kept: the empty values left out (TRAPPER gives ``""`` for what it hasn't), the offset of
+    the dates written ``±hh:mm`` (it gives ``+0000``), the ids in upper case. What is left is checked when it is kept.
+
+    Args:
+        deployment: The deployment as TRAPPER exports it.
+        deployment_id: Its id here.
+
+    Returns:
+        Its record.
+
+    Examples:
+        >>> deployment_record({"pk": 1, "location_id": "dona_01", "start_date": "2026-06-01T10:00:00+0000", "habitat": ""}, "R0003-DONA_01")
+        {'location_id': 'DONA_01', 'start_date': '2026-06-01T10:00:00+00:00', 'deployment_id': 'R0003-DONA_01'}
+    """
     given = {k: v for k, v in deployment.items() if k != "pk" and v is not None and v != "" and v != []}
     for key in ("start_date", "end_date"):
         if isinstance(given.get(key), str):
@@ -78,8 +140,17 @@ def deployment_record(deployment: dict, deployment_id: str) -> dict:
 
 
 def images_held(resources: list[dict], timezone_name: str | None, ignore_dst: bool) -> list[tuple[str, str | None, dict]]:
-    """What is kept of the images TRAPPER holds for a deployment — (name, when it was taken by the camera's wall clock, extras: TRAPPER's pk, the
-    instant as TRAPPER has it and its epoch seconds, the mime and what they show) —, in order of when they were taken."""
+    """What is kept of the images TRAPPER holds for a deployment.
+
+    Args:
+        resources: What TRAPPER holds of them.
+        timezone_name: The timezone of the location, or None.
+        ignore_dst: Whether it ignores summer time.
+
+    Returns:
+        ``[(name, when it was taken by the camera's wall clock, extras), …]`` in order of when they were taken — the extras are TRAPPER's pk, the
+        instant as TRAPPER has it and its epoch seconds, the mime and what they show.
+    """
     out = []
     for r in resources:
         taken = r.get("date_recorded")
@@ -98,5 +169,16 @@ def images_held(resources: list[dict], timezone_name: str | None, ignore_dst: bo
 
 
 def plain_name(name: str) -> bool:
-    """Whether a file's name is only a name — one that would not leave the deployment's folder."""
+    """Whether the name of a file is only a name — one that would not leave the folder of the deployment.
+
+    Args:
+        name: The name.
+
+    Returns:
+        True when it is.
+
+    Examples:
+        >>> plain_name("IMG_1.JPG"), plain_name("../x"), plain_name("..")
+        (True, False, False)
+    """
     return bool(name) and "/" not in name and "\\" not in name and name not in (".", "..")

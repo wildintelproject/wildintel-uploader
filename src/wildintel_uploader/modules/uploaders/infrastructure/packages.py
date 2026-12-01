@@ -17,6 +17,14 @@ UPLOAD_LOG_FILE = "upload.json"
 
 
 def read_json(path: Path):
+    """A JSON file.
+
+    Args:
+        path: The file.
+
+    Returns:
+        What it holds; None when it is not there, or can't be read.
+    """
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -24,6 +32,14 @@ def read_json(path: Path):
 
 
 def size_of(path: Path) -> int:
+    """The size of a file.
+
+    Args:
+        path: The file.
+
+    Returns:
+        Its size, in bytes; 0 when it can't be read.
+    """
     try:
         return path.stat().st_size
     except OSError:
@@ -31,6 +47,16 @@ def size_of(path: Path) -> int:
 
 
 def _resource(path: Path, name: str, date: str) -> dict:
+    """An image of a package, as its yaml says it (domain.trapper.resource).
+
+    Args:
+        path: The image.
+        name: Its name, in the zip.
+        date: When it was taken, ISO 8601.
+
+    Returns:
+        The resource.
+    """
     from PIL import Image
     try:
         with Image.open(path) as img:
@@ -41,7 +67,10 @@ def _resource(path: Path, name: str, date: str) -> dict:
 
 
 class PackagesOnDisk(Packages):
+    """The packages of an upload on disk (Packages): each part a yaml and a zip."""
+
     def build(self, output_dir: Path, parts: list[PackagePart], progress: Callable[[int, int], None]) -> list[Package]:
+        """See Packages.build."""
         import yaml
 
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -63,12 +92,15 @@ class PackagesOnDisk(Packages):
         return out
 
     def size(self, paths: list[Path]) -> int:
+        """See Packages.size."""
         return sum(size_of(p) for p in paths)
 
     def file_sizes(self, paths: list[Path]) -> dict[str, int]:
+        """See Packages.file_sizes."""
         return {p.name: p.stat().st_size for p in paths}
 
     def upsert_csv(self, path: Path, row: dict) -> dict:
+        """See Packages.upsert_csv."""
         rows: dict[str, dict] = {}
         if path.is_file():
             with path.open(newline="", encoding="utf-8") as f:
@@ -86,6 +118,7 @@ class PackagesOnDisk(Packages):
         return {"path": str(path), "action": action, "rows": len(rows)}
 
     def remove_from_csv(self, path: Path, deployment_id: str) -> None:
+        """See Packages.remove_from_csv."""
         if not path.is_file():
             return
         with path.open(newline="", encoding="utf-8") as f:
@@ -101,6 +134,7 @@ class PackagesOnDisk(Packages):
             writer.writerows(rows)
 
     def remove(self, packages: list[Package], output_dir: Path) -> None:
+        """See Packages.remove."""
         for package in packages:
             package.zip.unlink(missing_ok=True)
             package.yaml.unlink(missing_ok=True)
@@ -111,21 +145,29 @@ class PackagesOnDisk(Packages):
 
 
 class DeploymentFolder(KeptDeployment):
+    """A deployment kept in its collection's folder (KeptDeployment)."""
+
     def metadata(self, deployment_dir: Path) -> object:
+        """See KeptDeployment.metadata."""
         return read_json(deployment_dir / DEPLOYMENT_METADATA_FILE)
 
     def preprocessing(self, deployment_dir: Path) -> object:
+        """See KeptDeployment.preprocessing."""
         return read_json(deployment_dir / PREPROCESSING_LOG_FILE)
 
     def as_deployment(self, metadata: dict) -> Deployment:
+        """See KeptDeployment.as_deployment."""
         from wildintel_uploader.shared.camtrap import DeploymentFields
         return DeploymentFields.model_validate(metadata)
 
     def missing(self, deployment_dir: Path, names: list[str]) -> list[str]:
+        """See KeptDeployment.missing."""
         return [n for n in names if not (deployment_dir / n).is_file()]
 
     def sizes(self, deployment_dir: Path, names: list[str]) -> list[int]:
+        """See KeptDeployment.sizes."""
         return [(deployment_dir / n).stat().st_size for n in names]
 
     def mark_uploaded(self, deployment_dir: Path, record: dict) -> None:
+        """See KeptDeployment.mark_uploaded."""
         (deployment_dir / UPLOAD_LOG_FILE).write_text(json.dumps(record, indent=2), encoding="utf-8")

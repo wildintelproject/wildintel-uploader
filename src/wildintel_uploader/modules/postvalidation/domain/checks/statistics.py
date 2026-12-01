@@ -11,6 +11,9 @@ from wildintel_uploader.modules.postvalidation.domain.statistics import Deployme
 from wildintel_uploader.modules.postvalidation.domain.validators import DeploymentValidator
 
 class _Statistic(DeploymentValidator):
+    """A statistical check: this revision against the previous ones of its location in the research project, for the statistic of the class (its
+    ``key``). It is judged against the history the deployments keep.
+    """
     statistical = True
 
     def run(self, folder: MediaFolder, context: DeploymentContext) -> dict:
@@ -53,18 +56,45 @@ class _Statistic(DeploymentValidator):
                      tolerances={key: params.tolerance(key) for key in ("image_count", "sequence_count", "sequence_length")})
 
 class ImageCount(_Statistic):
+    """Whether the number of images is like the previous revisions' of the location.
+
+    What it finds is ``{"image_count": {…}}`` (see ``_Statistic.run``) (see ``run``).
+
+    Attributes:
+        key: ``"image_count"`` — the name the settings, the reports and the pages use.
+        label: Its name, as the pages show it.
+        description: What it looks for, as the pages show it.
+    """
     key = "image_count"
     label = "Number of images"
     description = "The number of images is like the previous revisions' of the location."
 
 
 class SequenceCount(_Statistic):
+    """Whether the number of sequences is like the previous revisions' of the location.
+
+    What it finds is ``{"sequence_count": {…}}`` (see ``run``).
+
+    Attributes:
+        key: ``"sequence_count"`` — the name the settings, the reports and the pages use.
+        label: Its name, as the pages show it.
+        description: What it looks for, as the pages show it.
+    """
     key = "sequence_count"
     label = "Number of sequences"
     description = "The number of sequences is like the previous revisions' of the location."
 
 
 class SequenceLength(_Statistic):
+    """Whether how many images a sequence has is like in the previous revisions of the location.
+
+    What it finds is ``{"sequence_length": {…}}`` (see ``run``).
+
+    Attributes:
+        key: ``"sequence_length"`` — the name the settings, the reports and the pages use.
+        label: Its name, as the pages show it.
+        description: What it looks for, as the pages show it.
+    """
     key = "sequence_length"
     label = "Length of the sequences"
     description = "How many images a sequence has is like in the previous revisions of the location."

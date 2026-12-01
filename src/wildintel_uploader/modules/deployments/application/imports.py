@@ -20,38 +20,100 @@ logger = logging.getLogger(__name__)
 
 
 class Importing:
-    """`exif_fields` says the EXIF fields the checks ask, as the settings have them."""
+    """Brings a folder of camera-trap images into a collection: what a folder or the folder of a revision holds, what the deployment form starts
+    from, what the old logs of the collection say, where a deployment is kept, and the folder copied — organized for the preprocessing, or as it
+    is, with its metadata, then sealed.
+
+    Args:
+        folder: The folders of images and the collections folder.
+        files: What is known of the images (modules.fileinfo).
+        sealing: The seal of a deployment.
+        exif_fields: The EXIF fields the checks ask for, as the settings have them.
+    """
 
     def __init__(self, folder: ImportFolder, files: Callable[[], FileInfoMetadata], sealing: Callable[[], Sealing],
                  exif_fields: Callable[[], list[str]] = list) -> None:
         self._folder, self._files, self._sealing, self._exif_fields = folder, files, sealing, exif_fields
 
     def _images(self, folder: Path) -> tuple[list[Path], list[Path]]:
+        """The files of a folder, and those of them that are images.
+
+        Args:
+            folder: The folder.
+
+        Returns:
+            ``(files, images)``.
+        """
         files = self._folder.files(folder)
         return files, [p for p in files if rules.is_image(p)]
 
     def _a_folder(self, folder: Path) -> None:
+        """Checks that a path is a folder.
+
+        Args:
+            folder: The path.
+
+        Raises:
+            DeploymentImportError: It is not.
+        """
         if not self._folder.is_dir(folder):
             raise rules.not_a_folder(folder)
 
     # ── a folder of images ──
 
     def scan_folder(self, folder: Path) -> dict:
-        """What a folder holds, and nothing more: how many files, and how many of them are images (by their extension). Reading the images is the
-        job of what follows. DeploymentImportError when it is not a folder."""
+        """What a folder holds, and nothing more: how many files, and how many of them are images (by their extension). Reading the images is the job of
+        what follows.
+
+        Args:
+            folder: The folder.
+
+        Returns:
+            ``{"file_count", "image_count", "warnings"}``.
+
+        Raises:
+            DeploymentImportError: It is not a folder.
+
+        Example::
+
+            importing.scan_folder(Path("/media/sd"))
+            {"file_count": 1203, "image_count": 1200, "warnings": []}
+        """
         self._a_folder(folder)
         files, images = self._images(folder)
         return rules.scan(len(files), len(images))
 
     def prefetch(self, folder: Path) -> None:
-        """Starts reading the EXIF of a folder's images in the background — what the checks, the details and the preprocessing will ask —, right
-        after it is scanned. Nothing happens if it is not a folder."""
+        """Starts reading the EXIF of the images of a folder in the background — what the checks, the details and the preprocessing will ask —, right
+        after it is scanned. Nothing happens if it is not a folder.
+
+        Args:
+            folder: The folder.
+
+        Example::
+
+            importing.prefetch(Path("/media/sd"))
+        """
         if self._folder.is_dir(folder):
             self._files().prefetch(self._images(folder)[1], rules.extra_fields(self._exif_fields()))
 
     def guess_details(self, folder: Path) -> dict:
-        """The deployment form's starting point, read from the images' metadata (domain.imports.guess). DeploymentImportError when it is not a
-        folder."""
+        """What the deployment form starts from, read from the metadata of the images (domain.imports.guess).
+
+        Args:
+            folder: The folder.
+
+        Returns:
+            ``{"start_date", "end_date", "camera_model", "camera_id", "warnings"}``.
+
+        Raises:
+            DeploymentImportError: It is not a folder.
+
+        Example::
+
+            importing.guess_details(Path("/media/sd"))["camera_model"]
+            "BTC-8A"
+        """
         self._a_folder(folder)
         _, images = self._images(folder)
         dates = self._files().dates(images)
@@ -59,13 +121,26 @@ class Importing:
         return rules.guess([dates.get(p) for p in images], [cameras[p].model for p in images], [cameras[p].camera_id for p in images], reader)
 
     def scan_session(self, folder: Path) -> dict:
-        """A session folder — one subfolder per deployment — scanned: each subfolder's own scan, named after it (hidden ones are left out), and
-        how many loose files sit beside them. When the folder holds a <collection>_FileTimestampLog.csv, the subfolders it has a row for have its
-        start and end (domain.imports.match_log), and "timestamp_log" says {"name", "path", "rows", "matched", "unmatched", "revision"}; None when
-        there is no usable log.
+        """The folder of a revision — one subfolder per deployment — scanned.
+
+        Each subfolder has its own scan, named after it (hidden ones are left out), and the loose files beside them are counted. When the folder holds
+        a ``<collection>_FileTimestampLog.csv``, the subfolders it has a row for have its start and end (domain.imports.match_log).
+
+        Args:
+            folder: The folder of the revision.
+
+        Returns:
+            ``{"deployments", "loose_files", "warnings", "timestamp_log"}`` — ``timestamp_log`` is ``{"name", "path", "rows", "matched", "unmatched",
+            "revision"}``, None when there is no usable log.
 
         Raises:
-            DeploymentImportError: it is not a folder, or has no subfolders."""
+            DeploymentImportError: It is not a folder, or has no subfolders.
+
+        Example::
+
+            importing.scan_session(Path("/media/R0003"))["loose_files"]
+            0
+        """
         self._a_folder(folder)
         subfolders = self._folder.subfolders(folder)
         if not subfolders:
@@ -90,15 +165,44 @@ class Importing:
     # ── where a deployment is kept ──
 
     def default_collection(self, project: str, deployment_id: str) -> Path:
-        """<collections folder>/<research project id>/<R0003>. DeploymentImportError when the ids can't name it."""
+        """The folder of the collection of a deployment: the default one of its research project.
+
+        Args:
+            project: The research project.
+            deployment_id: The id of the deployment.
+
+        Returns:
+            ``<collections folder>/<research project id>/<R0003>``.
+
+        Raises:
+            DeploymentImportError: The ids can't name it.
+
+        Example::
+
+            importing.default_collection("DONA", "R0003-DONA_01")
+            Path("/data/DONA/R0003")
+        """
         return Path(rules.collection_of(self._folder.root(), project, deployment_id))
 
     def is_pending(self, dest: Path) -> bool:
+        """See CollectionLayout.is_pending."""
         return rules.is_pending(self._folder.has(dest, rules.PREPROCESSING_LOG_FILE), self._folder.has(dest, rules.SEAL_FILE))
 
     def kept(self, project: str, deployment_id: str) -> Path | None:
-        """The folder where this deployment is already kept, with something in it — when importing it again would be refused. None otherwise, or
-        when the ids can't name a folder."""
+        """The folder where a deployment is already kept, with something in it — when importing it again would be refused.
+
+        Args:
+            project: The research project.
+            deployment_id: The id of the deployment.
+
+        Returns:
+            Its folder; None when it is not kept, is only preprocessed (not sealed), or the ids can't name a folder.
+
+        Example::
+
+            importing.kept("DONA", "R0003-DONA_01")
+            Path("/data/DONA/R0003/R0003-DONA_01")
+        """
         try:
             dest = self.default_collection(project, deployment_id) / deployment_id
         except DeploymentImportError:
@@ -106,15 +210,32 @@ class Importing:
         return dest if self._folder.has_content(dest) and not self.is_pending(dest) else None
 
     def check_not_kept(self, dest: Path) -> None:
+        """See CollectionLayout.check_not_kept."""
         rules.check_not_kept(dest, self._folder.synced(dest), self._folder.has_content(dest))
 
     def check_paths(self, source: Path, dest: Path) -> None:
-        """DeploymentImportError: the source is not a folder, or the destination is the source or inside it."""
+        """See CollectionLayout.check_paths."""
         self._a_folder(source)
         rules.check_nesting(self._folder.resolve(source), self._folder.resolve(dest))
 
     def log_entry(self, project: str, deployment_id: str) -> dict:
-        """What the collection's two logs say of a deployment (domain.imports.log_entry). DeploymentsFailed when a log can't be read."""
+        """What the two old logs of the collection of a deployment say of it (domain.imports.log_entry).
+
+        Args:
+            project: The research project.
+            deployment_id: The id of the deployment.
+
+        Returns:
+            ``{"collection", "timestamps", "fieldwork"}``.
+
+        Raises:
+            DeploymentsFailed: A log can't be read.
+
+        Example::
+
+            importing.log_entry("DONA", "R0003-DONA_01")
+            {"collection": "R0003", "timestamps": None, "fieldwork": None}
+        """
         collection = self.default_collection(project, deployment_id)
         try:
             timestamps = self._folder.timestamp_rows(collection / rules.timestamp_log_name(collection.name))
@@ -126,7 +247,20 @@ class Importing:
     # ── the copy ──
 
     def copy_folder(self, source: Path, dest: Path) -> Iterator[dict]:
-        """Copies the source's files into dest, keeping its subfolders — never touching the source. "copy" as each file is done."""
+        """Copies the files of a folder into another, keeping its subfolders — never touching the source.
+
+        Args:
+            source: The folder copied.
+            dest: Where it is copied.
+
+        Returns:
+            A ``"copy"`` event as each file is done.
+
+        Example::
+
+            next(importing.copy_folder(Path("/media/sd"), Path("/data/DONA/R0003/R0003-DONA_01")))
+            {"type": "copy", "index": 1, "total": 1203, "name": "DCIM/IMG_0001.JPG"}
+        """
         files = self._folder.files(source)
         for index, path in enumerate(files, start=1):
             relative = path.relative_to(source)
@@ -134,11 +268,9 @@ class Importing:
             yield rules.copied(index, len(files), str(relative))
 
     def organize(self, project: str, source_dir: str, deployment: Deployment) -> tuple[Path, Iterator[dict]]:
-        """The source's images under <collections folder>/<research project>/<collection>/<deployment id>, with the collection's and the
-        deployment's metadata beside them — what the preprocessing starts from. Where they go, and the events of the copy.
-
-        Raises:
-            DeploymentImportError: bad paths — checked before anything is copied."""
+        """See DeploymentsImporting.organize: the images go under ``<collections folder>/<research project>/<collection>/<deployment id>``, with the
+        collection's and the deployment's metadata beside them — what the preprocessing starts from.
+        """
         source = Path(source_dir).expanduser()
         collection = self.default_collection(project, deployment.deployment_id)
         dest = collection / deployment.deployment_id
@@ -152,8 +284,19 @@ class Importing:
         return dest, events()
 
     def images_info(self, dest: Path) -> list[tuple[str, str | None, dict]]:
-        """The images of a copied deployment, in natural order, as images.json keeps them: the name, the camera's wall clock (None when the EXIF
-        has none) and, as extras, the camera and its id, the size and the pixels — so that what comes after does not read the images again."""
+        """The images of a deployment copied, as images.json keeps them — so that what comes after does not read the images again.
+
+        Args:
+            dest: The folder of the deployment.
+
+        Returns:
+            ``[(name, the camera's wall clock or None, extras), …]`` in natural order — the extras are the camera and its id, the size and the pixels.
+
+        Example::
+
+            importing.images_info(Path("/data/DONA/R0003/R0003-DONA_01"))[0]
+            ("IMG_0001.JPG", "2026-06-01T09:00:00", {"camera": "BTC-8A", "camera_id": "A1", "width": 2400, "height": 1350, "size_bytes": 2500000})
+        """
         ordered = sorted((p for p in self._folder.files(dest) if rules.is_image(p)), key=lambda p: natural_key(p.relative_to(dest)))
         dates = self._files().dates(ordered)
         cameras, _ = self._files().cameras(ordered)   # read with the dates: no other run
@@ -167,8 +310,7 @@ class Importing:
         return entries
 
     def seal(self, source: Path, dest: Path, deployment: Deployment, **details) -> bool:
-        """Checks the source images and seals the deployment kept in dest. A failure is logged and the deployment is left without a seal — it was
-        imported all the same — and False says so."""
+        """See CollectionLayout.seal: a failure is logged, and False says so."""
         try:
             self._sealing().seal(source, dest, deployment, **details)
             return True
@@ -177,11 +319,26 @@ class Importing:
             return False
 
     def copy_as_it_is(self, source_dir: str, collection_dir: str, collection_name: str | None, deployment: Deployment) -> Iterator[dict]:
-        """The source's images under collection_dir/<deployment id>, with the collection's and the deployment's metadata, then sealed: "copy" as
-        each file is done, "sealing", and "done" with where it is and whether it was sealed.
+        """Copies the images of a folder, as they are, under the folder of the collection, with the collection's and the deployment's metadata, then
+        seals it.
+
+        Args:
+            source_dir: The folder of the images.
+            collection_dir: The folder of the collection.
+            collection_name: The name of the collection, or None to keep the one it has.
+            deployment: The deployment.
+
+        Returns:
+            The events: ``"copy"`` as each file is done, ``"sealing"``, and ``"done"`` with where it is (``dest_dir``) and whether it was ``sealed``.
 
         Raises:
-            DeploymentImportError: bad paths, or the deployment is already kept — checked before anything is copied."""
+            DeploymentImportError: The paths can't be used, or the deployment is already kept — checked before anything is copied.
+
+        Example::
+
+            list(importing.copy_as_it_is("/media/sd", "/data/DONA/R0003", None, deployment))[-1]
+            {"type": "done", "dest_dir": "/data/DONA/R0003/R0003-DONA_01", "sealed": True}
+        """
         source = Path(source_dir).expanduser()
         collection = Path(collection_dir).expanduser()
         dest = collection / deployment.deployment_id

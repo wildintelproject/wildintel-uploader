@@ -19,9 +19,19 @@ LocalFolderError = storage.StorageError   # what can't be read or kept in the co
 
 
 def check_collection(path: Path) -> dict:
-    """Whether path already exists, and the collection name recorded in it
-    from an earlier run, if any (None if it's missing, unreadable, or the
-    folder is new/foreign)."""
+    """Whether the folder of a collection is there, and the name a former import kept in its collection.json.
+
+    Args:
+        path: The folder of the collection.
+
+    Returns:
+        ``{"exists", "name"}`` — the name None when collection.json is missing or can't be read, or the folder is new or someone else's.
+
+    Example::
+
+        check_collection(Path("/data/DONA/R0003"))
+        {"exists": True, "name": "Autumn 2026"}
+    """
     name = None
     metadata_path = path / COLLECTION_METADATA_FILE
     if metadata_path.is_file():
@@ -33,10 +43,17 @@ def check_collection(path: Path) -> dict:
 
 
 def write_collection_metadata(path: Path, name: str | None) -> None:
-    """Creates the collection folder if it doesn't exist yet, and records
-    its name — merged into whatever collection.json is already there, so
-    reusing an existing collection never needs a name to keep the one it
-    has."""
+    """Makes the folder of a collection if it is not there, and keeps its name — merged into the collection.json there is, so that reusing a
+    collection never needs a name to keep the one it has.
+
+    Args:
+        path: The folder of the collection.
+        name: Its name; None keeps the one it has.
+
+    Example::
+
+        write_collection_metadata(Path("/data/DONA/R0003"), "Autumn 2026")
+    """
     path.mkdir(parents=True, exist_ok=True)
     metadata_path = path / COLLECTION_METADATA_FILE
     metadata: dict = {}
@@ -51,6 +68,16 @@ def write_collection_metadata(path: Path, name: str | None) -> None:
 
 
 def write_deployment_metadata(path: Path, deployment: dict) -> None:
+    """Writes the deployment.json of a deployment, making its folder if it is not there.
+
+    Args:
+        path: The folder of the deployment.
+        deployment: The deployment, as deployment.json keeps it.
+
+    Example::
+
+        write_deployment_metadata(Path("/data/DONA/R0003/R0003-DONA_01"), {"deployment_id": "R0003-DONA_01", …})
+    """
     path.mkdir(parents=True, exist_ok=True)
     (path / DEPLOYMENT_METADATA_FILE).write_text(
         json.dumps(deployment, indent=2, ensure_ascii=False), encoding="utf-8",
@@ -58,34 +85,80 @@ def write_deployment_metadata(path: Path, deployment: dict) -> None:
 
 
 def is_synced(deployment_dir: Path) -> bool:
-    """Whether the deployment was synced from Trapper (its images.json says so): what Trapper holds is not modified here."""
+    """Whether a deployment was synced from TRAPPER (its images.json says so): what TRAPPER holds is not modified here.
+
+    Args:
+        deployment_dir: The folder of the deployment.
+
+    Returns:
+        True when its images.json says its source is ``"trapper"``.
+
+    Example::
+
+        is_synced(Path("/data/DONA/R0003/R0003-DONA_01"))
+        False
+    """
     info = _read_json(deployment_dir / IMAGES_FILE)
     return isinstance(info, dict) and info.get("source") == "trapper"
 
 
 def image_entry(name: str, local_time: str | None, source: str, extra: dict) -> dict:
-    """One image of images.json: "name" and "local_time" (the camera's wall clock, None when unknown) are always there;
-    "source" says where the rest comes from ("local" or "trapper") and "extra" holds those attributes, which are
-    different for each source."""
+    """One image as images.json keeps it.
+
+    ``name`` and ``local_time`` are always there; ``source`` says where the rest comes from, and ``extra`` holds it — different for each source.
+
+    Args:
+        name: Its path in the folder of the deployment.
+        local_time: When it was taken — the camera's wall clock, ISO 8601 —; None when unknown.
+        source: ``"local"`` (read here) or ``"trapper"`` (what TRAPPER holds).
+        extra: What that source says of it.
+
+    Returns:
+        ``{"name", "local_time", "source", "extra"}``.
+
+    Examples:
+        >>> image_entry("IMG_0001.JPG", None, "local", {"width": 2400})
+        {'name': 'IMG_0001.JPG', 'local_time': None, 'source': 'local', 'extra': {'width': 2400}}
+    """
     return {"name": name, "local_time": local_time, "source": source, "extra": extra}
 
 
 def write_images_file(deployment_dir: Path, deployment_id: str, images: list[dict], *, source: str = "local") -> None:
-    """images.json — what is known of each image of the deployment, for statistics and checks without opening the
-    images again: {"deployment_id", "source", "image_count", "first", "last", "images": [...]}. "source" says where it
-    comes from: "local" (the images were read here) or "trapper" (what Trapper holds for them); each image says it too.
-    Build the images with image_entry. "first" and "last" are the
-    earliest and latest "local_time" of the images (the camera's wall clock) that have one."""
+    """Writes the images.json of a deployment: what is known of each image, for the statistics and the checks without opening the images again.
+
+    It holds ``{"deployment_id", "source", "image_count", "first", "last", "images"}`` — ``first`` and ``last`` are the earliest and the latest
+    ``local_time`` of the images that have one.
+
+    Args:
+        deployment_dir: The folder of the deployment.
+        deployment_id: Its id.
+        images: Its images, as ``image_entry`` gives them.
+        source: Where they come from: ``"local"`` or ``"trapper"``.
+
+    Example::
+
+        write_images_file(Path("/data/DONA/R0003/R0003-DONA_01"), "R0003-DONA_01", [image_entry("IMG_0001.JPG", "2026-06-01T09:00:00", "local", {})])
+    """
     times = sorted(i["local_time"] for i in images if i.get("local_time"))
     summary = {"deployment_id": deployment_id, "source": source, "image_count": len(images), "first": times[0] if times else None, "last": times[-1] if times else None}
     (deployment_dir / IMAGES_FILE).write_text(json.dumps({**summary, "images": images}, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 def list_deployments(collection_dir: Path) -> list[dict]:
-    """Every deployment already organized in this collection folder — each
-    subfolder holding a deployment.json (see write_deployment_metadata) —
-    for the "use an existing deployment" branch of the "Local folder"
-    destination. Empty if the folder doesn't exist."""
+    """Every deployment organized in the folder of a collection — each subfolder holding a deployment.json —, for "use an existing deployment" of
+    the local destination.
+
+    Args:
+        collection_dir: The folder of the collection.
+
+    Returns:
+        Their deployment.json, by the name of their folder; none when the folder is not there. One that can't be read is left out.
+
+    Example::
+
+        list_deployments(Path("/data/DONA/R0003"))
+        [{"deployment_id": "R0003-DONA_01", …}]
+    """
     if not collection_dir.is_dir():
         return []
     deployments = []
@@ -103,18 +176,46 @@ def list_deployments(collection_dir: Path) -> list[dict]:
 
 
 def project_dir(root: Path, research_project_id: str) -> Path:
-    """The research project's own folder.
+    """The folder of a research project in the collections folder.
+
+    Args:
+        root: The collections folder.
+        research_project_id: The research project.
+
+    Returns:
+        ``<root>/<research project id>``.
 
     Raises:
-        LocalFolderError: the id can't be a folder name.
+        LocalFolderError: The id can't be a folder name.
+
+    Example::
+
+        project_dir(Path("/data"), "DONA")
+        Path("/data/DONA")
     """
     return root / storage.valid_project_id(research_project_id)
 
 
 def imported_source_hashes(root: Path, research_project_id: str, exclude_deployment: str | None = None) -> dict[str, list[dict]]:
-    """The images already imported into a research project's collections, by the SHA-1 of the original that was imported (what its
-    preprocessing.json keeps as "source_hash") — each with {"deployment_id", "collection", "original"}. `exclude_deployment` leaves one
-    deployment out (the one being imported again). Empty when the research project has no folder or nothing was preprocessed in it."""
+    """The images already imported into the collections of a research project, by the SHA-1 of the original that was imported — what its
+    preprocessing.json keeps as ``source_hash``.
+
+    Args:
+        root: The collections folder.
+        research_project_id: The research project.
+        exclude_deployment: A deployment left out (the one being imported again), ignoring case; None for none.
+
+    Returns:
+        ``{sha1: [{"deployment_id", "collection", "original"}, …]}``; empty when the research project has no folder or nothing was preprocessed in it.
+
+    Raises:
+        LocalFolderError: The id can't be a folder name.
+
+    Example::
+
+        imported_source_hashes(Path("/data"), "DONA")
+        {"3f2a…": [{"deployment_id": "R0002-DONA_01", "collection": "R0002", "original": "IMG_0001.JPG"}]}
+    """
     project = project_dir(root, research_project_id)
     found: dict[str, list[dict]] = {}
     if not project.is_dir():
@@ -132,6 +233,14 @@ def imported_source_hashes(root: Path, research_project_id: str, exclude_deploym
 
 
 def _read_json(path: Path):
+    """A JSON file.
+
+    Args:
+        path: The file.
+
+    Returns:
+        What it holds; None when it is not there, or can't be read.
+    """
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError):
@@ -145,15 +254,38 @@ TIMESTAMP_LOG_FIELDS = ["Deployment", "StartDate", "StartTime", "EndDate", "EndT
 
 
 def timestamp_log_path(collection_dir: Path) -> Path:
-    """<collection>/<collection>_FileTimestampLog.csv."""
+    """The FileTimestampLog.csv of a collection.
+
+    Args:
+        collection_dir: The folder of the collection.
+
+    Returns:
+        ``<collection>/<collection>_FileTimestampLog.csv``.
+
+    Example::
+
+        timestamp_log_path(Path("/data/DONA/R0003"))
+        Path("/data/DONA/R0003/R0003_FileTimestampLog.csv")
+    """
     return collection_dir / f"{collection_dir.name}{TIMESTAMP_LOG_SUFFIX}"
 
 
 def read_timestamp_log(path: Path) -> list[dict]:
-    """The rows of a timestamp log — none if there isn't one yet.
+    """The rows of a FileTimestampLog.csv, those with a deployment.
+
+    Args:
+        path: The log.
+
+    Returns:
+        ``[{"Deployment", "StartDate", "StartTime", "EndDate", "EndTime"}, …]``, each cell without spaces around it; none when there is no log.
 
     Raises:
-        LocalFolderError: it exists but can't be read as one (no header, a column missing or repeated).
+        LocalFolderError: It is there but can't be read as one: no header, a column missing or repeated.
+
+    Example::
+
+        read_timestamp_log(Path("/media/R0003/R0003_FileTimestampLog.csv"))[0]
+        {"Deployment": "R0003-DONA_01", "StartDate": "2026:06:01", "StartTime": "09:00:00", "EndDate": "2026:07:01", "EndTime": "10:00:00"}
     """
     if not path.is_file():
         return []
@@ -191,15 +323,38 @@ FIELDWORK_LOG_FIELDS = [
 
 
 def fieldwork_log_path(collection_dir: Path) -> Path:
-    """<collection>/<collection>_FieldworkLog.csv."""
+    """The FieldworkLog.csv of a collection.
+
+    Args:
+        collection_dir: The folder of the collection.
+
+    Returns:
+        ``<collection>/<collection>_FieldworkLog.csv``.
+
+    Example::
+
+        fieldwork_log_path(Path("/data/DONA/R0003"))
+        Path("/data/DONA/R0003/R0003_FieldworkLog.csv")
+    """
     return collection_dir / f"{collection_dir.name}{FIELDWORK_LOG_SUFFIX}"
 
 
 def read_fieldwork_log(path: Path) -> list[dict]:
-    """The rows of a fieldwork log — none if there isn't one yet.
+    """The rows of a FieldworkLog.csv, those with a deployment.
+
+    Args:
+        path: The log.
+
+    Returns:
+        Each row by the columns of ``FIELDWORK_LOG_FIELDS``, each cell without spaces around it; none when there is no log.
 
     Raises:
-        LocalFolderError: it exists but can't be read as one (no header, or no deploymentID column).
+        LocalFolderError: It is there but can't be read as one: no header, or no column deploymentID.
+
+    Example::
+
+        read_fieldwork_log(Path("/data/DONA/R0003/R0003_FieldworkLog.csv"))[0]["deploymentID"]
+        "R0003-DONA_01"
     """
     if not path.is_file():
         return []

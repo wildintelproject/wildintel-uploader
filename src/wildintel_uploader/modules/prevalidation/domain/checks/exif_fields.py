@@ -9,6 +9,15 @@ from wildintel_uploader.modules.fileinfo.domain.folder import MediaFolder
 from wildintel_uploader.modules.fileinfo.domain.models import CAMERA_FIELDS
 
 class ExifFields(ImageValidator):
+    """The EXIF fields the app needs — the capture date, always — and those the settings ask for, each with how many images lack it.
+
+    What it finds is ``{"exif_missing": {field: {"label", "count", "files"}}}`` — the files, all of them with ``detail``, else a few. (see run).
+
+    Attributes:
+        key: ``"exif"`` — the name the settings, the reports and the pages use.
+        label: Its name, as the pages show it.
+        description: What it looks for, as the pages show it.
+    """
     key = "exif"
     label = "EXIF fields"
     description = ("The EXIF fields the app needs — the capture date, always — and those the settings ask for, each with how many images lack it "

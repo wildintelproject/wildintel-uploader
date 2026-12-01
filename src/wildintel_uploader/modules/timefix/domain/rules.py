@@ -16,6 +16,18 @@ from wildintel_uploader.modules.visits.domain.shapes import Visit
 
 
 def _when(visit: dict) -> dt.datetime | None:
+    """The day and the time of a visit, together.
+
+    Args:
+        visit: The visit.
+
+    Returns:
+        Its wall clock; None when it has no day or time that can be read.
+
+    Examples:
+        >>> _when({"date": "2026-03-01", "time": "10:00:00"}), _when({})
+        (datetime.datetime(2026, 3, 1, 10, 0), None)
+    """
     try:
         return dt.datetime.fromisoformat(f"{visit['date']}T{visit['time']}")
     except (KeyError, ValueError, TypeError):
@@ -24,10 +36,26 @@ def _when(visit: dict) -> dt.datetime | None:
 
 def deployment_period(visits: list[dict], research_project_id: str, location_id: str, date: str, time: str) -> Period:
     """The period of the deployment a visit started, as the cameras' clock shows it: from that visit to the next one at the same location that
-    collected the card (the rules of the visits). `visits` are those of the location; their date and time are the field's wall clock.
+    collected the card (the rules of the visits).
+
+    Args:
+        visits: The visits of the location; their day and time are the wall clock of the field.
+        research_project_id: The research project, to say it.
+        location_id: The location, to say it.
+        date: The day of the visit that left the camera.
+        time: Its time.
+
+    Returns:
+        ``(start, end)``.
 
     Raises:
-        TimeFixError: the visit isn't there, or no later visit collected its card.
+        TimeFixError: The visit isn't there, or no later visit collected its card.
+
+    Examples:
+        >>> visits = [{"date": "2026-03-01", "time": "10:00:00", "actions": ["Installation"]},
+        ...           {"date": "2026-04-01", "time": "09:00:00", "actions": ["Revision"], "num_photos": 900}]
+        >>> deployment_period(visits, "DONA", "DONA_01", "2026-03-01", "10:00:00")
+        (datetime.datetime(2026, 3, 1, 10, 0), datetime.datetime(2026, 4, 1, 9, 0))
     """
     dated = sorted((v for v in visits if _when(v)), key=lambda v: _when(v) or dt.datetime.min)
     index = next((i for i, v in enumerate(dated) if v.get("date") == date and v.get("time") == time), None)
@@ -40,8 +68,28 @@ def deployment_period(visits: list[dict], research_project_id: str, location_id:
 
 
 def segments(names: list[str], times: list[dt.datetime | None], period: Period | None, tolerance: dt.timedelta) -> list[dict]:
-    """The runs of dated images whose time never goes backwards, in the camera's order; how each fits the period (widened by the tolerance) — its
-    state — and the offset suggested for one that doesn't."""
+    """The runs of dated images whose time never goes backwards, in the camera's order — each taken with one setting of the clock —, how each fits
+    the period, and the offset suggested for one that doesn't: the first to start when the deployment started, a later one to go on from where the
+    one before ended.
+
+    Args:
+        names: The images, in the camera's order.
+        times: When each says it was taken; None for one with no date (left out).
+        period: The deployment's period, or None.
+        tolerance: How far out of the period an image may be and still be in it.
+
+    Returns:
+        ``[{"first", "last", "first_index", "last_index", "first_time", "last_time", "count", "inside", "state", "suggestion"}, …]`` — ``state``
+        is ``"ok"``, ``"partly"`` or ``"outside"``; ``suggestion`` is ``{"offset_seconds", "why"}``, or None.
+
+    Examples:
+        >>> from datetime import datetime as d, timedelta
+        >>> found = segments(["a", "b", "c"], [d(2026, 3, 2), d(2026, 3, 3), d(2020, 1, 1)], (d(2026, 3, 1), d(2026, 4, 1)), timedelta(0))
+        >>> [(s["first"], s["state"]) for s in found]
+        [('a', 'ok'), ('c', 'outside')]
+        >>> timedelta(seconds=found[1]["suggestion"]["offset_seconds"])   # from 2020-01-01 to a second after b, 2026-03-03
+        datetime.timedelta(days=2253, seconds=1)
+    """
     lo, hi = (period[0] - tolerance, period[1] + tolerance) if period else (None, None)
     out: list[dict] = []
     previous = None
@@ -72,7 +120,26 @@ def segments(names: list[str], times: list[dt.datetime | None], period: Period |
 
 def timeline(folder: str, names: list[str], times: list[dt.datetime | None], period: Period | None, tolerance_hours: float,
              corrections: list[dict]) -> dict:
-    """The images of a folder in the camera's order, when each says it was taken, their segments, what is wrong with them and the fixes made."""
+    """The images of a folder in the camera's order, when each says it was taken, their segments, what is wrong with them and the fixes made.
+
+    Args:
+        folder: The folder, to say it.
+        names: The images, in the camera's order.
+        times: When each says it was taken.
+        period: The deployment's period, or None.
+        tolerance_hours: How far out of the period an image may be and still be in it.
+        corrections: The fixes made so far.
+
+    Returns:
+        ``{"folder", "period", "tolerance_hours", "images", "segments", "undated", "outside", "problems", "ok", "corrections"}`` — ``ok`` when
+        nothing is wrong.
+
+    Examples:
+        >>> from datetime import datetime as d
+        >>> t = timeline("f", ["a", "b"], [d(2026, 3, 2), None], (d(2026, 3, 1), d(2026, 4, 1)), 1.0, [])
+        >>> t["undated"], t["problems"]
+        (['b'], ['1 image(s) have no date.'])
+    """
     tolerance = dt.timedelta(hours=tolerance_hours)
     lo, hi = (period[0] - tolerance, period[1] + tolerance) if period else (None, None)
     found = segments(names, times, period, tolerance)
@@ -98,10 +165,22 @@ def timeline(folder: str, names: list[str], times: list[dt.datetime | None], per
 
 
 def run_of(names: list[str], first: str, last: str | None) -> tuple[int, int]:
-    """Where a run of images starts and ends, in the camera's order — to the last image when `last` is None.
+    """Where a run of images starts and ends, in the camera's order.
+
+    Args:
+        names: The images, in the camera's order.
+        first: The first image of the run.
+        last: Its last image; None for up to the last.
+
+    Returns:
+        ``(start, end)``, their indexes.
 
     Raises:
-        TimeFixError: an image that isn't there, or a run that goes backwards.
+        TimeFixError: An image that isn't there, or a run that goes backwards.
+
+    Examples:
+        >>> run_of(["a", "b", "c"], "b", None), run_of(["a", "b", "c"], "a", "b")
+        ((1, 2), (0, 1))
     """
     if first not in names:
         raise TimeFixError(f"There is no image {first} in the folder.")
@@ -116,8 +195,19 @@ def run_of(names: list[str], first: str, last: str | None) -> tuple[int, int]:
 def images_to_remove(names: list[str], chosen: list[str]) -> list[str]:
     """The images chosen to be taken out, which must all be there.
 
+    Args:
+        names: The images of the folder.
+        chosen: Those chosen.
+
+    Returns:
+        Those chosen.
+
     Raises:
-        TimeFixError: none chosen, or one that isn't there.
+        TimeFixError: None was chosen, or one isn't there.
+
+    Examples:
+        >>> images_to_remove(["a", "b"], ["b"])
+        ['b']
     """
     if not chosen:
         raise TimeFixError("No image chosen to remove.")

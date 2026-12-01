@@ -306,6 +306,8 @@ class FallbackReader(ABC):
 
 
 class Decoder(ABC):
+    """What tells whether an image decodes — Pillow."""
+
     @abstractmethod
     def decode_error(self, path: Path) -> str | None:
         """Whether an image decodes in full.
@@ -319,6 +321,8 @@ class Decoder(ABC):
 
 
 class Hasher(ABC):
+    """What hashes the content of a file."""
+
     @abstractmethod
     def hash(self, path: Path, algorithm: str) -> str | None:
         """The hash of the content of a file.

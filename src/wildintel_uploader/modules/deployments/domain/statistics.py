@@ -21,7 +21,14 @@ COMPARED = ("image_count", "images_per_day", "sequence_count", "sequence_length"
 
 @dataclass(frozen=True)
 class KeptDeployment:
-    """A deployment kept in a collection of a research project: its revision and its location by its id."""
+    """A deployment kept in a collection of a research project: its revision and its location, by its id.
+
+    Attributes:
+        revision: The number of its revision (3 for R0003-DONA_01).
+        deployment_id: Its id.
+        location: Its location, as its id says it.
+        where: What the folders tell it by (its folder, for the adapter that found it).
+    """
     revision: int
     deployment_id: str
     location: str
@@ -29,17 +36,56 @@ class KeptDeployment:
 
 
 def is_collection(name: str) -> bool:
+    """Whether a folder name can be a collection: R + four digits, maybe with a suffix after an underscore.
+
+    Args:
+        name: The name of the folder.
+
+    Returns:
+        True for ``R0003`` or ``R0003_old``.
+
+    Examples:
+        >>> is_collection("R0003"), is_collection("R0003_old"), is_collection("photos")
+        (True, True, False)
+    """
     return bool(_COLLECTION_RE.match(name))
 
 
 def revision_of(deployment_id: str) -> tuple[int, str] | None:
-    """The revision and the location of a deployment's id (R0003-DONA_01 → 3, DONA_01), or None when it is not one's."""
+    """The revision and the location a deployment's id says.
+
+    Args:
+        deployment_id: The id (``R0003-DONA_01``).
+
+    Returns:
+        ``(revision, location)``; None when it is not the id of a deployment.
+
+    Examples:
+        >>> revision_of("R0003-DONA_01")
+        (3, 'DONA_01')
+        >>> revision_of("DONA_01") is None
+        True
+    """
     match = _DEPLOYMENT_RE.match(deployment_id)
     return (int(match.group(1)), match.group(2)) if match else None
 
 
 def earlier(kept: list[KeptDeployment], deployment_id: str) -> list[KeptDeployment]:
-    """The deployments of the same location with a lower revision — oldest first."""
+    """The deployments before this one at its location: what it is compared with.
+
+    Args:
+        kept: The deployments kept.
+        deployment_id: The id of the deployment.
+
+    Returns:
+        Those of the same location (ignoring case) with a lower revision, oldest first; none when the id is not a deployment's.
+
+    Examples:
+        >>> kept = [KeptDeployment(1, "R0001-DONA_01", "DONA_01", None), KeptDeployment(2, "R0002-dona_01", "dona_01", None),
+        ...         KeptDeployment(1, "R0001-DONA_02", "DONA_02", None)]
+        >>> [k.deployment_id for k in earlier(kept, "R0003-DONA_01")]
+        ['R0001-DONA_01', 'R0002-dona_01']
+    """
     found = revision_of(deployment_id)
     if not found:
         return []
@@ -48,7 +94,21 @@ def earlier(kept: list[KeptDeployment], deployment_id: str) -> list[KeptDeployme
 
 
 def next_revision(kept: list[KeptDeployment], location_id: str) -> dict:
-    """The revision a new deployment at this location is expected to be: one after the highest kept for it, or 1 if there is none. {"last", "next"}."""
+    """The revision a new deployment at a location is expected to be.
+
+    Args:
+        kept: The deployments kept.
+        location_id: The location (ignoring case and the spaces around it).
+
+    Returns:
+        ``{"last", "next"}``: the highest revision kept for it (None if there is none), and the one after it (1 if there is none).
+
+    Examples:
+        >>> next_revision([KeptDeployment(4, "R0004-DONA_01", "DONA_01", None)], " dona_01 ")
+        {'last': 4, 'next': 5}
+        >>> next_revision([], "DONA_01")
+        {'last': None, 'next': 1}
+    """
     wanted = location_id.strip().lower()
     revisions = [k.revision for k in kept if wanted and k.location.lower() == wanted]
     last = max(revisions) if revisions else None
@@ -56,12 +116,37 @@ def next_revision(kept: list[KeptDeployment], location_id: str) -> dict:
 
 
 def sequence_length_counts(lengths: list[int]) -> list[list[int]]:
-    """How many sequences have each number of images — [[1, 180], [2, 138]…], by length."""
+    """How many sequences have each number of images: the histogram of their lengths.
+
+    Args:
+        lengths: The number of images of each sequence.
+
+    Returns:
+        ``[[length, sequences], …]``, by length.
+
+    Examples:
+        >>> sequence_length_counts([1, 2, 1, 3, 1])
+        [[1, 3], [2, 1], [3, 1]]
+    """
     return [[length, n] for length, n in sorted(collections.Counter(lengths).items())]
 
 
 def longest_sequence(times: list[float], gap_seconds: float) -> dict | None:
-    """The longest sequence (the first, if several tie): {"images", "start", "end", "seconds"} — the start and the end as the camera's wall clock."""
+    """The longest sequence of a deployment — the first, if several tie.
+
+    Args:
+        times: When each image was taken, in seconds since the epoch — the camera's wall clock, stood as UTC.
+        gap_seconds: The gap that starts a new sequence: at least this many seconds after the image before.
+
+    Returns:
+        ``{"images", "start", "end", "seconds"}`` — the start and the end as the camera's wall clock —; None when there are no images.
+
+    Examples:
+        >>> longest_sequence([0, 10, 20, 500, 510], gap_seconds=60)
+        {'images': 3, 'start': '1970-01-01T00:00:00', 'end': '1970-01-01T00:00:20', 'seconds': 20}
+        >>> longest_sequence([], gap_seconds=60) is None
+        True
+    """
     ordered = sorted(times)
     best: tuple[int, float, float] | None = None
     start = 0
@@ -78,8 +163,18 @@ def longest_sequence(times: list[float], gap_seconds: float) -> dict | None:
 
 
 def images_per_calendar_day(times: list[float]) -> list[dict]:
-    """The images of each calendar day from the first image's to the last's — [{"date", "images"}] —, a day with none counting 0. The times are the
-    camera's wall clock (stood as UTC), so the date is the one the camera showed."""
+    """The images of each calendar day, from the day of the first image to the day of the last.
+
+    Args:
+        times: When each image was taken, in seconds since the epoch — the camera's wall clock, stood as UTC, so the date is the one the camera showed.
+
+    Returns:
+        ``[{"date", "images"}, …]``, a day with none counting 0; none when there are no images.
+
+    Examples:
+        >>> images_per_calendar_day([0, 60, 2 * 86400])
+        [{'date': '1970-01-01', 'images': 2}, {'date': '1970-01-02', 'images': 0}, {'date': '1970-01-03', 'images': 1}]
+    """
     if not times:
         return []
     counts: dict = {}
@@ -91,7 +186,19 @@ def images_per_calendar_day(times: list[float]) -> list[dict]:
 
 
 def sequences_per_calendar_day(times: list[float], gap_seconds: float) -> list[dict]:
-    """The sequences that began each calendar day from the first image's to the last's — [{"date", "sequences"}] —, a day with none counting 0."""
+    """The sequences that began each calendar day, from the day of the first image to the day of the last.
+
+    Args:
+        times: When each image was taken, in seconds since the epoch — the camera's wall clock, stood as UTC.
+        gap_seconds: The gap that starts a new sequence.
+
+    Returns:
+        ``[{"date", "sequences"}, …]``, a day with none counting 0; none when there are no images.
+
+    Examples:
+        >>> sequences_per_calendar_day([0, 10, 3600, 86400], gap_seconds=60)
+        [{'date': '1970-01-01', 'sequences': 2}, {'date': '1970-01-02', 'sequences': 1}]
+    """
     ordered = sorted(times)
     if not ordered:
         return []
@@ -105,9 +212,23 @@ def sequences_per_calendar_day(times: list[float], gap_seconds: float) -> list[d
 
 
 def deployment_metrics(times: DeploymentTimes, gap_seconds: float) -> dict:
-    """What a deployment's images look like: the three compared metrics (image_count, sequence_count, sequence_length) plus the days it covers,
-    images_per_day, the median and the longest sequence, the first and last image, and the histograms: "daily", "sequences_daily",
-    "sequence_lengths" and "longest_sequence"."""
+    """What a deployment's images look like, to compare it with the revisions before it and to draw it.
+
+    Args:
+        times: Its images: how many, and when each dated one was taken.
+        gap_seconds: The gap that starts a new sequence.
+
+    Returns:
+        The compared metrics (``image_count``, ``sequence_count``, ``sequence_length``); the ``days`` it covers and ``images_per_day`` (None for less
+        than a day); ``sequence_median`` and ``sequence_max``; ``first_image`` and ``last_image``; and the histograms ``daily``, ``sequences_daily``,
+        ``sequence_lengths`` and ``longest_sequence``.
+
+    Examples:
+        >>> from wildintel_uploader.modules.postvalidation.domain.statistics import DeploymentTimes
+        >>> m = deployment_metrics(DeploymentTimes(image_count=3, times=[0.0, 10.0, 86400.0]), gap_seconds=60)
+        >>> m["sequence_count"], m["days"], m["sequence_lengths"]
+        (2.0, 1.0, [[1, 1], [2, 1]])
+    """
     lengths = times.sequences(gap_seconds)
     days = (times.times[-1] - times.times[0]) / 86400 if len(times.times) > 1 else 0.0
     return {
@@ -126,13 +247,40 @@ def deployment_metrics(times: DeploymentTimes, gap_seconds: float) -> dict:
 
 
 def without_daily(metrics: dict) -> dict:
-    """The metrics of a revision beside another: the histograms by day are of the deployment of the row only."""
+    """The metrics of a revision as they are shown beside another's: without the histograms by day, which are of the deployment of the row only.
+
+    Args:
+        metrics: The metrics, as ``deployment_metrics`` gives them.
+
+    Returns:
+        The same, without ``daily``, ``sequences_daily`` and ``longest_sequence``.
+
+    Examples:
+        >>> without_daily({"image_count": 3.0, "daily": [], "longest_sequence": None})
+        {'image_count': 3.0}
+    """
     return {k: v for k, v in metrics.items() if k not in ("daily", "sequences_daily", "longest_sequence")}
 
 
 def side_by_side(first: str, second: str, a: dict, b: dict) -> dict:
-    """Two deployments side by side: {"first", "second", "metrics": {name: {"first", "second", "change_percent"}}} — change_percent None when the
-    first is 0 or a value is missing."""
+    """Two deployments side by side: each compared metric of both, and how much it changed.
+
+    Args:
+        first: The id of the first deployment.
+        second: The id of the second.
+        a: The metrics of the first, as ``deployment_metrics`` gives them.
+        b: The metrics of the second.
+
+    Returns:
+        ``{"first", "second", "metrics": {name: {"first", "second", "change_percent"}}}`` for each of ``COMPARED`` — ``change_percent`` None when
+        the first is 0 or a value is missing.
+
+    Examples:
+        >>> a = dict.fromkeys(COMPARED, 10.0)
+        >>> b = {**a, "image_count": 15.0}
+        >>> side_by_side("R0001-DONA_01", "R0002-DONA_01", a, b)["metrics"]["image_count"]
+        {'first': 10.0, 'second': 15.0, 'change_percent': 50.0}
+    """
     out = {}
     for key in COMPARED:
         x, y = a[key], b[key]

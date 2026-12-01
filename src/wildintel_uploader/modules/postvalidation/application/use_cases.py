@@ -15,7 +15,18 @@ from wildintel_uploader.modules.postvalidation.domain.validators import Deployme
 
 
 class PostvalidationUseCases(PostvalidationService):
-    """Over the validators it is given (domain/checks, put together in wiring), in their order."""
+    """The checks of a deployment (PostvalidationService): the validators asked for, in their order, over one MediaFolder, each told when it starts
+    and ends.
+
+    Args:
+        info: What is known of the files (modules.fileinfo).
+        pmap: How the images are gone through in parallel.
+        validators: The classes of the validators, in the order they run (domain/checks, put together in wiring).
+        cameras: The records of the cameras of the catalog; None to take the one the context says.
+        levels: How a camera is told, as the settings say; None to take the context's.
+        reports: Where the report is kept; None to keep none.
+        revisions: The previous revisions of a location; None for no history.
+    """
 
     def __init__(self, info: FileInfoService, pmap: ParallelMap, validators: tuple[type[DeploymentValidator], ...], *, cameras: CameraRecords | None = None,
                  levels: CameraLevels | None = None, reports: PostvalidationReports | None = None, revisions: PreviousRevisions | None = None) -> None:
@@ -23,10 +34,12 @@ class PostvalidationUseCases(PostvalidationService):
         self._cameras, self._levels, self._reports, self._revisions = cameras, levels, reports, revisions
 
     def validators(self, keys: frozenset[str] | None = None) -> list[DeploymentValidator]:
+        """See PostvalidationService.validators."""
         return [v() for v in self._validators if keys is None or v.key in keys]
 
     def validate(self, folder: Path, context: DeploymentContext, validators: Sequence[DeploymentValidator] | None = None, *,
                  on_check: OnCheck | None = None) -> dict:
+        """See PostvalidationService.validate."""
         if not self._info.is_folder(folder):
             raise PostvalidationError(f"Not a folder: {folder}")
         if context.tolerance_hours < 0:
@@ -42,6 +55,7 @@ class PostvalidationUseCases(PostvalidationService):
         return result
 
     def check_deployment(self, folder: Path, context: DeploymentContext, checks: frozenset[str] | None = None, *, on_check: OnCheck | None = None) -> dict:
+        """See PostvalidationService.check_deployment."""
         camera = self._cameras.camera(context.research_project_id, context.deployment.camera_id) if self._cameras else context.camera
         context = replace(context, camera=camera, camera_levels=self._levels.levels() if self._levels is not None else context.camera_levels)
         validators = self.validators(checks)

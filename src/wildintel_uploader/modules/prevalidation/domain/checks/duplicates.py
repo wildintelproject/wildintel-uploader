@@ -9,6 +9,15 @@ from wildintel_uploader.modules.prevalidation.domain.validators import ImageVali
 from wildintel_uploader.modules.fileinfo.domain.folder import MediaFolder
 
 class Duplicates(ImageValidator):
+    """The files with exactly the same content, and the images imported before into another deployment of the research project.
+
+    What it finds is ``{"duplicates": [{"size", "files"}, …]}``, and ``"duplicates_in_project"`` with what the research project has. (see run).
+
+    Attributes:
+        key: ``"duplicates"`` — the name the settings, the reports and the pages use.
+        label: Its name, as the pages show it.
+        description: What it looks for, as the pages show it.
+    """
     key = "duplicates"
     label = "Duplicates"
     description = ("Groups of two or more files with exactly the same content — only files of the same size are compared —; and, with what the "
@@ -16,7 +25,6 @@ class Duplicates(ImageValidator):
 
     def run(self, folder: MediaFolder, options: ImageOptions) -> dict:
         """The duplicates of the folder, and — when what the research project has is given — the images imported before.
-    def _imported_before(folder: MediaFolder, imported: dict[str, list[dict]]) -> list[dict]:
 
         Args:
             folder: The folder whose images are checked.

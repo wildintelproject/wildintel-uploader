@@ -20,7 +20,39 @@ SIMILARITY_METHODS = ("median", "mean", "last", "range")
 
 @dataclass(frozen=True)
 class PostvalidationSettings:
-    """Which checks of a deployment an import offers, how they start, and the parameters those that take one start from."""
+    """The section POSTVALIDATION of settings.toml, as the domain has it: which checks of a deployment an import offers, how they start, and the
+    parameters those that take one start from.
+
+    Attributes:
+        deployment_id: Whether the form of the id is checked.
+        collection_prefix: Whether the id starts with its collection.
+        collection_name: Whether the collection is named as one.
+        location: Whether the location of the id is the one chosen.
+        time_range: Whether the dates of the images fit the deployment.
+        camera: Whether the images are of the camera of the deployment.
+        image_count: Whether the number of images is like the previous revisions'.
+        sequence_count: Whether the number of sequences is.
+        sequence_length: Whether their length is.
+        sd_card: Whether the card is the one the visit left.
+        photo_count: Whether the folder has the photos the visit counted.
+        defaults: How each check starts in an import: ``required``, ``warn`` or ``skip``.
+        sequence_gap_seconds: A new sequence starts when the gap to the image before is at least this; more than 0, up to a day.
+        min_revisions: How many previous revisions the statistical checks need to judge, 1 to 50.
+        similarity_method: What this revision is compared to: ``median``, ``mean``, ``last`` or ``range``.
+        image_count_tolerance: In percent, 0 to 1000.
+        sequence_count_tolerance: In percent, 0 to 1000.
+        sequence_length_tolerance: In percent, 0 to 1000.
+        tolerance_hours: The leeway around the start and the end when the dates of the images are checked, up to a year.
+
+    Raises:
+        SettingsError: A value out of its range, a method that is not one, or a default that is not one.
+
+    Examples:
+        >>> PostvalidationSettings(similarity_method="mode")
+        Traceback (most recent call last):
+        ...
+        wildintel_uploader.modules.settings.domain.rules.SettingsError: POSTVALIDATION.similarity_method: must be one of median, mean, last, range
+    """
     deployment_id: bool = True
     collection_prefix: bool = True
     collection_name: bool = True
@@ -42,6 +74,7 @@ class PostvalidationSettings:
     tolerance_hours: float = 1.0            # leeway around the start and the end when the dates of the images are checked
 
     def __post_init__(self) -> None:
+        """Checks the defaults, the ranges and the method."""
         tidy_field(self, "defaults", check_levels("POSTVALIDATION.defaults", self.defaults, DEPLOYMENT_CHECKS, DEPLOYMENT_CHECK_DEFAULTS))
         in_range("POSTVALIDATION.sequence_gap_seconds", self.sequence_gap_seconds, 0, 86400, low_open=True)
         in_range("POSTVALIDATION.min_revisions", self.min_revisions, 1, 50)

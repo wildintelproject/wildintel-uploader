@@ -22,21 +22,55 @@ T = TypeVar("T")
 
 
 class UploadersUseCases(UploadersService):
-    """`deployments` gives the module of the deployments when it is needed: it is built with the uploaders among what it uses."""
+    """The uploaders (UploadersService): the account, what TRAPPER has, a deployment imported into it from the wizard, the deployments kept uploaded —
+    how each went written down, for the dashboard to say it and a failed one to be tried again —, and what TRAPPER has brought back.
+
+    Args:
+        trapper: TRAPPER, through its client.
+        kept: The research projects and the collections kept.
+        reports: Where the report of an upload is kept.
+        uploads: Where each deployment was uploaded.
+        deployments: Gives the module of the deployments when it is needed: it is built with the uploaders among what it uses.
+        sending: The uploads.
+        places: Where the packages are made, and how big they can be.
+        syncing: The syncs.
+    """
 
     def __init__(self, trapper: Trapper, kept: KeptCollections, reports: UploadReports, uploads: DeploymentUploads, *,
                  deployments: Callable[[], DeploymentsImporting], sending: TrapperUploads, places: UploadPlaces, syncing: TrapperSync) -> None:
-        """Every port is needed — one left out is a mistake of the wiring, told when the module is put together, not when it is first used."""
+        """Puts the use cases together. Every port is needed — one left out is a mistake of the wiring, told when the module is put together."""
         self._trapper, self._kept, self._reports, self._uploads = trapper, kept, reports, uploads
         self._deployments, self._sending, self._places, self._syncing = deployments, sending, places, syncing
 
     def _ours(self, call: Callable[[], T]) -> T:
+        """Calls something, every error as one of the module's.
+
+        Args:
+            call: What is called.
+
+        Returns:
+            What it gives.
+
+        Raises:
+            UploaderError: Whatever it raised, of its kind.
+        """
         try:
             return call()
         except Exception as exc:  # noqa: BLE001 — every error is one of the module's
             raise self._trapper.failure(exc) from exc
 
     def _record(self, project: str) -> dict:
+        """A research project kept.
+
+        Args:
+            project: Its acronym.
+
+        Returns:
+            ``{"acronym", "name", "trapper_pk"}``.
+
+        Raises:
+            NotThere: It isn't in the collections folder.
+        """
         record = self._kept.project(project)
         if record is None:
             raise NotThere(f"The research project '{project}' isn't in the collections folder.")
@@ -45,33 +79,39 @@ class UploadersUseCases(UploadersService):
     # the account and what TRAPPER has
 
     def account_defaults(self) -> dict:
+        """See UploadersAccount.account_defaults."""
         return self._trapper.defaults()
 
     def test_connection(self, account: Account) -> dict:
+        """See UploadersAccount.test_connection: once it works, the account is kept in the settings."""
         credentials = self._trapper.credentials(account)
         result = self._trapper.test_connection(credentials)
         self._trapper.keep_account(credentials)   # once it works, so that it needn't be typed again
         return result
 
     def research_projects(self, account: Account) -> list[dict]:
+        """See UploadersTrapper.research_projects."""
         return self._trapper.research_projects(self._trapper.credentials(account))
 
     def classification_projects(self, account: Account, research_project_pk: int) -> list[dict]:
+        """See UploadersTrapper.classification_projects."""
         return self._trapper.classification_projects(self._trapper.credentials(account), research_project_pk)
 
     def locations(self, account: Account, research_project_pk: int) -> list[dict]:
+        """See UploadersTrapper.locations."""
         return self._trapper.locations(self._trapper.credentials(account), research_project_pk)
 
     def deployments(self, account: Account, research_project_pk: int) -> list[dict]:
+        """See UploadersTrapper.deployments."""
         return self._trapper.deployments(self._trapper.credentials(account), research_project_pk)
 
     # importing a deployment into TRAPPER from the wizard
 
     def import_deployment(self, account: Account, research_project_pk: int, classification_project_pk: int | None, source_dir: str, deployment: Deployment,
                           research_project_id: str | None, register: bool, timezone: str | None = None) -> Iterator[dict]:
-        """The images organized in their collection, by the deployments, then — unless it is already there (register False) — the deployment
-        registered in TRAPPER: {"type": "copy"…}, {"type": "registering"}, {"type": "done", "dest_dir"}. What fails before anything is copied is
-        said then."""
+        """See UploadersImport.import_deployment: the timezone and the summer time are the kept location's — the only source of them, whatever the request
+        carries — unless one is given.
+        """
         credentials = self._trapper.credentials(account)
         # the timezone and the summer-time setting are the kept location's — the only source of them, whatever the request carries — unless one is given
         time = ({"timezone": timezone} if timezone else
@@ -101,19 +141,23 @@ class UploadersUseCases(UploadersService):
     # uploading the deployments kept
 
     def collections(self, project: str) -> list[dict]:
+        """See UploadersUpload.collections."""
         return self._kept.collections(project)
 
     def project_classification_projects(self, account: Account, project: str) -> list[dict]:
+        """See UploadersTrapper.project_classification_projects."""
         credentials = self._trapper.credentials(account)
         record = self._record(project)
         return self._trapper.classification_projects(credentials, self._ours(lambda: self._sending.research_project_pk(credentials, record)))
 
     def check_selection(self, account: Account, project: str, collection: str | None) -> list[dict]:
+        """See UploadersUpload.check_selection."""
         credentials = self._trapper.credentials(account)
         return self._sending.check_selection(credentials, self._record(project), collection, describe=self._trapper.describe)
 
     def check_access(self, account: Account, project: str, collection: str | None, deployment_ids: list[str],
                      classification_project_pk: int | None) -> list[dict]:
+        """See UploadersUpload.check_access."""
         credentials = self._trapper.credentials(account)
         record = self._record(project)
         location_ids: list[str] = []
@@ -125,6 +169,7 @@ class UploadersUseCases(UploadersService):
 
     def upload(self, account: Account, project: str, collection: str, deployment_id: str, mode: str, classification_project_pk: int | None,
                delete_files: bool) -> Iterator[dict]:
+        """See UploadersUpload.upload: generating needs no account when the research project's pk in TRAPPER is known; only a real upload is written down."""
         credentials: Credentials | None
         if mode == "generate":   # generating the files needs no account when the research project's pk in TRAPPER is already known
             try:
@@ -158,27 +203,33 @@ class UploadersUseCases(UploadersService):
         return told()
 
     def upload_report(self, collection: str, project: str, items: list[dict], started_at: str, finished_at: str) -> str | None:
+        """See UploadersUpload.upload_report."""
         return self._reports.upload(collection, project, items, started_at, finished_at)
 
     # where the deployments kept were uploaded
 
     def trapper_state(self, project: str, deployment_id: str | None) -> tuple[str | None, bool]:
+        """See UploadersState.trapper_state."""
         return self._uploads.trapper_state(project, deployment_id)
 
     def uploads_of(self, project: str, deployment_id: str) -> list[dict]:
+        """See UploadersState.uploads_of."""
         return self._uploads.uploads_of(project, deployment_id)
 
     def upload_states(self, project: str, imported: str | None, deployment_id: str) -> list[dict]:
+        """See UploadersState.upload_states."""
         return self._uploads.upload_states(project, imported, deployment_id)
 
     # bringing back what TRAPPER has
 
     def collection_names(self, account: Account, research_project_pk: int, classification_project_pk: int) -> list[dict]:
+        """See UploadersSync.collection_names."""
         credentials = self._trapper.credentials(account)
         return self._ours(lambda: self._syncing.collections_with_deployments(credentials, research_project_pk, classification_project_pk))
 
     def sync(self, account: Account, project: dict, classification_project_pk: int, collections: list[str], deployments: list[str] | None,
              download_images: bool) -> Iterator[dict]:
+        """See UploadersSync.sync."""
         credentials = self._trapper.credentials(account)
         self._kept.check_project_dir(project["acronym"] or str(project["pk"]))
         events = self._syncing.sync(credentials, project, classification_project_pk, collections, deployments, download_images)
