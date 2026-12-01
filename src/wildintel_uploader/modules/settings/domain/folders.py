@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 from wildintel_uploader.modules.settings.domain.models import DataSettings
 
@@ -121,7 +122,7 @@ def follow_data_dir(before: DataSettings, after: DataSettings, default: Path) ->
     old_dir, new_dir = data_dir(before, default), data_dir(after, default)
     if old_dir == new_dir:
         return after
-    moved = {}
+    moved: dict[str, Any] = {}
     # the folders, and the database of the catalog: each was, inside the old one, at its default place (it goes back to none) or another one
     for name, default_name in (("collections_dir", "collections"), ("reports_dir", "reports"), ("packages_dir", "packages"),
                                ("catalog_database", "catalog.sqlite3")):

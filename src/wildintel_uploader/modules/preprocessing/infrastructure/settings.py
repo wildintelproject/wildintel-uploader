@@ -44,6 +44,6 @@ class PreprocessingSettings(BaseModel):
 
 
 # The format in settings.toml of the sections this module owns — put together with the others by infrastructure.schema.
-SCHEMAS = {
+SCHEMAS: dict[str, type[BaseModel]] = {
     "PREPROCESSING": PreprocessingSettings,
 }

@@ -120,7 +120,7 @@ class UploadersUseCases(UploadersService):
             dest, copying = self._deployments().organize(str(research_project_id), source_dir, deployment)
         except DeploymentsError as exc:
             raise UploaderError(exc.message) from exc
-        zone, ignore_dst = time.get("timezone"), time.get("ignore_dst", False)
+        zone, ignore_dst = str(time.get("timezone") or ""), bool(time.get("ignore_dst", False))
         if register and not zone:
             raise UploaderError("A timezone is required to register a new deployment.")
 

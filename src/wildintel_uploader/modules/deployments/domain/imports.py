@@ -465,7 +465,7 @@ def match_log(deployments: list[dict], found: dict[str, tuple[str, datetime, dat
         # a log written by wildintel-tools names the full deployment id, R0033-DONA_01, for a subfolder DONA_01
         key = name if name in found else next((k for k in found if _REVISION_PREFIX.sub("", k) == name), None)
         period = found.get(key) if key else None
-        if period:
+        if period and key:
             used.add(key)
             deployment["log_deployment_id"] = period[0]
             deployment["start_date"], deployment["end_date"] = period[1].isoformat(), period[2].isoformat()

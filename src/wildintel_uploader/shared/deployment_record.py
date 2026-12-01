@@ -10,7 +10,7 @@ checks at the edge, and which keeps to it.
 """
 from __future__ import annotations
 
-from typing import Protocol
+from typing import Any, Protocol
 
 
 class DeploymentRecord(Protocol):
@@ -115,3 +115,22 @@ class DeploymentRecord(Protocol):
     @property
     def tags(self) -> list[str]:
         """Its tags."""
+
+    def model_dump(self) -> dict[str, Any]:
+        """Its fields by their names, as Pydantic gives them.
+
+        Returns:
+            A dict.
+        """
+        ...
+
+    def model_copy(self, *, update: dict[str, Any]) -> DeploymentRecord:
+        """A copy with some fields changed, as Pydantic makes it.
+
+        Args:
+            update: The fields to change, by name.
+
+        Returns:
+            The copy.
+        """
+        ...

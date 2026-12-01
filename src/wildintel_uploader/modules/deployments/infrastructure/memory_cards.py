@@ -111,7 +111,7 @@ def _eject_windows(path: Path) -> dict:
     if not drive:
         return {"ejected": False, "message": "The card is not on a drive of its own."}
     import ctypes
-    if ctypes.windll.kernel32.GetDriveTypeW(f"{drive}\\") != 2:  # DRIVE_REMOVABLE
+    if ctypes.windll.kernel32.GetDriveTypeW(f"{drive}\\") != 2:  # type: ignore[attr-defined]  # DRIVE_REMOVABLE
         return {"ejected": False, "message": f"{drive} is not a removable drive: nothing ejected."}
     script = f"(New-Object -ComObject Shell.Application).Namespace(17).ParseName('{drive}').InvokeVerb('Eject')"
     result = _run(["powershell", "-NoProfile", "-STA", "-Command", script])

@@ -659,10 +659,11 @@ uv run wucli frontend test             # vitest (frontend/)
 uv run wucli frontend lint
 ```
 
-**Types.** The modules listed in `[tool.mypy]` keep to their types, and CI checks it: the shared kernel, and backup, catalog, fileinfo,
-postvalidation, prevalidation, preprocessing, reports, sources, timefix and visits — the visits with shapes of their own (a visit, a location, a camera… as
-`TypedDict`s of `domain.shapes`), the record of a deployment as `shared.deployment_record.DeploymentRecord`. Not yet: deployments,
-settings and uploaders. A module joins the list when mypy finds nothing in it.
+**Types.** Every module keeps to its types, and CI checks it (`uv run mypy`, over the modules listed in `[tool.mypy]`): the shared kernel and each
+module — the visits with shapes of their own (a visit, a location, a camera… as `TypedDict`s of `domain.shapes`), the record of a deployment as
+`shared.deployment_record.DeploymentRecord`. The `Settings` of the settings module is made at start, from the sections each module says it owns, which a
+type checker can't follow: `SettingsShape` is that class written out for mypy, and a test holds the two to each other — a module that gets a section
+adds its attribute there too. A new module joins the list when mypy finds nothing in it.
 
 **Docstrings.** Every function and class says what it does — its first line —, then `Args:`, `Returns:`, `Raises:` and `Examples:` (Google
 style), without the types the annotations say already. The examples of plain Python are doctests (`>>>`), and they are run: each module has

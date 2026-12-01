@@ -4,6 +4,7 @@ the catalog, the reports and the settings of the preprocessing are what it is gi
 from __future__ import annotations
 
 import logging
+from typing import Any
 from collections.abc import Callable, Iterator
 from dataclasses import asdict
 from datetime import datetime, timezone
@@ -237,7 +238,7 @@ class Repairing:
         catalog = self._catalog()
         wanted = (old_deployment or {}).get("location_id") or (deployment_id.split("-", 1)[1] if "-" in deployment_id else None)
         found = next((loc for loc in catalog.locations(project) if wanted and str(loc.location_id).lower() == wanted.lower()), None)
-        location = {"location_id": found.location_id, "name": found.name, "latitude": found.latitude, "longitude": found.longitude,
+        location: dict[str, Any] = {"location_id": found.location_id, "name": found.name, "latitude": found.latitude, "longitude": found.longitude,
                     "coordinate_uncertainty": found.coordinate_uncertainty} if found else {}
         location_id = location.get("location_id") or wanted
         location_time = catalog.location_time(project, location_id)

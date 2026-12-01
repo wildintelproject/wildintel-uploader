@@ -116,7 +116,7 @@ class Sealing:
         """
         checks = self.run_checks(source, dest, deployment)
         names = self._folder.images(dest)
-        written = rules.body(deployment.deployment_id, self._now().isoformat(timespec="seconds"), self._folder.metadata_hash(dest), checks,
+        written = rules.body(deployment.deployment_id, self._now().isoformat(timespec="seconds"), self._folder.metadata_hash(dest) or "", checks,
                              list(zip(names, self._folder.hashes(dest, names))), originals=originals, source_hashes=source_hashes,
                              preprocessing=preprocessing, recovered=recovered)
         self._folder.write_seal(dest, written)
