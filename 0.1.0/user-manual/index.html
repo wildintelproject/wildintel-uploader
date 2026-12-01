@@ -1,0 +1,2015 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="User and developer documentation for Camtrap Flow">
+      
+      
+      
+        <link rel="canonical" href="https://wildintelproject.github.io/wildintel-uploader/0.1.0/user-manual/">
+      
+      
+        <link rel="prev" href="..">
+      
+      
+        <link rel="next" href="../user-manual-web/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../img/wildintel-uploader-icon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>Overview - Camtrap Flow — Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/extras.css">
+    
+      <link rel="stylesheet" href="../stylesheets/termynal.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#camtrap-flow-user-manual" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="Camtrap Flow — Documentation" class="md-header__button md-logo" aria-label="Camtrap Flow — Documentation" data-md-component="logo">
+      
+  <span class="md-logos">
+    <img class="md-logos__wildintel" src="../img/wildIntel_logo_cropped.webp" alt="WildINTEL">
+    
+      <img src="../img/wildintel-uploader-icon.svg" alt="Camtrap Flow">
+    
+  </span>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Camtrap Flow — Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Overview
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/wildintelproject/wildintel-uploader" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    wildintelproject/wildintel-uploader
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="./" class="md-tabs__link">
+          
+  
+  
+  User Manual
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../developer-manual/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Developer Manual
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../features/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Features
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../changelog/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../about/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  About
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="Camtrap Flow — Documentation" class="md-nav__button md-logo" aria-label="Camtrap Flow — Documentation" data-md-component="logo">
+      
+  <span class="md-logos">
+    <img class="md-logos__wildintel" src="../img/wildIntel_logo_cropped.webp" alt="WildINTEL">
+    
+      <img src="../img/wildintel-uploader-icon.svg" alt="Camtrap Flow">
+    
+  </span>
+
+    </a>
+    Camtrap Flow — Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/wildintelproject/wildintel-uploader" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    wildintelproject/wildintel-uploader
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User Manual
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User Manual
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+  
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#table-of-contents" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Table of Contents
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-installation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Installation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-general-concepts-and-workflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. General concepts and workflow
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. General concepts and workflow">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-research-projects" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 Research projects
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-trappers-and-roles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.2 Trappers and roles
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#23-locations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.3 Locations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#24-cameras" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.4 Cameras
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#25-sd-cards" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.5 SD cards
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#26-visits-and-revisions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.6 Visits and revisions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2.6 Visits and revisions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-states-of-a-visit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The states of a visit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-actions-of-a-visit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The actions of a visit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-a-visit-records" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a visit records
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-a-visit-is-checked-against" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a visit is checked against
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#27-deployments-and-collections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.7 Deployments and collections
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#28-uploads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.8 Uploads
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-the-folders-and-files-it-creates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. The folders and files it creates
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. The folders and files it creates">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-collections-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The collections folder
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-rest-of-the-apps-folders" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The rest of the app's folders
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Where to go next
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user-manual-web/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Web app
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../user-manual-cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Command line
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../developer-manual/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Developer Manual
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../features/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../about/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    About
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+  
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#table-of-contents" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Table of Contents
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#1-installation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Installation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#2-general-concepts-and-workflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. General concepts and workflow
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2. General concepts and workflow">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#21-research-projects" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.1 Research projects
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#22-trappers-and-roles" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.2 Trappers and roles
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#23-locations" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.3 Locations
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#24-cameras" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.4 Cameras
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#25-sd-cards" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.5 SD cards
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#26-visits-and-revisions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.6 Visits and revisions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2.6 Visits and revisions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-states-of-a-visit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The states of a visit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-actions-of-a-visit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The actions of a visit
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-a-visit-records" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a visit records
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-a-visit-is-checked-against" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a visit is checked against
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#27-deployments-and-collections" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.7 Deployments and collections
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#28-uploads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2.8 Uploads
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#3-the-folders-and-files-it-creates" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. The folders and files it creates
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="3. The folders and files it creates">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-collections-folder" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The collections folder
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-rest-of-the-apps-folders" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The rest of the app's folders
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#4-where-to-go-next" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Where to go next
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="camtrap-flow-user-manual">Camtrap Flow — User Manual<a class="headerlink" href="#camtrap-flow-user-manual" title="Permanent link">&para;</a></h1>
+<p><strong>Camtrap Flow</strong> is an application for camera-trap projects. It takes a set of images — copied off the camera's
+SD card —, checks them, organizes them in a local folder with their metadata (renamed, resized, tagged with
+authorship and license and sealed), and sends them to different camera-trap projects like <a href="https://gitlab.com/trapper-project/trapper">TRAPPER</a>.
+It runs on your own computer; features such as TRAPPER uploads, Epicollect connections and background maps use external services. It comes in
+two faces that share the same settings, the same log and the same collections folder:</p>
+<ul>
+<li>a <strong>web application</strong>, with a guided interface in your browser — the complete one;</li>
+<li>a <strong>command line</strong>, for the quick jobs.</li>
+</ul>
+<hr />
+<h2 id="table-of-contents">Table of Contents<a class="headerlink" href="#table-of-contents" title="Permanent link">&para;</a></h2>
+<ol>
+<li><a href="#1-installation">Installation</a></li>
+<li><a href="#2-general-concepts-and-workflow">General concepts and workflow</a></li>
+<li><a href="#3-the-folders-and-files-it-creates">The folders and files it creates</a></li>
+<li><a href="#4-where-to-go-next">Where to go next</a></li>
+</ol>
+<hr />
+<h2 id="1-installation">1. Installation<a class="headerlink" href="#1-installation" title="Permanent link">&para;</a></h2>
+<p>Download the file for your system from the
+<a href="https://github.com/wildintelproject/wildintel-uploader/releases">releases page</a>. </p>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Linux</label><label for="__tabbed_1_2">Windows</label><label for="__tabbed_1_3">macOS</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<p>Download <code>camtrap-flow-X.Y.Z-linux-x86_64.AppImage</code>, make it executable and run it:</p>
+<div class="termy">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="gp">$ </span>chmod<span class="w"> </span>+x<span class="w"> </span>camtrap-flow-X.Y.Z-linux-x86_64.AppImage
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="gp">$ </span>./camtrap-flow-X.Y.Z-linux-x86_64.AppImage
+</code></pre></div>
+</div>
+</div>
+<div class="tabbed-block">
+<p>Download <code>camtrap-flow-X.Y.Z-windows-x64.exe</code> and double-click it. If Windows SmartScreen
+warns that the publisher is unknown, choose <strong>More info → Run anyway</strong>.</p>
+</div>
+<div class="tabbed-block">
+<p>Download <code>camtrap-flow-X.Y.Z-macos-arm64.dmg</code> (Apple Silicon), open it and copy
+<code>wildintel-uploader</code> out of it to a folder of your own (for example <em>Applications</em> or your home folder).</p>
+<div class="admonition warning">
+<p class="admonition-title">The app isn't signed by an Apple developer</p>
+<p>macOS blocks what it can't verify, so the first time it will refuse to open it ("Apple could not
+verify…"). Either:</p>
+<ul>
+<li>Try to open it once, then go to <strong>System Settings › Privacy &amp; Security</strong>, scroll down to the
+  message about <code>wildintel-uploader</code> and press <strong>Open Anyway</strong>; or</li>
+<li>remove the quarantine mark from a terminal, once, and run it:</li>
+</ul>
+<div class="termy">
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="gp">$ </span>xattr<span class="w"> </span>-d<span class="w"> </span>com.apple.quarantine<span class="w"> </span>./wildintel-uploader
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="gp">$ </span>chmod<span class="w"> </span>+x<span class="w"> </span>./wildintel-uploader
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="gp">$ </span>./wildintel-uploader
+</code></pre></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="admonition tip">
+<p class="admonition-title">Running it from the source code</p>
+<p>To run the app from its source code — or to change it — see the
+<a href="../developer-manual/#2-development-setup">developer manual</a>.</p>
+</div>
+<p>One download gives you both the web application and the command line.</p>
+<h2 id="2-general-concepts-and-workflow">2. General concepts and workflow<a class="headerlink" href="#2-general-concepts-and-workflow" title="Permanent link">&para;</a></h2>
+<p>Before starting to work with the tool it is worth clarifying a few concepts and the workflow that is followed.</p>
+<p>First a <strong><a href="#21-research-projects">research project</a></strong> is defined: what we want to study, where, who will do it and how. The <em>what</em> and the <em>how</em> are in the definition of the project itself. To say <em>who</em>, the <strong><a href="#22-trappers-and-roles">trappers</a></strong> are created, with the <strong>role</strong> each one has in the project. Then come the areas where the camera traps will be put up — the <strong><a href="#23-locations">locations</a></strong>. In them cameras will be installed, revised and taken away, so the <strong><a href="#24-cameras">cameras</a></strong> have to be created in the app, and so do the <strong><a href="#25-sd-cards">SD cards</a></strong> that go in them.</p>
+<p>Once all these entities exist, the locations are gone round and things are done in them: that is a <strong><a href="#26-visits-and-revisions">visit</a></strong>, and all the visits to all the locations are a <strong><a href="#26-visits-and-revisions">revision</a></strong>. Often the result of a visit is a recovered SD card. From it a <strong><a href="#27-deployments-and-collections">deployment</a></strong> is made: the images taken at a location during a period, and in some conditions. All the deployments of a revision are a <strong><a href="#27-deployments-and-collections">collection</a></strong>, and the collections can be <strong><a href="#28-uploads">uploaded</a></strong> to the camera-trap portals.</p>
+<p><img alt="The workflow: define the research project, its trappers, locations, cameras and SD cards; visit the locations, and the visits are a revision; the SD cards collected give deployments, those of a revision are a collection, and the collections are uploaded" src="../img/workflow.svg" /></p>
+<p>Each of them is explained below, in the same order. The things the visits are about come first, then the visits, because everything else is worked out from them.</p>
+<h3 id="21-research-projects">2.1 Research projects<a class="headerlink" href="#21-research-projects" title="Permanent link">&para;</a></h3>
+<p>A <strong>research project</strong> is the study that everything else belongs to: its locations, cameras, SD cards, roles, visits, deployments and collections are all kept in its own folder, and are never mixed with those of another. It says:</p>
+<ul>
+<li><strong>What</strong> is studied and <strong>how</strong>: to establish it, the project is given a <strong>description</strong>, an <strong>abstract</strong>, the <strong>methods</strong> used, some <strong>keywords</strong> and the choices that TRAPPER's own form asks — the <em>sampling design</em>, the <em>sensor method</em>, the <em>animal types</em>, the <em>use of bait</em> and the <em>interval between events</em>. The project itself is identified by its <strong>name</strong> and its <strong>acronym</strong>.</li>
+<li><strong>Where</strong>: its locations (see <a href="#23-locations">Locations</a>).</li>
+<li><strong>Who</strong>: its trappers and their roles (see <a href="#22-trappers-and-roles">Trappers and roles</a>).</li>
+</ul>
+<p>A research project is always in one of four <strong>states</strong>:</p>
+<div class="states">
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Planned</strong></td>
+<td>The project is being prepared. It has <strong>no visits</strong> yet.</td>
+</tr>
+<tr>
+<td><strong>Active</strong></td>
+<td>The study is <strong>running</strong>: it is offered when visits are registered and deployments imported.</td>
+</tr>
+<tr>
+<td><strong>Finished</strong></td>
+<td>The fieldwork is <strong>over</strong>. It is not offered when a deployment is imported, but it can be <strong>reopened</strong>.</td>
+</tr>
+<tr>
+<td><strong>Archived</strong></td>
+<td>The project is <strong>out of use for good</strong>. It is <strong>final</strong>: nothing in it can be changed — nor its locations, cameras, SD cards, roles or visits — and it never goes back.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The following diagram shows the <strong>transitions allowed</strong> between the states. Where it says <strong>by settings</strong>, the change is made <strong>by hand</strong>, in the settings of the application.</p>
+<p><img alt="The life of a research project: planned, active, finished and archived, and what moves it from one to the other" src="../img/research-project.svg" /></p>
+<p>From <strong>any state</strong> a project can be archived, and it goes back to <em>planned</em> only if it has <strong>no visits</strong>. A finished project is not offered when a deployment is imported, but it can be reopened.</p>
+<h3 id="22-trappers-and-roles">2.2 Trappers and roles<a class="headerlink" href="#22-trappers-and-roles" title="Permanent link">&para;</a></h3>
+<p>A <strong>trapper</strong> is a person who takes part in the study: who goes to the field, sets the cameras up or is responsible for the data. It has a <strong>username</strong> (required, with no spaces, and different from every other), a <strong>full name</strong> — how a visit says who went —, an <strong>affiliation</strong> and an <strong>email</strong>, which are optional. Trappers belong to no research project: they are the same whatever the project.</p>
+<p>A trapper is always in one of three <strong>states</strong>:</p>
+<div class="states">
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Active</strong></td>
+<td>The trapper still <strong>goes to the field</strong>: it is suggested when a visit says who went.</td>
+</tr>
+<tr>
+<td><strong>Inactive</strong></td>
+<td>The trapper <strong>no longer goes</strong>: it is not suggested. It keeps what it did — its visits and its roles still say who it is — and can be made active again.</td>
+</tr>
+<tr>
+<td><strong>Archived</strong></td>
+<td>The trapper is <strong>out of use for good</strong>. It is <strong>final</strong>: it never goes back.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The following diagram shows the <strong>transitions allowed</strong> between the states. Where it says <strong>by settings</strong>, the change is made <strong>by hand</strong>, in the settings of the application.</p>
+<p><img alt="The life of a trapper: active, inactive and archived, and what moves it from one to the other" src="../img/trapper.svg" /></p>
+<p>From <strong>any state</strong> a trapper can be archived. An inactive trapper can be made active again; an archived one never goes back.</p>
+<p>What a trapper is in a research project is its <strong>role</strong>, and is kept in that project.</p>
+<p>The roles are:</p>
+<table>
+<thead>
+<tr>
+<th>Role</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>contact</strong></td>
+<td>who to ask about the data</td>
+</tr>
+<tr>
+<td><strong>principalInvestigator</strong></td>
+<td>who leads the study</td>
+</tr>
+<tr>
+<td><strong>rightsHolder</strong></td>
+<td>who holds the rights over the data</td>
+</tr>
+<tr>
+<td><strong>publisher</strong></td>
+<td>who publishes the data</td>
+</tr>
+<tr>
+<td><strong>contributor</strong></td>
+<td>who takes part in any other way (the default)</td>
+</tr>
+</tbody>
+</table>
+<p>A trapper can have several roles in a project, and different ones in each. They are managed in the settings of the application.</p>
+<div class="admonition info">
+<p class="admonition-title">The roles are those of Camtrap DP</p>
+<p>The roles are the ones the <strong>Camtrap DP</strong> format gives to the contributors of a dataset, so the metadata of a collection says them as that format expects. They are described in its specification, under <a href="https://camtrap-dp.tdwg.org/metadata/#contributors.role"><code>contributors.role</code></a>.</p>
+</div>
+<h3 id="23-locations">2.3 Locations<a class="headerlink" href="#23-locations" title="Permanent link">&para;</a></h3>
+<p>A <strong>location</strong> is a <strong>GPS coordinate</strong> — a latitude, a longitude and how uncertain it is — to which we add its <strong>timezone</strong> and whether its cameras <strong>ignore summer time</strong>.</p>
+<div class="admonition info">
+<p class="admonition-title">Why a location has a timezone</p>
+<p>The images a camera takes say <strong>when</strong> they were taken, but <strong>not in which timezone</strong>. An image that says <em>2:00</em> may have been taken at 2, at 3 or at 4 o'clock of the real time, or at any other, depending on the timezone of the place where the camera is. So the timezone — and whether the cameras there <strong>ignore summer time</strong>, that is, whether their clocks are changed in summer or not — is what the app uses to turn the time of the camera into a complete date and time in <strong>ISO 8601</strong> form, with its offset to UTC, such as <code>2025-07-15T02:00:00+02:00</code>.</p>
+<p>In our example the camera says <em>2:00</em> on a July day. If the location is in the timezone of Madrid and its cameras follow summer time, the real time is 2:00 of the summer time, <code>02:00:00+02:00</code>, which is 00:00 UTC. If the cameras there ignore summer time, their clocks are always in winter time, and the same <em>2:00</em> is <code>02:00:00+01:00</code>, which is 01:00 UTC.</p>
+</div>
+<p>A location is always in one of five states:</p>
+<div class="states">
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Planned</strong></td>
+<td>The site is planned. It is only in <strong>Settings</strong>, to link cameras and cards to it: it is <strong>not in the app</strong> — no visit is kept to it and no list offers it.</td>
+</tr>
+<tr>
+<td><strong>Pending</strong></td>
+<td>The site is in the app but has not started yet. Its first visit starts it; earlier revisions do not wait for it. New sites from initial setup and TRAPPER imports are pending.</td>
+</tr>
+<tr>
+<td><strong>Ready</strong></td>
+<td>The site is <strong>ready to have a camera</strong>. It is in the app: the revisions count it, and a visit can put a camera up there.</td>
+</tr>
+<tr>
+<td><strong>Active</strong></td>
+<td>The site <strong>has a camera</strong>. It is in the app, as a ready one.</td>
+</tr>
+<tr>
+<td><strong>Archived</strong></td>
+<td>The site is <strong>out of use for good</strong>. It is <strong>final</strong>: it never goes back, and no visit is kept to it after the day it was archived.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The diagram shows the transitions. <strong>A new site is pending</strong> — or planned, when it is not to be used yet —: it cannot be made ready or active, which only a visit does. In Settings a site can be set <strong>Pending, Planned or Archived</strong>, as the visits allow; <em>Ready</em> and <em>Active</em> are made by a visit.</p>
+<p><img alt="The life of a location: planned, pending, ready, active and archived, and the transitions between them" src="../img/location.svg" /></p>
+<p>The <strong>actions done in a visit</strong> (see <a href="#the-actions-of-a-visit">the actions of a visit</a>) can change the state of a site, and so can the <strong>settings</strong> of the application, where you can set it by hand. In particular, what moves a location from one state to another:</p>
+<ul>
+<li><strong>Planned → Pending</strong>: you say so in Settings, when the site is ready to be used.</li>
+<li><strong>Pending → Ready or Active</strong>: a visit starts the site (<em>Location start</em>); if it also installs a camera, the site becomes active. It cannot be set to ready by hand: a site made ready by hand would be waited for in every revision before, as if it had always been there.</li>
+<li><strong>Ready → Active</strong>: a visit does an <strong>Installation</strong>, which puts a camera up. Only a visit makes a site active: it cannot be set by hand.</li>
+<li><strong>Active → Ready</strong>: a visit takes the camera away (<strong>Desinstallation</strong>) or finds it stolen (<strong>Stolen</strong>), and puts no other one up. A replacement — the camera is taken away and another put up — keeps it active.</li>
+<li><strong>Ready or Pending → Planned</strong>: in Settings, to take the site out of the app again.</li>
+<li><strong>→ Archived</strong>: an <strong>Archive</strong> visit gives the site up (it goes with a Desinstallation or a Stolen visit, as no camera can be left), or you archive it in Settings, <strong>from any state</strong> — a planned site that is given up before it is used included. It never goes back.</li>
+</ul>
+<p>What Settings can do is limited by what the visits say. A site goes <strong>out of the app</strong> — to <em>Planned</em> or to <em>Archived</em> — only when <strong>no camera is out</strong> there (no visit of it is <em>Deployed</em>) and <strong>no visit is still to be made</strong> in a revision that has begun: a revision needs the visit of every site in it. Until then Settings says what is in the way, and the site stays as it was.</p>
+<p>The dashboards and revisions wait for the sites that have started and are <strong>ready or active</strong>. A pending site is not waited for until its first visit starts it.</p>
+<p><strong>The location owns the timezone.</strong> A camera's clock has no timezone of its own: its images say "13:10", and the same camera, elsewhere, would say it too. So the timezone (and whether the cameras there ignore summer time) belongs to the location, never to a deployment. They are asked for when a location is added, and every deployment there is read in them; the deployment's details say it before you fill anything in. A location without a timezone is reported — the app doesn't guess one.</p>
+<h3 id="24-cameras">2.4 Cameras<a class="headerlink" href="#24-cameras" title="Permanent link">&para;</a></h3>
+<p>A <strong>camera</strong> is one device — its serial number, its model and how it is set up — and it is <strong>put up at a site</strong> by a visit. A site has <strong>one camera at a time</strong>, and a camera is at <strong>one site at a time</strong>: it cannot be put up where it already is, nor at a second site before it is taken away from the first, and no other camera can be put up at a site that has one until it is taken away — a replacement is a Revision, a Desinstallation and an Installation in one visit.</p>
+<p>A camera is always in one of four states:</p>
+<div class="states">
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Planned</strong></td>
+<td>The camera is registered in <strong>Settings</strong> but it is <strong>not in the app</strong> yet: no visit offers it.</td>
+</tr>
+<tr>
+<td><strong>Ready</strong></td>
+<td>The camera is <strong>available</strong>, and not in the field. A visit can put it up.</td>
+</tr>
+<tr>
+<td><strong>Active</strong></td>
+<td>The camera is <strong>put up at a site</strong>.</td>
+</tr>
+<tr>
+<td><strong>Archived</strong></td>
+<td>The camera is <strong>out of use for good</strong>: stolen, lost or broken (the reason is kept). It is <strong>final</strong>.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The following diagram shows the <strong>transitions allowed</strong> between the states. Where it says <strong>by settings</strong>, the change is made <strong>by hand</strong>, in the settings of the application.</p>
+<p><img alt="The life of a camera: a site has one camera at a time; planned, ready, active and archived, and what moves it from one to the other" src="../img/camera.svg" /></p>
+<p>The <strong>actions done in a visit</strong> (see <a href="#the-actions-of-a-visit">the actions of a visit</a>) can change the state of a camera, and so can the <strong>settings</strong> of the application, where you can set it by hand. In particular:</p>
+<ul>
+<li><strong>Planned → Ready</strong>: you say so in Settings.</li>
+<li><strong>Ready → Active</strong>: an <strong>Installation</strong> puts the camera up at a site, and the site becomes active with it. Only a visit makes a camera active: it cannot be set by hand.</li>
+<li><strong>Active → Ready</strong>: a <strong>Desinstallation</strong> takes it away; a replacement takes the old camera away and puts the new one up.</li>
+<li><strong>Ready → Planned</strong>: in Settings, to take the camera out of the app again.</li>
+<li><strong>→ Archived</strong>: a <strong>Stolen</strong> visit finds it gone, or you archive it in Settings — a lost or a broken camera — when it is <em>planned</em> or <em>ready</em>. It never goes back.</li>
+</ul>
+<p>A camera that is put up at a site is <strong>Active</strong>, and only a visit makes it so or takes it out of that state — an Installation puts it up; a Desinstallation, or a Stolen visit, takes it away. So Settings cannot change an active camera, and cannot make one active.</p>
+<h3 id="25-sd-cards">2.5 SD cards<a class="headerlink" href="#25-sd-cards" title="Permanent link">&para;</a></h3>
+<p>An <strong>SD card</strong> is kept in a camera: a visit <strong>leaves</strong> it there (an <em>Installation</em>, or a <em>Revision</em> that changes the card) and the next visit <strong>collects</strong> it (a <em>Revision</em> or a <em>Desinstallation</em>) — its images are the deployment. A card is in <strong>one camera at a time</strong>.</p>
+<p>An SD card is always in one of four states:</p>
+<div class="states">
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Planned</strong></td>
+<td>The card is registered in <strong>Settings</strong> but it is <strong>not in the app</strong> yet.</td>
+</tr>
+<tr>
+<td><strong>Ready</strong></td>
+<td>The card is <strong>free</strong>: it is in no camera, and a visit can leave it in one.</td>
+</tr>
+<tr>
+<td><strong>Active</strong></td>
+<td>The card is <strong>in a camera</strong>, in the field.</td>
+</tr>
+<tr>
+<td><strong>Archived</strong></td>
+<td>The card is <strong>out of use for good</strong>: stolen with its camera, lost or broken. It is <strong>final</strong>.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The following diagram shows the <strong>transitions allowed</strong> between the states. Where it says <strong>by settings</strong>, the change is made <strong>by hand</strong>, in the settings of the application.</p>
+<p><img alt="The life of an SD card: a camera holds one card until it is collected; planned, ready, active and archived, and what moves it from one to the other" src="../img/sd-card.svg" /></p>
+<p>The <strong>actions done in a visit</strong> (see <a href="#the-actions-of-a-visit">the actions of a visit</a>) can change the state of an SD card, and so can the <strong>settings</strong> of the application, where you can set it by hand. In particular:</p>
+<ul>
+<li><strong>Planned → Ready</strong>: you say so in Settings.</li>
+<li><strong>Ready → Active</strong>: a visit <strong>leaves</strong> the card in a camera (<em>Installation</em> or <em>Revision</em>). Only a visit makes a card active: it cannot be set by hand.</li>
+<li><strong>Active → Ready</strong>: a visit <strong>collects</strong> it (<em>Revision</em> or <em>Desinstallation</em>), and the card is free again — it cannot be left again in the same revision.</li>
+<li><strong>Ready → Planned</strong>: in Settings, to take the card out of the app again.</li>
+<li><strong>→ Archived</strong>: a <strong>Stolen</strong> visit archives it with its camera, because it went with it, or you archive it in Settings — a lost or a broken card — when it is <em>planned</em> or <em>ready</em>. It never goes back.</li>
+</ul>
+<p>A card that is in a camera is <strong>Active</strong>, and only a visit makes it so or takes it out of that state — it leaves the card in a camera, or collects it. So Settings cannot change an active card, and cannot make one active.</p>
+<h3 id="26-visits-and-revisions">2.6 Visits and revisions<a class="headerlink" href="#26-visits-and-revisions" title="Permanent link">&para;</a></h3>
+<p>A <strong>visit</strong> is one trip to one camera trap, to do something with it. It is the field record: it says when it was, at which site, who went, what was done to the camera and the card, and what was found. The visits of a research project are registered in the application, with <strong>Register the visits</strong>, and everything else is worked out from them.</p>
+<p><img alt="A visit: one trip to one camera trap, recorded with when, where, who went, what was done, the SD card, the camera and what was found" src="../img/visit.svg" /></p>
+<p>A <strong>revision</strong> is a round of visits to the sites of a research project — the 1st, the 2nd, the 3rd one, called <code>R0001</code>, <code>R0002</code>, <code>R0003</code>… A site is visited <strong>once</strong> in a revision, and a revision does not start until the one before it is finished (every expected location has its visit). Pending sites are not expected before they start; archived sites are not expected after they are archived. Revisions are in order: every visit of a revision is after those of the revisions before it.</p>
+<p><img alt="Revisions: a row for each site and a column for each revision, with one visit in each cell" src="../img/revision.svg" /></p>
+<h4 id="the-states-of-a-visit">The states of a visit<a class="headerlink" href="#the-states-of-a-visit" title="Permanent link">&para;</a></h4>
+<p>A visit has a state that follows its life. A visit that left no camera has none.</p>
+<p><img alt="The states of a visit: planned or unknown until it is registered; then deployed, not visited or no camera; and, when a later visit collects its card or finds the camera stolen, collected or stolen" src="../img/visit-states.svg" /></p>
+<p>The drawing reads from left to right, and the state of a visit is decided in three moments:</p>
+<ol>
+<li><strong>Before it is registered</strong>, a visit is <em>planned</em> or <em>unknown</em>. It is <strong>planned</strong> when the revision has visits and the site has none yet: it is the visit that is expected. It is <strong>unknown</strong> when nothing is known of it — the first visit kept to a site is of a later revision, so the revisions before it have no visit of that site: no day, no camera, no card. Nothing is checked against an unknown visit, it counts as a visit to finish its revision, and a visit that comes later takes its place.</li>
+<li><strong>When it is registered</strong>, what the visit did gives its state. If it <strong>left a camera</strong> — an Installation — it is <strong>Deployed</strong>: the camera is out and its card is still to be collected. If it <strong>could not be made</strong> (its status is <em>Not revised</em>) it is <strong>Not visited</strong>: nothing was done at it. If it <strong>left no camera</strong>, its state is <strong>No camera</strong>: no camera is out and nothing is waited for. A Desinstallation takes the camera away, a Stolen visit finds it gone and an Archive gives the site up; the visit before them, the one that left that camera, is the one that becomes <strong>Collected</strong> (its card was collected) or <strong>Stolen</strong> (its camera was found stolen).</li>
+<li><strong>When a later visit to the site</strong> collects the card, or finds the camera stolen, the <strong>Deployed</strong> visit is closed: <strong>Collected</strong> if its card was collected, <strong>Stolen</strong> if the camera was found stolen — there are no images to import. While neither happens it stays <em>Deployed</em>. A Revision or a Desinstallation collects the card, and a Stolen visit finds the camera stolen: each closes the <em>Deployed</em> visit before it.</li>
+</ol>
+<p>The table sums up each state and what it means.</p>
+<div class="states">
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>What it says</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Planned</strong></td>
+<td>The visit is not made yet: a location with no visit in a revision that has them.</td>
+</tr>
+<tr>
+<td><strong>Deployed</strong></td>
+<td>It left a camera that is still out: its card has not been collected.</td>
+</tr>
+<tr>
+<td><strong>Collected</strong></td>
+<td>A later visit collected the card it left.</td>
+</tr>
+<tr>
+<td><strong>Stolen</strong></td>
+<td>The camera it left was stolen: its deployment is closed with no images, and there is nothing to create.</td>
+</tr>
+<tr>
+<td><strong>Not visited</strong></td>
+<td>The visit could not be made.</td>
+</tr>
+<tr>
+<td><strong>No camera</strong></td>
+<td>It left no camera: it took it away (Desinstallation), found it stolen (Stolen) or gave the site up (Archive). Nothing is waited for.</td>
+</tr>
+<tr>
+<td><strong>Unknown</strong></td>
+<td>A revision of a site of which nothing is known: no visit of that site is kept to it.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Whether the images of a visit are stored is another thing: they are once its deployment is made.</p>
+<h4 id="the-actions-of-a-visit">The actions of a visit<a class="headerlink" href="#the-actions-of-a-visit" title="Permanent link">&para;</a></h4>
+<p>The <strong>actions that can be done during a visit</strong> depend on <strong>what the visit before it left at the site</strong> — the last one made there, or the one before it if that was not visited. The diagram below details the relationship between the <strong>state the visit before had</strong> and the <strong>new state it takes</strong> (<em>Deployed → Collected</em>), the <strong>actions done in this visit</strong> — the ones that cause that change in the visit before —, the <strong>state this visit is left in</strong>, and the <strong>changes it produces in other entities</strong>: the cameras, the SD cards and the site.</p>
+<p><img alt="The actions of a visit, by the state of the visit before it: with no visit before, an Installation or no visit; after a Deployed visit that becomes Collected, a Revision, a replacement, a Desinstallation or a Desinstallation and an Archive; after one that becomes Stolen, a Stolen, a Stolen and an Installation or a Stolen and an Archive; after a visit that left no camera, an Installation, an Archive or no visit" src="../img/visit-actions.svg" /></p>
+<ul>
+<li><strong>No visit before</strong> the site, or one that left <strong>no camera</strong> (a Desinstallation, a Stolen visit or an Archive): there is no camera to look at, so the visit can only put one up — an <strong>Installation</strong>, which leaves it <strong>Deployed</strong> —, give the site up (<strong>Archive</strong>, which leaves it <strong>No camera</strong>) or not be made. The first visit to a site is always an Installation.</li>
+<li><strong>A Deployed visit</strong> — a camera is out — is closed by the visit after it: <strong>Collected</strong> when it collects its card (a <strong>Revision</strong> or a <strong>Desinstallation</strong>) and <strong>Stolen</strong> when it finds the camera gone (<strong>Stolen</strong>). That visit is left <strong>Deployed</strong> if it puts a camera up (a Revision, a replacement, or a Stolen visit and an Installation) and <strong>No camera</strong> if it does not.</li>
+<li><strong>No camera</strong> is a <strong>final</strong> state: nothing waits for that visit, so it never changes to another one.</li>
+<li><strong>Not visited</strong> changes nothing: the camera is where it was, and the next visit is of the visit before.</li>
+<li><strong>After an Archive</strong> the site is closed: no visit follows.</li>
+<li><strong>The site, the camera and the card.</strong> An <strong>Installation</strong> moves the site, the camera and the card it leaves from <strong>ready</strong> to <strong>active</strong>. What a visit takes away — the camera it removes, the card it collects — is <strong>ready</strong> again, and so is the site when it is left with no camera. A camera found stolen is <strong>archived</strong> with its card, and an Archive archives the site: an archived one is never changed. See <a href="#23-locations">Locations</a>, <a href="#24-cameras">Cameras</a> and <a href="#25-sd-cards">SD cards</a>.</li>
+</ul>
+<p>The following table sums up each action, what it is and what it asks.</p>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>What it is</th>
+<th>What it asks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Installation</strong></td>
+<td>A camera is put up at the site and an SD card is left in it. The first visit to a site is always an Installation.</td>
+<td>The camera, the card left, and how it is set up: height or depth, tilt, heading, delay and whether bait is used.</td>
+</tr>
+<tr>
+<td><strong>Revision</strong></td>
+<td>The camera is looked at: its card is collected and another one may be left.</td>
+<td>The camera and the images on the card collected (not when the card was full). The card left is optional.</td>
+</tr>
+<tr>
+<td><strong>Desinstallation</strong></td>
+<td>The camera is taken away, with its card.</td>
+<td>The camera and the images collected.</td>
+</tr>
+<tr>
+<td><strong>Stolen</strong></td>
+<td>The camera is found stolen, and its card with it: there will be no images.</td>
+<td>The camera.</td>
+</tr>
+<tr>
+<td><strong>Archive</strong></td>
+<td>The location is given up: no visit is kept to it afterwards. The camera that is out is taken away in the same visit (a Desinstallation, or a Stolen camera), and none is put up.</td>
+<td>Nothing else.</td>
+</tr>
+</tbody>
+</table>
+<p>A visit can do several things at once: <em>Revision + Desinstallation + Installation</em> (the camera is looked at, taken away and another put up: a replacement), <em>Revision + Desinstallation</em>, <em>Stolen + Installation</em> (stolen and replaced) or <em>Stolen + Archive</em> (stolen and the site given up). A visit that <strong>could not be made</strong> — the status <em>Not revised</em> — has no action: nothing was done at it.</p>
+<h4 id="what-a-visit-records">What a visit records<a class="headerlink" href="#what-a-visit-records" title="Permanent link">&para;</a></h4>
+<p>Every visit — the one typed in the form and each row of a file alike — is <strong>checked before it is kept</strong>: a visit that does not pass is not kept, and the app says which field is wrong. It checks <strong>each field on its own</strong> (its kind, its range, the values it may take) and a few of them <strong>together</strong>.</p>
+<p>Depending on the actions done during a visit, some of the fields of a visit <strong>must be filled in</strong>: an Installation asks for the camera, the card it leaves and how the camera is set up; a Revision or a Desinstallation, for the camera and the images collected; a Stolen visit, for the camera… The table of the actions above says what each one asks. Nothing is asked of a visit that could not be made.</p>
+<p><strong>What the form asks of a visit by hand</strong>, by what is done in it — <em>required</em> is what has to be filled in and <em>not asked</em> what the visit does not need; the rest is optional:</p>
+<table>
+<thead>
+<tr>
+<th>What is done</th>
+<th>Required</th>
+<th>Not asked</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Installation</strong></td>
+<td>The camera and how it is set up (height or depth, delay, tilt, heading, bait use), the card left, the <strong>calibration</strong></td>
+<td>The batteries, the date and time of the camera, the state of the camera, the state of the card, the images</td>
+</tr>
+<tr>
+<td><strong>Revision</strong></td>
+<td>The <strong>state of the camera</strong> (never <em>Stolen</em>), the <strong>batteries</strong>, the <strong>state of the card</strong>, the <strong>images collected</strong> — not when the card is <em>full</em>: they are not counted —, the <strong>date and time of the camera</strong>, the <strong>calibration</strong>, the <strong>card left</strong></td>
+<td>The camera itself: it is the one that was there, and the visit before says it — it is not filled in again, nor kept</td>
+</tr>
+<tr>
+<td><strong>Revision + Desinstallation</strong> (and <strong>Archive</strong>)</td>
+<td>The <strong>images collected</strong> — not when the card is <em>full</em> —, the <strong>state of the camera</strong>, the <strong>batteries</strong>, the <strong>state of the card</strong>, the <strong>date and time of the camera</strong></td>
+<td>The card left (it goes with the camera), the calibration, and everything about putting a camera up: its set-up</td>
+</tr>
+<tr>
+<td><strong>Revision + Desinstallation + Installation</strong> (a replacement)</td>
+<td>What a Revision + Desinstallation asks, and the <strong>new camera</strong> with its set-up, its card and the calibration</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>Stolen</strong> (and <strong>Archive</strong>)</td>
+<td>Nothing but who, when and the site, as in every visit: the action says it all — the camera is the one that was there, and its state is <em>Stolen</em> —</td>
+<td>Everything else: nothing of the camera, the card or the site, and of the grouping and notes only the <strong>comment</strong>, which is optional</td>
+</tr>
+<tr>
+<td><strong>Stolen + Installation</strong></td>
+<td>The new camera, its set-up, the card left and the calibration</td>
+<td>The images, the states and the batteries</td>
+</tr>
+<tr>
+<td><strong>Archive</strong> alone, or a visit that could not be made</td>
+<td>Nothing</td>
+<td>Everything</td>
+</tr>
+</tbody>
+</table>
+<p>A Revision, a Desinstallation or a Stolen visit does not say which camera it is of: it is the one at the site, which the visit that put it up says. With the card full — <em>Card full</em> — the images are not counted, and their number cannot be given: it is not asked. A Desinstallation does not come alone: it goes with a Revision. A CSV file is checked by the server, which asks less than the form: the camera and the card left, and the images of a revision.</p>
+<p>The following table sums up what a visit records and what is validated in each field.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Fields</th>
+<th>What is validated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Who and where</strong></td>
+<td><code>location_id</code>, <code>session</code>, <code>trappers</code>, <code>setup_by</code></td>
+<td>The site is a location id (1 to 100 characters); the revision is written <code>R</code> and its number (<code>R0003</code>); who went and who set the camera up are text (who went is then looked for in the settings: see below).</td>
+</tr>
+<tr>
+<td><strong>When</strong></td>
+<td><code>date</code>, <code>time</code>, <code>when</code></td>
+<td>The day and the time have to be a real date and a real time, as the clock of the location says them. <code>when</code> is the instant in UTC (ISO 8601, with a <code>Z</code>): it is worked out from them when it is left out.</td>
+</tr>
+<tr>
+<td><strong>What was done</strong></td>
+<td><code>actions</code></td>
+<td>Any of <em>Installation</em>, <em>Revision</em>, <em>Desinstallation</em>, <em>Stolen</em> and <em>Archive</em>, each one once. Only a visit that could not be made (its status is <em>Not revised</em>) has none.</td>
+</tr>
+<tr>
+<td><strong>The SD card</strong></td>
+<td><code>sd</code>, <code>num_photos</code>, <code>card_status</code></td>
+<td>The number of images counted is a whole number, zero or more. The state of the card (<code>card_status</code>) is <em>OK</em> or <em>CardFull</em>. With the card full its images are <strong>not counted</strong>, and their number <strong>cannot be given</strong>: a visit that says both is refused.</td>
+</tr>
+<tr>
+<td><strong>The camera</strong></td>
+<td><code>camera_id</code>, <code>camera_model</code>, <code>camera_interval</code>, <code>camera_height</code>, <code>camera_depth</code>, <code>camera_tilt</code>, <code>camera_heading</code>, <code>detection_distance</code>, <code>bait_use</code>, <code>feature_type</code>, <code>habitat</code>, <code>camera_status</code>, <code>battery_status</code>, <code>date_time_ok</code>, <code>timestamp_issues</code>, <code>calibration</code></td>
+<td>The state of the batteries (<code>battery_status</code>) is <em>OK</em> or <em>NoBatteries</em> (there were none). A CSV that has one column for both, <code>card_batteries_ok</code> (<em>OK</em>, <em>CarFull</em>, <em>NoBatteries</em>, <em>CarFullNoBatteries</em>, or <em>SinPilas</em>), is read as the two. The status of the camera (<code>camera_status</code>; a CSV may call its column <em>Status of the camera</em> or <em>status</em>) is one of <em>OK</em>, <em>Altered</em> (moved or changed), <em>Stolen</em>, <em>Not revised</em> (the visit could not be made), and, from the field form, <em>New site</em> and <em>Inactive site</em>. The interval, the height, the depth and the detection distance are zero or more; the tilt is between -90 and 90 degrees and the heading between 0 and 360; the bait use and the calibration are yes or no; the feature type is one of the values of Camtrap DP.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Which camera</strong> (#231). A visit says only <strong>which camera</strong> it was: it is kept pointing to the record of the camera in the research project — by its id, so renaming it changes nothing —, and is told by its <strong>label</strong>. What the camera is — its make, model and serial number — is the record's: the deployment a visit leaves gets them copied, the serial number as <code>cameraID</code> and <em>make-model</em> as <code>cameraModel</code>. A file names the camera by its label (<code>camera</code>, or the <em>Camera name</em> of the form of Epicollect5), or by its serial number when it gives only that; its make, model and serial number (<code>camera_make</code>, <code>camera_model</code>, <code>camera_serial</code>) create the camera, or complete what its record lacks — a record is never overwritten, and a serial number or make that differs is said. A camera with no record keeps the model the visit wrote, until it has one.
+| <strong>The site and the notes</strong> | <code>latitude</code>, <code>longitude</code>, <code>deployment_groups</code>, <code>tags</code>, <code>comments</code> | The latitude is between -90 and 90 and the longitude between -180 and 180 (WGS84 decimal degrees). The groups, the tags and the notes are free text. |</p>
+<p>Two things are checked on the <strong>whole visit</strong>, with several fields together:</p>
+<ul>
+<li><strong>A visit does something.</strong> It has at least one action: only a visit that could not be made (<em>Not revised</em>) has none.</li>
+<li><strong>Height or depth, not both.</strong> A camera is set up at a height or at a depth: <code>camera_height</code> and <code>camera_depth</code> are mutually exclusive.</li>
+</ul>
+<p>Some things are not typed: the app fills them in. The <strong>state</strong> of the visit (<em>Planned</em>, <em>Deployed</em>, <em>Collected</em>, <em>Stolen</em>, <em>Not visited</em>, <em>No camera</em> or <em>Unknown</em>, as above); the <strong>deployment</strong> the visit closed, once its images are imported; the <strong>instant</strong> of the visit in UTC; and <strong>when the visit was registered and when it was last changed</strong>. A visit that is saved again with nothing changed keeps both dates; an edit, or a later visit that closes it, changes the second. The cameras and the SD cards keep the same two dates.</p>
+<p><strong>A visit remembers which location, camera, SD card and trappers it is of</strong>, not only what they are called. So <strong>a name can be corrected</strong>: rename an SD card or a trapper and every visit that points to it says the new name, with no visit rewritten. What a visit says that the research project does not have (a card nobody registered) is kept as it was said, and is linked when it is registered.</p>
+<h4 id="what-a-visit-is-checked-against">What a visit is checked against<a class="headerlink" href="#what-a-visit-is-checked-against" title="Permanent link">&para;</a></h4>
+<p>First a visit is looked at <strong>alone</strong>. But the values entered in a revision can also be <strong>validated against other visits</strong>: those of the <strong>same revision</strong> and those of <strong>other revisions</strong>. A camera cannot be put up where it already is, a card cannot be in two cameras, a visit cannot be before the one it follows… — that is only known by looking at what was done before. The app does it with the visits kept <strong>before the date and the time of the visit</strong> — not only with the revision before it —, and again with those after it when a visit is edited.</p>
+<p>The rules are the same <strong>by hand and from a file</strong>: a visit that breaks one is refused, and it says why; what only <em>looks odd</em> is kept, with a warning. They are of five kinds.</p>
+<p><strong>When the visit was — the revisions</strong></p>
+<ul>
+<li>A site has <strong>one visit in a revision</strong>, whatever the day, and never two at the same day and time.</li>
+<li>A visit is <strong>after the last one to its site</strong>.</li>
+<li>The revisions are <strong>in order</strong>: every visit of a revision is after all those of the revisions before it and before all those of the revisions after it, whichever the site.</li>
+<li>A revision <strong>starts when the one before is finished</strong>: every location that is not archived has its visit in it. When the next revision is started, the sites with no visit are marked as <em>Not visited</em>. A revision that is finished is <em>closed</em>: nothing new is added to it.</li>
+</ul>
+<p><strong>What the site is</strong></p>
+<ul>
+<li>The site has to be a <strong>location of the research project</strong>. If it is not, the app tells a really new site from a misnamed one: it shows the nearest location and the ids that are one character apart.</li>
+<li>The <strong>first visit</strong> to a site can only be an <strong>Installation</strong>: it puts the camera up.</li>
+<li>An <strong>archived</strong> location has no visits after the day it was archived. The visit that archives it (<em>Archive</em>) puts no camera up, and takes the one that is out away (<em>Desinstallation</em>) or finds it stolen (<em>Stolen</em>).</li>
+</ul>
+<p><strong>Where the camera is</strong></p>
+<p>A camera is at a site from the visit that puts it up (an Installation, or a Revision that leaves it out again) until a visit takes it away or finds it stolen. So:</p>
+<ul>
+<li>A <strong>Revision</strong>, a <strong>Desinstallation</strong> or a <strong>Stolen</strong> visit is of <strong>the camera that is at the site</strong>. If it was replaced, the visit adds a Desinstallation and an Installation.</li>
+<li>A site has <strong>one camera at a time</strong>: another is not put up where one is, until it is taken away (a Desinstallation, or a Stolen visit).</li>
+<li>Where the camera was taken away or found stolen, the site has <strong>none</strong>: there is nothing to look at, to take away or to find stolen. Only an <strong>Installation</strong>, an <strong>Archive</strong> or a <strong>visit that is not made</strong> can follow.</li>
+<li>A camera is <strong>not put up where it already is</strong>, nor while it is at <strong>another site</strong>: it has to be uninstalled there first. At the <strong>same instant</strong>, what is taken away is taken away first: a camera taken from one site and put up at another at the same minute — as the field form often has it — is accepted, whatever the order of the rows.</li>
+</ul>
+<p><strong>Where the SD card is</strong></p>
+<p>A card is in a camera from the visit that leaves it until a visit collects it. So the card a visit leaves cannot be <strong>archived</strong>, nor be <strong>in the camera of another site</strong> (it has to be collected first), nor have been <strong>collected in the same revision</strong>. It can be <strong>the one the same visit collects</strong> — the card was empty, or it was downloaded in the field and put back —, but that is asked: a file says it among its warnings, with the row, and the form under the card.</p>
+<p><strong>What exists</strong></p>
+<p>The camera, the SD card and who went have to <strong>exist</strong> in the research project and in the settings, unless the import is asked to create the camera or the card.</p>
+<p>What the app only <strong>questions</strong> — it asks the one who knows the field, it does not refuse the visit — is: a Revision with no images (no deployment comes out of it); an Installation while the card left before was not collected (no Revision or Desinstallation closed that deployment); a camera or a card at two sites in the same revision; a visit whose time is not after the one of an earlier revision; and a jump in the numbers of the revisions (a trip is missing).</p>
+<p><strong>What cannot be known cannot be checked.</strong> An <em>unknown</em> visit — a revision of a site of which nothing is known — has no camera, no card and no day, so nothing is checked against it. And what was left at a site before an unknown revision cannot be trusted after it: the camera or the card may have been moved in it. That is why the first visit to a site after an unknown revision may be any, and a file is only excused this: what depends on a revision that nobody knows.</p>
+<h3 id="27-deployments-and-collections">2.7 Deployments and collections<a class="headerlink" href="#27-deployments-and-collections" title="Permanent link">&para;</a></h3>
+<p>A <strong>deployment</strong> is the set of images taken by one camera, at one <strong>location</strong> (see <a href="#23-locations">Locations</a>), between two <strong>consecutive visits</strong> to it: the one that <strong>left</strong> the camera and its card, and the next one that <strong>collected</strong> the card. Between them the camera was set up under specific configuration conditions (height, tilt, delay between triggers…). A deployment whose camera is still out, because the card has not been collected, is <em>open</em>; when the card is collected, it is <em>closed</em> and its images can be imported. The deployment of a camera that was stolen has no images.</p>
+<p><img alt="A deployment: the images taken by one camera at one location between the visit that left it and the next one, which collected the card; open, closed or with no images if the camera was stolen" src="../img/deployment.svg" /></p>
+<p>A deployment is always in one of three <strong>states</strong>:</p>
+<div class="states">
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Open</strong></td>
+<td>The camera is <strong>still out</strong>: the visit that left it has no later visit to the site yet, so its card has not been collected.</td>
+</tr>
+<tr>
+<td><strong>Closed</strong></td>
+<td>The card is <strong>collected</strong>: the images are all there and can be imported. It is <strong>final</strong>.</td>
+</tr>
+<tr>
+<td><strong>Camera stolen</strong></td>
+<td>The camera was <strong>found stolen</strong>: the deployment is closed and has <strong>no images</strong>. It is <strong>final</strong>.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The following diagram shows the <strong>transitions allowed</strong> between the states. A deployment is <strong>open</strong> from the visit that leaves the camera, and the <strong>next visit to the site</strong> closes it, by what it finds there.</p>
+<p><img alt="The life of a deployment: open while the card is to be collected; closed when the next visit collects it, or closed with no images when it finds the camera stolen" src="../img/deployment-states.svg" /></p>
+<p>A visit that <strong>collects</strong> the card (a Revision, or a Desinstallation) closes the deployment and its images can be imported. A <strong>Stolen</strong> visit also closes it, but there are no images to import. Nothing in the settings changes the state of a deployment: only the visits do.</p>
+<p>All the deployments of a revision form a <strong>collection</strong>. There is a parallel between the two: a <strong>revision</strong> is a set of <strong>visits</strong>, one to each location, and a <strong>collection</strong> is the set of <strong>deployments</strong> that come out of them. They are not the same: the revision is the field work, what was done at the locations, and the collection is the images that it gave. A deployment belongs to the revision of the visit that <strong>left</strong> the camera — the deployment from the visits of <code>R0001</code> to the visits of <code>R0002</code> is of <code>R0001</code>. <img alt="A collection: all the deployments of a revision, one for each site, closed when the next visit has collected the card and open while it has not" src="../img/collection.svg" /></p>
+<h3 id="28-uploads">2.8 Uploads<a class="headerlink" href="#28-uploads" title="Permanent link">&para;</a></h3>
+<p>A <strong>collection</strong> is kept in your computer. To share it, its deployments are <strong>uploaded</strong> — their images and their metadata — to a camera-trap portal. The one the app uploads to is <a href="https://gitlab.com/trapper-project/trapper">TRAPPER</a>; the settings have a place for others, to come.</p>
+<p>For each deployment the upload creates its <strong>location</strong> and the <strong>deployment</strong> in the portal if they are not there, packs the images and uploads them, and tells the portal to process them into a <strong>collection</strong> — so a collection in the portal is the one of a revision here. The app remembers <strong>where and when</strong> each deployment was uploaded, to show which ones are still to be.</p>
+<p>Where a deployment has been uploaded is said <strong>for each portal</strong>, so a deployment is, for each one, in one of two <strong>states</strong>:</p>
+<div class="states">
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Not uploaded</strong></td>
+<td>The deployment is kept here and <strong>has not gone</strong> to that portal. Only a closed deployment with images, imported with the application, can be uploaded.</td>
+</tr>
+<tr>
+<td><strong>Uploaded</strong></td>
+<td>The deployment <strong>is in the portal</strong>: its images and its metadata went up, and the day it was uploaded is kept. It can be uploaded again, which only changes the day.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The following diagram shows the <strong>transitions allowed</strong> between the states. A deployment goes from <em>not uploaded</em> to <em>uploaded</em> <strong>when an upload ends well</strong>: the images are sent and the portal has processed them into its collection. A rehearsal (<em>dry run</em>), only preparing the files, or an upload that fails change nothing: the deployment stays <em>not uploaded</em>. The app does not take a deployment back to <em>not uploaded</em>.</p>
+<p><img alt="The life of a deployment as to an upload: not uploaded, and uploaded when an upload ends well" src="../img/upload.svg" /></p>
+<h2 id="3-the-folders-and-files-it-creates">3. The folders and files it creates<a class="headerlink" href="#3-the-folders-and-files-it-creates" title="Permanent link">&para;</a></h2>
+<p>As said before, the application runs locally and stores all the information it needs in a series of files and folders.</p>
+<h3 id="the-collections-folder">The collections folder<a class="headerlink" href="#the-collections-folder" title="Permanent link">&para;</a></h3>
+<p>Imported deployments are kept in your <strong>collections folder</strong> until they are uploaded — by default
+<code>Documents/camtrap-flow/collections</code> — or <code>Documents/wildintel-uploader</code>, the folder of the versions before Camtrap Flow, when it is there:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>collections/
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>└── DONA/                                   ← research project
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>    ├── research_project.json
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>    ├── locations.json                      ← its locations, with timezone and coordinates
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    ├── cameras.json, sd_cards.json         ← its cameras and its SD cards
+<a id="__codelineno-2-6" name="__codelineno-2-6" href="#__codelineno-2-6"></a>    ├── visits.json                         ← the visits kept
+<a id="__codelineno-2-7" name="__codelineno-2-7" href="#__codelineno-2-7"></a>    ├── unknown_visits.json                 ← the revisions of a site of which nothing is known
+<a id="__codelineno-2-8" name="__codelineno-2-8" href="#__codelineno-2-8"></a>    └── R0003/                              ← collection (one revision)
+<a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a>        ├── collection.json
+<a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a>        └── R0003-DONA_01/                  ← deployment
+<a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a>            ├── R0003-DONA_01__20240904_1.JPEG …    the images
+<a id="__codelineno-2-12" name="__codelineno-2-12" href="#__codelineno-2-12"></a>            ├── deployment.json             ← its details
+<a id="__codelineno-2-13" name="__codelineno-2-13" href="#__codelineno-2-13"></a>            ├── images.json                 ← what is known of each image
+<a id="__codelineno-2-14" name="__codelineno-2-14" href="#__codelineno-2-14"></a>            ├── preprocessing.json          ← what was done to each image
+<a id="__codelineno-2-15" name="__codelineno-2-15" href="#__codelineno-2-15"></a>            ├── seal.json                   ← what was checked, tied to the content
+<a id="__codelineno-2-16" name="__codelineno-2-16" href="#__codelineno-2-16"></a>            └── upload.json                 ← written once it has been uploaded
+</code></pre></div>
+<p>Your <strong>source folder is never touched</strong>: the images are copied, and the copy is what gets renamed,
+resized and tagged.</p>
+<div class="admonition warning">
+<p class="admonition-title">Copy the images off the camera's SD card first</p>
+<p>Point the app at a folder on your computer, not at the SD card. The app only <em>reads</em> the
+source folder, but working from the card is slow and risks losing files if it is removed
+half-way.</p>
+</div>
+<h3 id="the-rest-of-the-apps-folders">The rest of the app's folders<a class="headerlink" href="#the-rest-of-the-apps-folders" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Settings</td>
+<td><code>settings.toml</code> in the app's config folder: <code>~/.config/wildintel-uploader/</code> (Linux), <code>%APPDATA%\wildintel-uploader\</code> (Windows), <code>~/Library/Application Support/wildintel-uploader/</code> (macOS). More configs in <code>configs/</code> there.</td>
+</tr>
+<tr>
+<td>Log</td>
+<td><code>wildintel-uploader.log</code> in the log folder of the system: <code>~/.local/state/wildintel-uploader/log/</code> (Linux). Settings › General says where.</td>
+</tr>
+<tr>
+<td>Collections</td>
+<td><code>Documents/camtrap-flow/collections/</code> — <code>Documents/wildintel-uploader/collections/</code> when the folder of a version before is there — (or the <em>Data folder</em> or <em>Collections folder</em> of the settings).</td>
+</tr>
+<tr>
+<td>Packages to upload</td>
+<td><code>Documents/camtrap-flow/packages/</code>.</td>
+</tr>
+<tr>
+<td>Unfinished runs</td>
+<td><code>sessions/</code> in the state folder of the system: <code>~/.local/state/wildintel-uploader/sessions/</code> (Linux).</td>
+</tr>
+<tr>
+<td>Reports</td>
+<td><code>Documents/camtrap-flow/reports/</code> — one JSON file each.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="4-where-to-go-next">4. Where to go next<a class="headerlink" href="#4-where-to-go-next" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>If you want to…</th>
+<th>Read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Do everything — import, upload, repair, sync — with a guided interface</td>
+<td><a href="../user-manual-web/">User manual — web app</a></td>
+</tr>
+<tr>
+<td>Test the connection, change the settings, look up TRAPPER's ids or make a quick import from a terminal</td>
+<td><a href="../user-manual-cli/">User manual — command line</a></td>
+</tr>
+<tr>
+<td>Know what the application does, in detail</td>
+<td><a href="../features/">Features</a></td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 <a href="https://wildintel.eu/">WildINTEL</a>
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/wildintelproject" target="_blank" rel="noopener" title="WildINTEL on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+    
+    
+    
+    
+    <a href="https://wildintel.eu/" target="_blank" rel="noopener" title="WildINTEL website" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M351.9 280H161c2.9 64.5 17.2 123.9 37.5 167.4 11.4 24.5 23.7 41.8 35.1 52.4 11.2 10.5 18.9 12.2 22.9 12.2s11.7-1.7 22.9-12.2c11.4-10.6 23.7-28 35.1-52.4 20.3-43.5 34.6-102.9 37.5-167.4zm-191-48h190.9c-2.8-64.5-17.1-123.9-37.4-167.4-11.4-24.4-23.7-41.8-35.1-52.4C268.1 1.7 260.4 0 256.4 0s-11.7 1.7-22.9 12.2c-11.4 10.6-23.7 28-35.1 52.4-20.3 43.5-34.6 102.9-37.5 167.4m-48 0c3.5-85.6 25.6-165.1 57.9-217.3C78.7 47.3 10.9 131.2 1.5 232zM1.5 280c9.4 100.8 77.2 184.7 169.3 217.3-32.3-52.2-54.4-131.7-57.9-217.3zm398.4 0c-3.5 85.6-25.6 165.1-57.9 217.3 92.1-32.7 159.9-116.5 169.3-217.3zm111.4-48C501.9 131.2 434.1 47.3 342 14.7c32.3 52.2 54.4 131.7 57.9 217.3z"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+        <script src="../javascripts/termynal.js"></script>
+      
+        <script src="../javascripts/termynal-setup.js"></script>
+      
+    
+  </body>
+</html>
