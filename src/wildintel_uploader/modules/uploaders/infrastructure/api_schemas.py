@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from wildintel_uploader.shared.answers import Answer
+from wildintel_uploader.shared.answers import ExactAnswer
 
 from typing import Literal, Optional
 
@@ -223,64 +223,139 @@ class UploadReportRequest(BaseModel):
     items: list[dict]
 
 
-# ── what the routes answer (#248) ──
+# ── what the routes answer (#248, #251) ──
 
 
-class CollectionNamesAnswer(Answer):
+class CollectionOfDeployments(ExactAnswer):
+    """A collection and the deployments TRAPPER holds in it.
+
+    Attributes:
+        name: The collection.
+        deployments: Their ids, sorted.
+    """
+    name: str
+    deployments: list[str]
+
+
+class CollectionNamesAnswer(ExactAnswer):
     """What POST /api/sync/collection-names answers.
 
     Attributes:
-        results: What is listed.
+        results: The collections the deployments of the research project make, with their deployments.
     """
-    results: list[Any] | None = None
+    results: list[CollectionOfDeployments]
 
 
-class CheckAccessAnswer(Answer):
+class Check(ExactAnswer):
+    """One thing checked before an upload.
+
+    Attributes:
+        check: What: ``research_project``, ``collection``, ``classification_project``…
+        ok: Whether it passed.
+        message: What it found.
+        found: For the collection: whether TRAPPER already has it; absent for the rest.
+    """
+    check: str
+    ok: bool
+    message: str
+    found: bool | None = None
+
+
+class CheckAccessAnswer(ExactAnswer):
     """What POST /api/upload/check-access answers.
 
     Attributes:
-        checks: ``[{"check", "ok", "message", "found"?}]``.
+        checks: Each thing checked.
     """
-    checks: list[Any] | None = None
+    checks: list[Check]
 
 
-class CheckSelectionAnswer(Answer):
+class CheckSelectionAnswer(ExactAnswer):
     """What POST /api/upload/check-selection answers.
 
     Attributes:
-        checks: ``[{"check", "ok", "message", "found"?}]``.
+        checks: Each thing checked.
     """
-    checks: list[Any] | None = None
+    checks: list[Check]
 
 
-class UploadClassificationProjectsAnswer(Answer):
+class ClassificationProject(ExactAnswer):
+    """A classification project of a research project.
+
+    Attributes:
+        pk: Its id in TRAPPER.
+        name: Its name.
+        is_active: Whether it is active.
+    """
+    pk: int
+    name: str
+    is_active: bool
+
+
+class UploadClassificationProjectsAnswer(ExactAnswer):
     """What POST /api/upload/classification-projects answers.
 
     Attributes:
-        results: What is listed.
+        results: The classification projects of the research project, by name.
     """
-    results: list[Any] | None = None
+    results: list[ClassificationProject]
 
 
-class CollectionsAnswer(Answer):
+class DeploymentToUpload(ExactAnswer):
+    """A deployment of a local collection.
+
+    Attributes:
+        deployment_id: Its id.
+        location_id: Its location.
+        start_date: When it started.
+        end_date: When it ended.
+        images: How many images it has.
+        bytes: Their size.
+        preprocessed: Whether its images were preprocessed.
+        uploaded_at: When it was uploaded, or None if it was not.
+    """
+    deployment_id: str
+    location_id: str | None
+    start_date: str | None
+    end_date: str | None
+    images: int
+    bytes: int
+    preprocessed: bool
+    uploaded_at: str | None
+
+
+class LocalCollection(ExactAnswer):
+    """A collection of the folder of the research project.
+
+    Attributes:
+        name: Its name.
+        path: Its folder.
+        deployments: Its deployments.
+    """
+    name: str
+    path: str
+    deployments: list[DeploymentToUpload]
+
+
+class CollectionsAnswer(ExactAnswer):
     """What POST /api/upload/collections answers.
 
     Attributes:
-        results: What is listed.
+        results: The collections of the research project, with their deployments.
     """
-    results: list[Any] | None = None
+    results: list[LocalCollection]
 
 
-class SaveUploadReportAnswer(Answer):
+class SaveUploadReportAnswer(ExactAnswer):
     """What POST /api/upload/report answers.
 
     Attributes:
         report_id: The id of the report, or None.
     """
-    report_id: str | None = None
+    report_id: str | None
 
 
-class TrapperDefaults(Answer):
+class TrapperDefaults(ExactAnswer):
     """The account of TRAPPER kept in the settings — the password only said to be there.
 
     Attributes:
@@ -288,26 +363,26 @@ class TrapperDefaults(Answer):
         user_name: Its user.
         has_password: Whether a password is saved — never the password.
     """
-    base_url: str | None = None
-    user_name: str | None = None
-    has_password: bool | None = None
+    base_url: str | None
+    user_name: str | None
+    has_password: bool
 
 
-class TrapperConnection(Answer):
+class TrapperConnection(ExactAnswer):
     """Whether an account works.
 
     Attributes:
         ok: Whether it does.
         research_projects_count: How many research projects it sees.
     """
-    ok: bool | None = None
-    research_projects_count: int | None = None
+    ok: bool
+    research_projects_count: int
 
 
-class TrapperResults(Answer):
+class TrapperResults(ExactAnswer):
     """What TRAPPER lists — its research projects, classification projects, locations or deployments —, each as TRAPPER says it.
 
     Attributes:
         results: What is listed.
     """
-    results: list[dict[str, Any]] | None = None
+    results: list[dict[str, Any]]
