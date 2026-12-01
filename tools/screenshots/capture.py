@@ -141,7 +141,7 @@ def utils(page: Page) -> None:
 
 SETTINGS_SECTIONS = {
     "general": "General", "trapper": "Uploader", "epicollect": "Visit sources", "validation": "Validation",
-    "postvalidation": "Postvalidation", "preprocessing": "Preprocessing", "entities": "Entities", "config": "Config",
+    "postvalidation": "Postvalidation", "preprocessing": "Processing", "entities": "Entities", "config": "Config",
 }
 
 
@@ -153,7 +153,7 @@ def _settings_shot(key: str, label: str) -> None:
         page.get_by_role("navigation", name="Settings sections").get_by_text(label, exact=True).click()
         expect(page.get_by_role("alert")).to_have_count(0)
         if key == "epicollect":
-            page.get_by_role("tab", name="Epicollect", exact=True).click()
+            page.get_by_role("tab", name="Epicollect5 connection", exact=True).click()
         save(page, f"settings-{key}")
 
 
@@ -341,14 +341,14 @@ def to_checks(page: Page) -> None:
 def step_checks(page: Page) -> None:
     to_checks(page)
     button(page, "Run checks").click()
-    expect(page.get_by_text("Every check passed.")).to_be_visible()
+    expect(button(page, "Run again")).to_be_visible()   # the results are shown: cards and a table, and Run again
     save(page, "step-checks")
 
 
 def to_preprocessing(page: Page) -> None:
     to_checks(page)
     button(page, "Run checks").click()
-    expect(page.get_by_text("Every check passed.")).to_be_visible()
+    expect(button(page, "Run again")).to_be_visible()   # the results are shown: cards and a table, and Run again
     button(page, "Continue").last.click()
     expect(heading(page, "Prepare and save")).to_be_visible()
 
@@ -398,8 +398,8 @@ def to_session_folders(page: Page) -> None:
 @shot("session-folders")
 def session_folders(page: Page) -> None:
     to_session_folders(page)
-    page.get_by_label("SD card of DONA_01").select_option("A13")
-    page.get_by_label("SD card of DONA_02").select_option("B2")
+    choose(page, "sd-of-DONA_01", "A13")   # a list with a filter, as the visit of each folder
+    choose(page, "sd-of-DONA_02", "B2")
     save(page, "session-folders", top=heading(page, "Revision folder"))
 
 
@@ -407,7 +407,7 @@ def to_session_dates(page: Page) -> None:
     to_session_folders(page)
     button(page, "Continue to the checks").click()
     button(page, "Run checks").click()
-    expect(page.get_by_role("link", name="Download report")).to_be_visible()
+    expect(button(page, "Download full report")).to_be_visible()   # a button with its icon since 748ac0d6
     button(page, "Continue with 3 folders", exact=False).click()
     expect(heading(page, "When was it collected?")).to_be_visible()
 
