@@ -8,7 +8,7 @@ from typing import Any, cast
 
 from wildintel_uploader.modules.visits.domain import rules as visit_rules, wall_clock as visit_time
 from wildintel_uploader.shared import identity, ids
-from wildintel_uploader.modules.visits.domain.shapes import Camera, ClosedVisit, Location, SdCard, Trapper, UnknownVisit, Visit
+from wildintel_uploader.modules.visits.domain.shapes import Camera, Location, SdCard, Trapper, UnknownVisit, Visit
 
 
 class Refs:
@@ -193,24 +193,6 @@ def with_the_camera_there(visits: list[Visit]) -> list[Visit]:
         if visit_rules.leaves_camera(v) and v.get("camera_id"):
             there[site] = (str(v["camera_id"]), v.get("camera_model"))
     return out
-
-
-def closed(visits: list[Visit]) -> list[ClosedVisit]:
-    """The visits that left a camera (an Installation or a Revision) whose card a later visit collected, and that have no deployment linked yet,
-    newest first: {"visit", "end"} — the visit that left the camera and the next one at the same location, which collected the card. `visits` are
-    told."""
-    by_location: dict[str, list[Visit]] = {}
-    for visit in visits:
-        by_location.setdefault(str(visit.get("location_id", "")).lower(), []).append(visit)
-    out: list[ClosedVisit] = []
-    for group in by_location.values():
-        group.sort(key=lambda v: (str(v.get("date")), str(v.get("time"))))
-        for start, end in zip(group, group[1:]):
-            if start.get("deployment_id") or not visit_rules.closes_collection(end):
-                continue
-            if {"Installation", "Revision"} & set(start.get("actions") or []):
-                out.append({"visit": start, "end": end})
-    return sorted(out, key=lambda c: (str(c["visit"].get("date")), str(c["visit"].get("time"))), reverse=True)
 
 
 def unknown_told(stored: list[UnknownVisit], locations: list[Location]) -> list[UnknownVisit]:

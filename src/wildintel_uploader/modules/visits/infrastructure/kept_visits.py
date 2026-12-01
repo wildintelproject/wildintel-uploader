@@ -11,7 +11,7 @@ from typing import cast
 
 from wildintel_uploader.modules.catalog.domain.ports import CatalogService
 from wildintel_uploader.modules.visits.infrastructure import catalog_view as view
-from wildintel_uploader.modules.visits.domain import references as refs_of
+from wildintel_uploader.modules.visits.domain import deployments as visit_deployments, references as refs_of
 from wildintel_uploader.modules.visits.domain.references import Refs
 from wildintel_uploader.shared import audit, storage
 from wildintel_uploader.modules.visits.domain.shapes import Camera, ClosedVisit, Location, SdCard, Trapper, UnknownVisit, Visit
@@ -132,7 +132,7 @@ class KeptVisits:
         return changed
 
     def closed(self, project: str) -> builtins.list[ClosedVisit]:
-        return refs_of.closed(self.list(project))
+        return visit_deployments.closed(self.list(project))
 
     def link(self, project: str, location_id: str, date: str, time: str, deployment_id: str) -> Visit:
         """Records on a visit (found by its location, ignoring case, day and time) the deployment it closed.

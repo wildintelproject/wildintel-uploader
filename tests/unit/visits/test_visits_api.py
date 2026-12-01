@@ -354,6 +354,22 @@ def test_a_visit_that_left_a_camera_is_closed_once_a_later_visit_collects_its_ca
     assert [(c["visit"]["location_id"], c["visit"]["date"], c["end"]["date"]) for c in closed] == [("DONA_01", "2026-08-05", "2026-10-02"), ("DONA_01", "2026-06-10", "2026-08-05")]
 
 
+def test_a_card_left_before_a_revision_not_visited_is_closed_by_the_next_visit_made(tmp_path: Path):
+    # #263 (found by Simone Santoro, #264): R0040 left the card, R0041 could not go (Not revised), R0042 collected it — the deployment is R0041-DONA_01,
+    # and its visits are offered to import, named so
+    with _in(tmp_path):
+        _save_all([
+            _visit("2026-06-01", ["Revision"], session="R0040", num_photos=900),
+            _visit("2026-07-10", [], session="R0041", camera_status="Not revised"),
+            _visit("2026-09-01", ["Revision"], session="R0042", num_photos=1200),
+        ])
+        closed = _closed()
+        found = _client().post("/api/visits/deployments", json={"research_project_id": "DONA"}).json()["results"]
+
+    assert [(c["visit"]["session"], c["end"]["session"], c["deployment_id"], c["collection"]) for c in closed] == [("R0040", "R0042", "R0041-DONA_01", "R0041")]
+    assert any(d["deployment_id"] == "R0041-DONA_01" and d["start"].startswith("2026-06-01") for d in found)
+
+
 def test_the_closed_visits_come_with_the_timezone_of_their_location(tmp_path: Path):
     with _in(tmp_path):
         _save_all([_visit("2026-06-10", ["Installation"]), _visit("2026-08-05", ["Revision"], num_photos=1620)])

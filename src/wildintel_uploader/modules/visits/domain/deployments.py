@@ -18,7 +18,7 @@ import re
 
 from wildintel_uploader.modules.visits.domain import rules as visit_rules
 from wildintel_uploader.modules.visits.domain.rules import closes_collection
-from wildintel_uploader.modules.visits.domain.shapes import Location, UnknownVisit, Visit
+from wildintel_uploader.modules.visits.domain.shapes import ClosedVisit, Location, UnknownVisit, Visit
 
 
 # The details of a visit that are Camtrap DP's: the field of the visit, how Camtrap DP names it, and what kind of value it is.
@@ -206,6 +206,19 @@ def deployments(visits: list[Visit], keep_seconds: bool = True) -> list[dict]:
             out.append(_deployment(last_session - 1 if number < last_session else last_session, last, None, keep_seconds))
     return sorted(out, key=lambda d: (d["collection"], d["site"].lower()))
 
+
+
+def closed(visits: list[Visit]) -> list[ClosedVisit]:
+    """The deployments the visits closed that are still to be imported, newest first: {"visit", "end", "deployment_id", "collection"} — the visit that left the
+    camera, the one that collected its card, and the deployment they make. They are the closed deployments of `deployments`, so the two never disagree (#263):
+    a visit that could not be made (Not revised) is passed over, and the card left before it is collected by the next one made. Not a stolen camera (no card
+    was collected), nor one whose deployment is linked already — on the visit that left the camera or, as it was linked before, on the one that collected it."""
+    out: list[ClosedVisit] = [
+        {"visit": d["start_visit"], "end": d["end_visit"], "deployment_id": d["deployment_id"], "collection": d["collection"]}
+        for d in deployments(visits)
+        if d["status"] == "closed" and not d["no_images"] and not (d["start_visit"].get("deployment_id") or d["end_visit"].get("deployment_id"))
+    ]
+    return sorted(out, key=lambda c: str(c["visit"].get("when") or ""), reverse=True)
 
 
 def visit_states(visits: list[Visit], keep_seconds: bool = True) -> dict[tuple[str, str], str]:

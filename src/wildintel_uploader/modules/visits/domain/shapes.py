@@ -69,9 +69,12 @@ class ZonedVisit(Visit, total=False):
 
 
 class ClosedVisit(TypedDict):
-    """A visit that left a camera whose card a later visit collected — that later one, `end` —, with no deployment linked yet."""
+    """A visit that left a camera whose card a later visit collected — that later one, `end` —, with no deployment linked yet: the deployment they make
+    (R0041-DONA_01) and its collection (R0041)."""
     visit: Visit
     end: Visit
+    deployment_id: str
+    collection: str
 
 
 class ClosedDeployment(TypedDict):
@@ -79,6 +82,8 @@ class ClosedDeployment(TypedDict):
     with its timezone, and the details of the deployment they say together."""
     visit: ZonedVisit
     end: ZonedVisit
+    deployment_id: str
+    collection: str
     details: dict
 
 

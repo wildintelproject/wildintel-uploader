@@ -664,6 +664,9 @@ export function fillFromVisit(d: DeploymentFields, start: StoredVisit): Deployme
 /** The revision (the collection) a closed visit gives its deployment: the session of the visit that collected the card, minus one — R0013 collects the
  * deployments of R0012, as the field records name them — and, when the sessions are not numbers, the session of the visit that left the camera. */
 export function revisionOfVisit(c: ClosedVisit): number | null {
+  // the collection the server names it (#263: a revision not visited between the two visits does not change it); one put together here has none
+  const named = c.collection ? Number(/\d+/.exec(c.collection)?.[0]) : NaN
+  if (named >= 1) return named
   const left = Number(/\d+/.exec(c.visit.session)?.[0]), collected = Number(/\d+/.exec(c.end.session)?.[0])
   const revision = collected >= 2 ? collected - 1 : left
   return revision >= 1 ? revision : null
