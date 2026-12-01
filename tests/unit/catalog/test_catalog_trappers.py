@@ -150,7 +150,7 @@ def test_the_web_api_lists_and_saves_the_people(tmp_path: Path):
         saved = client.put("/api/catalog/trappers", json=[{**listed[0], "name": "Ana Pérez"}, {"username": "luis", "name": "Luis"}]).json()
         assert [(t["username"], t["name"]) for t in saved] == [("ana", "Ana Pérez"), ("luis", "Luis")] and saved[0]["id"] == listed[0]["id"]
         refused = client.put("/api/catalog/trappers", json=[{"username": "a b", "name": "A"}])
-        assert refused.status_code == 422 and refused.json()["detail"]["field"] == "username"
+        assert refused.status_code == 422 and refused.json()["field"] == "username"
         assert len(client.get("/api/catalog/trappers", params={"include_deleted": True}).json()) == 2
 
 

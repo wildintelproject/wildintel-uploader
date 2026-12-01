@@ -142,7 +142,8 @@ def test_an_error_from_trapper_itself_is_reported_in_plain_words(tmp_path: Path,
          patch.object(trapper_site, "_client", return_value=Broken()):
         events = _events(_client().post("/api/upload/deployment", json=PAYLOAD))
 
-    assert events[-1] == {"type": "error", "detail": "Incorrect TRAPPER username or password."}
+    assert {k: events[-1][k] for k in ("type", "detail")} == {"type": "error", "detail": "Incorrect TRAPPER username or password."}
+    assert events[-1]["problem"]["type"].endswith("#trapper-not-authorized")   # the kind of the error, as a problem (#273)
 
 
 def test_an_unknown_research_project_or_deployment_is_a_404_before_anything_starts(tmp_path: Path):

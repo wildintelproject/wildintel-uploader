@@ -8,18 +8,55 @@ import type {
 /** Told on window when the API refuses the page because the app did not open it (#193): App says so above everything. */
 export const ACCESS_REFUSED = 'wildintel-access-refused'
 
-/** A failed response's message — FastAPI's `detail` when there is one. */
-async function errorMessage(r: Response): Promise<string> {
+/** An error of the API, as a problem detail (RFC 9457, #273): what the backend answers every error with. */
+export interface Problem {
+  /** The kind of error: the address of its entry in the documentation (…/errors/#visit-locked), or about:blank. */
+  type: string
+  title: string
+  /** None in the error at the end of a stream, whose answer was a 200. */
+  status?: number
+  /** What happened, for the person: what the app shows. */
+  detail?: string
+  instance?: string
+  /** Members of its own: field, setting, errors… */
+  [member: string]: unknown
+}
+
+/** An error of the API: its message is the detail of its problem — what the page shows —, and it keeps the problem, so that a page can tell
+ * one kind of error from another (`kind`, the last part of its type: 'visit-locked'). */
+export class ApiError extends Error {
+  readonly status?: number
+  readonly problem?: Problem
+  constructor(message: string, problem?: Problem, status?: number) {
+    super(message)
+    this.name = 'ApiError'
+    this.problem = problem
+    this.status = status ?? problem?.status
+  }
+
+  /** The kind of the error — 'visit-locked' —, or undefined for one of no kind of its own (about:blank). */
+  get kind(): string | undefined {
+    const type = this.problem?.type
+    return type && type !== 'about:blank' ? type.slice(type.lastIndexOf('#') + 1) : undefined
+  }
+}
+
+/** The error of a failed answer: its problem, and the detail of it as the message. */
+async function failure(r: Response): Promise<ApiError> {
   if (r.status === 401) window.dispatchEvent(new Event(ACCESS_REFUSED))
   const text = await r.text().catch(() => r.statusText)
-  let message = text
-  try { message = JSON.parse(text).detail ?? text } catch { /* not JSON */ }
-  return typeof message === 'string' ? message : JSON.stringify(message)
+  let problem: Problem | undefined
+  try {
+    const parsed: unknown = JSON.parse(text)
+    if (parsed && typeof parsed === 'object') problem = parsed as Problem
+  } catch { /* not JSON: a proxy, the dev server… */ }
+  const said = problem?.detail ?? problem?.title ?? text
+  return new ApiError(typeof said === 'string' ? said : JSON.stringify(said), problem, r.status)
 }
 
 async function req<T>(url: string, options?: RequestInit): Promise<T> {
   const r = await fetch(url, options)
-  if (!r.ok) throw new Error(await errorMessage(r))
+  if (!r.ok) throw await failure(r)
   return r.json() as Promise<T>
 }
 
@@ -50,7 +87,7 @@ async function streamNdjson<E extends { type: string }>(
     body: JSON.stringify(body),
     signal,
   })
-  if (!r.ok || !r.body) throw new Error(await errorMessage(r))
+  if (!r.ok || !r.body) throw await failure(r)
   const reader = r.body.pipeThrough(new TextDecoderStream()).getReader()
   let buffer = ''
   for (;;) {
@@ -61,7 +98,10 @@ async function streamNdjson<E extends { type: string }>(
     buffer = lines.pop() ?? ''
     for (const line of lines.filter(Boolean)) {
       const event = JSON.parse(line) as E
-      if (event.type === 'error') throw new Error((event as unknown as { detail: string }).detail)
+      if (event.type === 'error') {
+        const failed = event as unknown as { detail: string; problem?: Problem }
+        throw new ApiError(failed.detail, failed.problem)
+      }
       onEvent(event)
       if (event.type === 'done') return
     }

@@ -382,7 +382,7 @@ def test_the_web_api_gives_and_saves_the_general_section(store, tmp_path: Path):
     assert store.load().general.workers == 2
 
     refused = client.put("/api/settings/general", json={"log_level": "WARNING", "workers": 500})
-    assert refused.status_code == 422 and refused.json()["detail"]["setting"] == "GENERAL.workers"
+    assert refused.status_code == 422 and refused.json()["setting"] == "GENERAL.workers"
     assert client.put("/api/settings/general", json={"log_level": "WARNING", "workers": 2, "folders": {"dir": "relative"}}).status_code == 422
     assert store.load().general.workers == 2 and store.load().data.dir is None     # nothing of what was refused was kept
 
@@ -400,4 +400,4 @@ def test_the_web_api_gives_and_saves_each_section(store):
     assert client.get("/api/settings/sections/NOPE").status_code == 404
     assert client.put("/api/settings/sections/TRAPPER", json={"nope": 1}).status_code == 404
     refused = client.put("/api/settings/sections/TRAPPER", json={"max_zip_mb": 0})
-    assert refused.status_code == 422 and refused.json()["detail"]["setting"] == "TRAPPER.max_zip_mb"
+    assert refused.status_code == 422 and refused.json()["setting"] == "TRAPPER.max_zip_mb"
