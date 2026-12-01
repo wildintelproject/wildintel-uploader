@@ -7,6 +7,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+Nothing yet.
+
+## Releases
+
+### [0.1.0](https://github.com/wildintelproject/wildintel-uploader/releases/tag/v0.1.0) - 2026-12-01
+
+The first release of **Camtrap Flow** (formerly WildINTEL Uploader).
+
 ### Changed
 - **The app is called Camtrap Flow** (#266), formerly WildINTEL Uploader: the window, the header, *About* (which says the name of before),
   the texts, the documentation, and the files of a release (`camtrap-flow-X.Y.Z-linux-x86_64.AppImage`…). Inside nothing changes — the
