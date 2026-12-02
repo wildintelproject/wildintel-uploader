@@ -13,6 +13,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`POST /api/visits/import-csv/stream`, the same answer as `/import-csv` at the end).
 
 ### Fixed
+- **Importing a deployment no longer hides the one before it from the import list** (#289): the visit that collects a card is also the start of the next deployment,
+  and its link was taken as the link of the one before. Now a deployment counts as imported only when the visit that started it says so.
 - **A restoration of a backup with "replace" that fails half way puts back the files it had replaced** (#257): each is kept aside until the restoration is
   over. And, when a save of the catalog fails and the catalog is put back, a person another save added meanwhile is no longer lost: only what the failed
   save changed in the people is undone. What could not be put back is now told to the person, not only written in the log.
