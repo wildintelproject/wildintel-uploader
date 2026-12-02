@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## Upcoming release
 
 ### Added
+- **The footer links to the GitHub, Bluesky and Facebook of the WildINTEL project** (#293), with their icons beside the one of the website, and its copyright is a link to the website.
 - **A deployment whose images were lost or never existed can be closed with no images and a reason** (#287): the images were lost or deleted, the card failed,
   the camera broke. The visit dashboard has the button; the deployment stays in the records with its
   reason (and a note), is no longer offered to import, is not uploaded, and its visit is told as *No images*. It can be opened again while its images are not
