@@ -233,6 +233,14 @@ def frontend_test() -> None:
     _npm("run", "test")
 
 
+@frontend_app.command("types")
+def frontend_types() -> None:
+    """Hace el OpenAPI del backend (frontend/openapi.json) y de él los tipos del frontend (src/api.generated.ts)."""
+    from wildintel_uploader.web import openapi
+    console.print(f"[green]OpenAPI → {openapi.write()}[/green]")
+    _npm("run", "api:types")
+
+
 @frontend_app.command("lint")
 def frontend_lint() -> None:
     """Ejecuta oxlint sobre el código fuente."""

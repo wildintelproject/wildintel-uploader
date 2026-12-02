@@ -488,9 +488,9 @@ export interface SessionSummary {
   phase: 'scanned' | 'selected' | 'ready'
   task: Task
   /** Set once the source folder is chosen and scanned — the wizard's first
-   * step, so every session has it. */
-  source_dir: string
-  scan: ScanResult
+   * step, so every session has it; one kept by a very old version may not. */
+  source_dir?: string
+  scan?: ScanResult
   /** Set once the research project/classification project/location are
    * chosen. */
   selection?: DeploymentSelection

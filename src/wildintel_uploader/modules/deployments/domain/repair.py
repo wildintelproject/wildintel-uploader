@@ -211,7 +211,7 @@ def row_times(row: dict) -> tuple[datetime, datetime]:
     try:
         return (datetime.strptime(f"{row['StartDate']} {row['StartTime']}", "%Y:%m:%d %H:%M:%S"),
                 datetime.strptime(f"{row['EndDate']} {row['EndTime']}", "%Y:%m:%d %H:%M:%S"))
-    except ValueError as exc:
+    except (KeyError, ValueError) as exc:   # a column the row does not have, or a date that is not one
         raise RepairError(f"The timestamp log's row of this deployment can't be read: {exc}") from exc
 
 

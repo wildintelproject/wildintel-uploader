@@ -120,12 +120,12 @@ class OutOfRange(ExactAnswer):
     Attributes:
         path: The image.
         date: Its date, ISO 8601.
-        rule: Why: ``before_start``, ``after_end``…
+        rule: Why: ``before_start``, ``after_end``, or ``first`` (the first image, taken long after the start).
         expected: What was expected.
     """
     path: str
     date: str
-    rule: str
+    rule: Literal["first", "before_start", "after_end"]
     expected: str
 
 
@@ -216,7 +216,7 @@ class StoppedEarly(ExactAnswer):
     date: str
     collected: str
     days: float
-    reason: str | None
+    reason: Literal["card_full", "no_batteries"] | None
 
 
 class ValidateDeploymentAnswer(ExactAnswer):

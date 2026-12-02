@@ -58,6 +58,10 @@ jobs:
 
       - run: npm ci
       - run: npm run lint
+      - name: The generated types are those of openapi.json (#252)
+        run: |
+          npm run api:types
+          git diff --exit-code -- src/api.generated.ts
       - run: npm test
       - name: Type check and build
         run: npm run build
