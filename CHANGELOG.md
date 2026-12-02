@@ -7,6 +7,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Added
+- **The check of a file of visits shows how far it is** (#103): the bar of the step *Check the visits of the file* is no longer one that moves with no end;
+  it says *Reading the rows… 1,270 of 2,116* and then *Checking the visits… 1,500 of 2,116*, and fills as it goes. The server tells it as the check runs
+  (`POST /api/visits/import-csv/stream`, the same answer as `/import-csv` at the end).
+
 ### Fixed
 - **A restoration of a backup with "replace" that fails half way puts back the files it had replaced** (#257): each is kept aside until the restoration is
   over. And, when a save of the catalog fails and the catalog is put back, a person another save added meanwhile is no longer lost: only what the failed

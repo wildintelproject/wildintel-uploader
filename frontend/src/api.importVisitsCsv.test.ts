@@ -22,4 +22,20 @@ describe('api.importVisitsCsv', () => {
     expect(body).not.toHaveProperty('photos_not_counted')
     expect(body).not.toHaveProperty('coordinates_from_location')
   })
+
+  it('tells how far the check is, from the stream, and answers what the check says', async () => {
+    const events = [{ type: 'progress', step: 'rows', done: 1, total: 2 }, { type: 'progress', step: 'visits', done: 2, total: 2 }, { type: 'done', result: { visits: [], problems: [] } }]
+    const fetchMock = vi.fn(async () => new Response(events.map((e) => JSON.stringify(e)).join('\n') + '\n', { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const told: string[] = []
+    const result = await api.importVisitsCsv('EXAM', 'a,b', false, 'mapped', undefined, undefined, (p) => told.push(`${p.step} ${p.done}/${p.total}`))
+    expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toBe('/api/visits/import-csv/stream')
+    expect(told).toEqual(['rows 1/2', 'visits 2/2'])
+    expect(result).toEqual({ visits: [], problems: [] })
+  })
+
+  it('fails with the error the stream ends with', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ type: 'error', detail: 'The file has 1 row(s) that cannot be added' }) + '\n', { status: 200 })))
+    await expect(api.importVisitsCsv('EXAM', 'a,b', true, 'mapped', undefined, undefined, () => {})).rejects.toThrow('cannot be added')
+  })
 })

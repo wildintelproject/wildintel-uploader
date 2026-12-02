@@ -26947,6 +26947,69 @@
         ]
       }
     },
+    "/api/visits/import-csv/stream": {
+      "post": {
+        "description": "The same as /import-csv, told as NDJSON while it runs: {\"type\": \"progress\", \"step\", \"done\", \"total\"} — the step is ``rows`` while the rows are read\nand ``visits`` while the visits are checked; at most a few a second and the last of each step — and, at the end, {\"type\": \"done\", \"result\": <what\n/import-csv answers>}. A failure is {\"type\": \"error\", \"detail\", \"problem\"}, the problem of what /import-csv would answer with.",
+        "operationId": "import_visits_csv_stream_api_visits_import_csv_stream_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportVisitsCsvRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "A problem (RFC 9457): the request is not valid, or a record can't be."
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "A problem (RFC 9457): the request was refused."
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "A problem (RFC 9457): the app failed."
+          }
+        },
+        "summary": "Import Visits Csv Stream",
+        "tags": [
+          "visits"
+        ]
+      }
+    },
     "/api/visits/link": {
       "post": {
         "description": "Records which deployment a visit closed, once it is imported.",

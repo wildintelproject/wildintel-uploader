@@ -2357,3 +2357,30 @@ def test_the_template_of_the_custom_csv_is_the_valid_example_and_is_read_by_itse
     assert several == {
         ("R0003", "WICP_02_002"): ["Stolen", "Installation"], ("R0005", "WICP_02_001"): ["Revision", "Desinstallation", "Installation"],
         ("R0005", "WICP_02_002"): ["Revision", "Desinstallation"], ("R0005", "WICP_02_004"): ["Revision", "Desinstallation", "Archive"]}
+
+
+def _stream(tmp_path: Path, text: str, save: bool = False) -> list[dict]:
+    """The events /import-csv/stream tells for a file, once the research project and the locations of `_import` are there."""
+    _import(tmp_path, text)
+    with _in(tmp_path):
+        answer = _client().post("/api/visits/import-csv/stream", json={"research_project_id": "DONA", "csv": text, "save": save, "format": "mapped",
+                                "mapping": _client().post("/api/visits/csv-columns", json={"csv": text}).json()["mapping"]})
+    assert answer.status_code == 200 and answer.headers["content-type"].startswith("application/x-ndjson")
+    return [json.loads(line) for line in answer.text.splitlines()]
+
+
+def test_the_check_of_a_file_tells_how_far_it_is_and_ends_with_the_same_answer(tmp_path: Path):
+    """#103: the bar of the check is real — the rows read, then the visits checked, each as many as the file has — and the answer is that of /import-csv."""
+    events = _stream(tmp_path, CSV)
+    progress = [e for e in events if e["type"] == "progress"]
+    rows = [e for e in progress if e["step"] == "rows"]
+    checked = [e for e in progress if e["step"] == "visits"]
+    assert events[-1]["type"] == "done" and all(e["type"] in ("progress", "done") for e in events)
+    assert rows and rows[-1]["done"] == rows[-1]["total"] > 0 and checked and checked[-1]["done"] == checked[-1]["total"] > 0
+    assert [e["step"] for e in progress] == sorted(e["step"] for e in progress)   # all the rows come before the first visit
+    assert events[-1]["result"] == _import(tmp_path, CSV).json()
+
+
+def test_a_file_that_cannot_be_kept_ends_its_stream_with_the_error(tmp_path: Path):
+    events = _stream(tmp_path, CSV + "NOWHERE,Revision,2026-12-01,08:00\n", save=True)
+    assert events[-1]["type"] == "error" and "nothing is kept" in events[-1]["detail"] and events[-1]["problem"]["type"].endswith("#visits-failed")

@@ -2400,6 +2400,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/visits/import-csv/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Visits Csv Stream
+         * @description The same as /import-csv, told as NDJSON while it runs: {"type": "progress", "step", "done", "total"} — the step is ``rows`` while the rows are read
+         *     and ``visits`` while the visits are checked; at most a few a second and the last of each step — and, at the end, {"type": "done", "result": <what
+         *     /import-csv answers>}. A failure is {"type": "error", "detail", "problem"}, the problem of what /import-csv would answer with.
+         */
+        post: operations["import_visits_csv_stream_api_visits_import_csv_stream_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/visits/link": {
         parameters: {
             query?: never;
@@ -17002,6 +17024,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportVisitsCsvAnswer"];
+                };
+            };
+            /** @description A problem (RFC 9457): the request is not valid, or a record can't be. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description A problem (RFC 9457): the request was refused. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description A problem (RFC 9457): the app failed. */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    import_visits_csv_stream_api_visits_import_csv_stream_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportVisitsCsvRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description A problem (RFC 9457): the request is not valid, or a record can't be. */

@@ -8,7 +8,9 @@ from typing import TypeVar
 
 from dishka.integrations.fastapi import DishkaSyncRoute, FromDishka
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
 
+from wildintel_uploader.entrypoints.api import streaming
 from wildintel_uploader.modules.visits.domain.models import ImportOptions, VisitLocked, VisitMissing, VisitRefused, VisitsError
 from wildintel_uploader.modules.visits.domain.ports import VisitsAndDeployments, VisitsBook, VisitsByHand, VisitsFiles, VisitsKept, VisitsRevisions, VisitsService
 from wildintel_uploader.modules.visits.infrastructure.api_schemas import (
@@ -123,6 +125,22 @@ def mark_not_visited(req: MarkNotVisitedRequest, visits: FromDishka[VisitsRevisi
     return _http(lambda: visits.mark_not_visited(req.research_project_id, req.session))
 
 
+def _import_options(req: ImportVisitsCsvRequest, progress: Callable[[str, int, int], None] | None = None) -> ImportOptions:
+    """How a request reads a file of visits.
+
+    Args:
+        req: The request.
+        progress: Told how far the check is, or None.
+
+    Returns:
+        The options of the import.
+    """
+    return ImportOptions(research_project_id=req.research_project_id, csv=req.csv, save=req.save, format=req.format, mapping=req.mapping,
+                         create=req.create, close_revisions=req.close_revisions, close_after=req.close_after.model_dump() if req.close_after else None,
+                         coordinates_from_location=req.coordinates_from_location, photos_not_counted=req.photos_not_counted, defaults=req.defaults,
+                         progress=progress)
+
+
 @router.post("/import-csv", response_model=ImportVisitsCsvAnswer, response_model_exclude_unset=True)
 def import_visits_csv(req: ImportVisitsCsvRequest, visits: FromDishka[VisitsFiles]) -> dict:
     """Reads the visits of a CSV file — or of a source — and, when `save` is set, keeps them; only one save at a time for a research project (409).\f
@@ -136,10 +154,22 @@ def import_visits_csv(req: ImportVisitsCsvRequest, visits: FromDishka[VisitsFile
     Raises:
         HTTPException: 422 a visit the rules refuse; 409 one that can't be changed now; 404 one that is not there; 400 what can't be read.
     """
-    options = ImportOptions(research_project_id=req.research_project_id, csv=req.csv, save=req.save, format=req.format, mapping=req.mapping,
-                            create=req.create, close_revisions=req.close_revisions, close_after=req.close_after.model_dump() if req.close_after else None,
-                            coordinates_from_location=req.coordinates_from_location, photos_not_counted=req.photos_not_counted, defaults=req.defaults)
-    return _http(lambda: visits.import_file(options))
+    return _http(lambda: visits.import_file(_import_options(req)))
+
+
+@router.post("/import-csv/stream", response_model=None)
+def import_visits_csv_stream(req: ImportVisitsCsvRequest, visits: FromDishka[VisitsFiles]) -> StreamingResponse:
+    """The same as /import-csv, told as NDJSON while it runs: {"type": "progress", "step", "done", "total"} — the step is ``rows`` while the rows are read
+    and ``visits`` while the visits are checked; at most a few a second and the last of each step — and, at the end, {"type": "done", "result": <what
+    /import-csv answers>}. A failure is {"type": "error", "detail", "problem"}, the problem of what /import-csv would answer with.\f
+
+    Args:
+        req: The request: see ``ImportVisitsCsvRequest``.
+
+    Returns:
+        The events, streamed as NDJSON — one JSON object a line, the last ``done`` or ``error``.
+    """
+    return streaming.from_work(lambda tell: visits.import_file(_import_options(req, streaming.throttled(tell))), "Reading the visits of the file failed")
 
 
 @router.post("/export-csv", response_model=VisitsExported, response_model_exclude_unset=True)
