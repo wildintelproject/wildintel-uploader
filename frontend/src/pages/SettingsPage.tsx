@@ -11,6 +11,8 @@ import { defaultResearchProject } from '../defaultResearchProject'
 import { CAPTURE_DATE_TAG, EXIF_TAGS, exifTagLabel, isExifTagName } from '../exifTags'
 import { ANIMAL_TYPES_OPTIONS, BAIT_USE_OPTIONS, DEPLOYMENT_CHECK_DEFAULTS, IMAGE_CHECK_DEFAULTS, NO_CREDENTIALS, SAMPLING_DESIGN_OPTIONS, SENSOR_METHOD_OPTIONS } from './ImportDeploymentPage'
 import { DOCS_URL, REPO_URL } from '../components/Navbar'
+import { WildintelWordmark } from '../components/WildintelMark'
+import { WEBSITE_URL } from '../components/Footer'
 import { COVERAGE_AREAS, ENTITIES, SD_CARD_BRANDS, SD_CARD_CAPACITIES } from '../entities'
 import Notice from '../components/Notice'
 import { UPLOAD_DESTINATIONS, type UploadDestinationId } from '../uploadDestinations'
@@ -2221,7 +2223,7 @@ function AboutBlock() {
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 p-6" aria-label={`About ${APP_NAME}`} role="group">
       <div>
         <div className="flex items-center gap-3">
-          <span aria-hidden="true" className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-white text-2xl">⇪</span>
+          <img src="/logo.svg" alt="" aria-hidden="true" width={56} height={56} className="h-14 w-14 rounded-2xl" />
           <div>
             <h4 className="text-2xl font-semibold leading-tight">{APP_NAME}</h4>
             <p className="text-xs text-zinc-500 dark:text-zinc-400">Formerly {FORMER_NAME}</p>
@@ -2229,6 +2231,10 @@ function AboutBlock() {
           </div>
         </div>
         <div className="mt-5 space-y-2"><UpdateCheckButton /></div>
+        <a href={WEBSITE_URL} target="_blank" rel="noopener noreferrer" title="WildINTEL website"
+           className="mt-5 flex items-center gap-3 text-sm text-zinc-500 dark:text-zinc-400 no-underline hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors">
+          <span>A tool of the</span><WildintelWordmark size={20} /><span>project</span>
+        </a>
       </div>
       <ul className="grid grid-cols-2 gap-3">
         {links.map((l) => (

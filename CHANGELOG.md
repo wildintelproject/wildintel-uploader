@@ -8,6 +8,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## Upcoming release
 
 ### Added
+- **The WildINTEL project is more present in the app** (#294): the ring of its logo, in green, on the left of the icon of the app in the header; *A tool of the WildINTEL
+  project*, with its ring and name, on the welcome screen and in the About card of the settings (which has the icon of the app now, and not a blue arrow). The
+  ring and the name are a drawing made for the try, not the logo files of the project.
 - **The footer links to the GitHub, Bluesky and Facebook of the WildINTEL project** (#293), with their icons beside the one of the website, and its copyright is a link to the website.
 - **A deployment whose images were lost or never existed can be closed with no images and a reason** (#287): the images were lost or deleted, the card failed,
   the camera broke. The visit dashboard has the button; the deployment stays in the records with its
