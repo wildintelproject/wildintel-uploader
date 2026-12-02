@@ -2260,6 +2260,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/visits/close-without-images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Without Images
+         * @description Closes the deployment a visit started with no images, and says why — or, with no reason, opens it again (#287).
+         */
+        post: operations["close_without_images_api_visits_close_without_images_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/visits/closed": {
         parameters: {
             query?: never;
@@ -2826,7 +2846,7 @@ export interface components {
             /** Deployment Id */
             deployment_id?: string | null;
             /** Deployment No Images */
-            deployment_no_images?: string | null;
+            deployment_no_images?: ("stolen" | "lost" | "card_failed" | "camera_broken" | "other") | null;
             /** Deployment Status */
             deployment_status?: string | null;
             /** Detection Distance */
@@ -2845,6 +2865,10 @@ export interface components {
             locked?: boolean | null;
             /** Longitude */
             longitude?: number | null;
+            /** No Images */
+            no_images?: ("lost" | "card_failed" | "camera_broken" | "other") | null;
+            /** No Images Note */
+            no_images_note?: string | null;
             /** Not Done */
             not_done?: boolean | null;
             /** Not Visited */
@@ -3370,6 +3394,130 @@ export interface components {
              * @enum {string}
              */
             unit: "days" | "weeks" | "months";
+        };
+        /**
+         * CloseWithoutImagesAnswer
+         * @description What POST /api/visits/close-without-images answers: the visit that left the camera, with why its deployment has no images (or without it, when opened again).
+         */
+        CloseWithoutImagesAnswer: {
+            /** Actions */
+            actions?: string[] | null;
+            /** Bait Use */
+            bait_use?: boolean | null;
+            /** Battery Status */
+            battery_status?: string | null;
+            /** Calibration */
+            calibration?: boolean | null;
+            /** Camera Depth */
+            camera_depth?: number | null;
+            /** Camera Heading */
+            camera_heading?: number | null;
+            /** Camera Height */
+            camera_height?: number | null;
+            /** Camera Id */
+            camera_id?: string | null;
+            /** Camera Interval */
+            camera_interval?: number | null;
+            /** Camera Model */
+            camera_model?: string | null;
+            /** Camera Ref */
+            camera_ref?: string | null;
+            /** Camera Serial */
+            camera_serial?: string | null;
+            /** Camera Status */
+            camera_status?: string | null;
+            /** Camera Tilt */
+            camera_tilt?: number | null;
+            /** Card Status */
+            card_status?: string | null;
+            /** Comments */
+            comments?: string | null;
+            /** Created At */
+            created_at?: string | null;
+            /** Date */
+            date?: string | null;
+            /** Date Time Ok */
+            date_time_ok?: string | null;
+            /** Deployment Groups */
+            deployment_groups?: string | null;
+            /** Deployment Id */
+            deployment_id?: string | null;
+            /** Detection Distance */
+            detection_distance?: number | null;
+            /** Feature Type */
+            feature_type?: string | null;
+            /** Habitat */
+            habitat?: string | null;
+            /** Id */
+            id?: string | null;
+            /** Latitude */
+            latitude?: number | null;
+            /** Location Id */
+            location_id?: string | null;
+            /** Longitude */
+            longitude?: number | null;
+            /** No Images */
+            no_images?: ("lost" | "card_failed" | "camera_broken" | "other") | null;
+            /** No Images Note */
+            no_images_note?: string | null;
+            /** Num Photos */
+            num_photos?: number | null;
+            /** Sd */
+            sd?: string | null;
+            /** Session */
+            session?: string | null;
+            /** Setup By */
+            setup_by?: string | null;
+            /** State */
+            state?: string | null;
+            /** Tags */
+            tags?: string[] | null;
+            /** Time */
+            time?: string | null;
+            /** Timestamp Issues */
+            timestamp_issues?: boolean | null;
+            /** Trappers */
+            trappers?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+            /** When */
+            when?: string | null;
+        };
+        /**
+         * CloseWithoutImagesRequest
+         * @description The visit that left a camera (found by its location, day and time), whose deployment is closed with no images — or opened again, with no reason (#287).
+         *
+         *     Attributes:
+         *         research_project_id: The research project.
+         *         location_id: The location of the visit that left the camera, in any case.
+         *         date: Its day, on the wall clock of the location.
+         *         time: Its time.
+         *         reason: Why there are no images: ``lost``, ``card_failed``, ``camera_broken`` or ``other``; None to open it again.
+         *         note: What else is worth saying of it.
+         *
+         *     Example::
+         *
+         *         {"research_project_id": "DONA", "location_id": "DONA_0043", "date": "2026-06-01", "time": "09:00:00", "reason": "camera_broken", "note": "Full in two days."}
+         */
+        CloseWithoutImagesRequest: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Location Id */
+            location_id: string;
+            /** Note */
+            note?: string | null;
+            /** Reason */
+            reason?: ("lost" | "card_failed" | "camera_broken" | "other") | null;
+            /** Research Project Id */
+            research_project_id: string;
+            /**
+             * Time
+             * Format: time
+             */
+            time: string;
         };
         /**
          * ClosedByFile
@@ -4028,7 +4176,8 @@ export interface components {
          *         card_full: Whether the card was full.
          *         comments: What was noted.
          *         fields: The fields of the deployment the visits give.
-         *         no_images: Why it has no images, if it has none.
+         *         no_images: Why it has no images, if it has none: ``stolen``, or the reason the person closed it with.
+         *         no_images_note: What the person said of it, if anything.
          *         start_session: The revision that started it.
          *         end_session: The revision that ended it.
          *         start_local: When it started, on the wall clock of the location.
@@ -4066,7 +4215,9 @@ export interface components {
             /** Images Stored */
             images_stored: boolean;
             /** No Images */
-            no_images: string | null;
+            no_images: ("stolen" | "lost" | "card_failed" | "camera_broken" | "other") | null;
+            /** No Images Note */
+            no_images_note: string | null;
             /** On Trapper */
             on_trapper: boolean;
             /** Photos Counted */
@@ -5415,6 +5566,10 @@ export interface components {
             location_id?: string | null;
             /** Longitude */
             longitude?: number | null;
+            /** No Images */
+            no_images?: ("lost" | "card_failed" | "camera_broken" | "other") | null;
+            /** No Images Note */
+            no_images_note?: string | null;
             /** Num Photos */
             num_photos?: number | null;
             /** Sd */
@@ -5531,6 +5686,10 @@ export interface components {
             location_id?: string | null;
             /** Longitude */
             longitude?: number | null;
+            /** No Images */
+            no_images?: ("lost" | "card_failed" | "camera_broken" | "other") | null;
+            /** No Images Note */
+            no_images_note?: string | null;
             /** Num Photos */
             num_photos?: number | null;
             /** Sd */
@@ -7620,6 +7779,10 @@ export interface components {
             location_id?: string | null;
             /** Longitude */
             longitude?: number | null;
+            /** No Images */
+            no_images?: ("lost" | "card_failed" | "camera_broken" | "other") | null;
+            /** No Images Note */
+            no_images_note?: string | null;
             /** Num Photos */
             num_photos?: number | null;
             /** Sd */
@@ -9173,6 +9336,10 @@ export interface components {
             location_id?: string | null;
             /** Longitude */
             longitude?: number | null;
+            /** No Images */
+            no_images?: ("lost" | "card_failed" | "camera_broken" | "other") | null;
+            /** No Images Note */
+            no_images_note?: string | null;
             /** Num Photos */
             num_photos?: number | null;
             /** Sd */
@@ -9699,6 +9866,10 @@ export interface components {
             location_id: string;
             /** Longitude */
             longitude?: number | null;
+            /** No Images */
+            no_images?: ("lost" | "card_failed" | "camera_broken" | "other") | null;
+            /** No Images Note */
+            no_images_note?: string | null;
             /** Num Photos */
             num_photos?: number | null;
             /** Sd */
@@ -9708,7 +9879,7 @@ export interface components {
             /** Setup By */
             setup_by?: string | null;
             /** State */
-            state?: ("deployed" | "collected" | "stolen" | "not_visited" | "no_camera") | null;
+            state?: ("deployed" | "collected" | "stolen" | "no_images" | "not_visited" | "no_camera") | null;
             /** Tags */
             tags?: string[];
             /**
@@ -9749,7 +9920,9 @@ export interface components {
          *         latitude: Where, WGS84.
          *         longitude: Where, WGS84.
          *         deployment_id: The deployment it started, once its images are imported.
-         *         state: ``deployed``, ``collected``, ``stolen``, ``not_visited`` or ``no_camera``.
+         *         no_images: Why the deployment it started has no images, when the person closed it so (#287): ``lost``, ``card_failed``, ``camera_broken`` or ``other``.
+         *         no_images_note: What else is said of it.
+         *         state: ``deployed``, ``collected``, ``stolen``, ``no_images``, ``not_visited`` or ``no_camera``.
          *         created_at: When it was made.
          *         updated_at: When it was last changed.
          *         setup_by: Who set it up, by name.
@@ -9828,6 +10001,10 @@ export interface components {
             location_id?: string | null;
             /** Longitude */
             longitude?: number | null;
+            /** No Images */
+            no_images?: ("lost" | "card_failed" | "camera_broken" | "other") | null;
+            /** No Images Note */
+            no_images_note?: string | null;
             /** Num Photos */
             num_photos?: number | null;
             /** Sd */
@@ -10005,6 +10182,10 @@ export interface components {
             location_id?: string | null;
             /** Longitude */
             longitude?: number | null;
+            /** No Images */
+            no_images?: ("lost" | "card_failed" | "camera_broken" | "other") | null;
+            /** No Images Note */
+            no_images_note?: string | null;
             /** Num Photos */
             num_photos?: number | null;
             /** Sd */
@@ -16650,6 +16831,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VisitBookAnswer"];
+                };
+            };
+            /** @description A problem (RFC 9457): the request is not valid, or a record can't be. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description A problem (RFC 9457): the request was refused. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description A problem (RFC 9457): the app failed. */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    close_without_images_api_visits_close_without_images_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseWithoutImagesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloseWithoutImagesAnswer"];
                 };
             };
             /** @description A problem (RFC 9457): the request is not valid, or a record can't be. */

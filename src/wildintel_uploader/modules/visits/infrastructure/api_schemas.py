@@ -78,6 +78,29 @@ class UpdateVisitRequest(LocalLocationsRequest):
     visit: VisitRecord
 
 
+class CloseWithoutImagesRequest(LocalLocationsRequest):
+    """The visit that left a camera (found by its location, day and time), whose deployment is closed with no images — or opened again, with no reason (#287).
+
+    Attributes:
+        research_project_id: The research project.
+        location_id: The location of the visit that left the camera, in any case.
+        date: Its day, on the wall clock of the location.
+        time: Its time.
+        reason: Why there are no images: ``lost``, ``card_failed``, ``camera_broken`` or ``other``; None to open it again.
+        note: What else is worth saying of it.
+
+    Example::
+
+        {"research_project_id": "DONA", "location_id": "DONA_0043", "date": "2026-06-01", "time": "09:00:00", "reason": "camera_broken", "note": "Full in two days."}
+    """
+
+    location_id: str = Field(min_length=1)
+    date: date_type
+    time: time_type
+    reason: Literal["lost", "card_failed", "camera_broken", "other"] | None = None
+    note: str | None = Field(default=None, max_length=1000)
+
+
 class LinkVisitRequest(LocalLocationsRequest):
     """The visit that closed a deployment (found by its location, day and time), and the deployment.
 
@@ -183,7 +206,9 @@ class VisitTold(ExactAnswer):
         latitude: Where, WGS84.
         longitude: Where, WGS84.
         deployment_id: The deployment it started, once its images are imported.
-        state: ``deployed``, ``collected``, ``stolen``, ``not_visited`` or ``no_camera``.
+        no_images: Why the deployment it started has no images, when the person closed it so (#287): ``lost``, ``card_failed``, ``camera_broken`` or ``other``.
+        no_images_note: What else is said of it.
+        state: ``deployed``, ``collected``, ``stolen``, ``no_images``, ``not_visited`` or ``no_camera``.
         created_at: When it was made.
         updated_at: When it was last changed.
         setup_by: Who set it up, by name.
@@ -223,6 +248,8 @@ class VisitTold(ExactAnswer):
     latitude: float | None = None
     longitude: float | None = None
     deployment_id: str | None = None
+    no_images: Literal["lost", "card_failed", "camera_broken", "other"] | None = None
+    no_images_note: str | None = None
     state: str | None = None
     created_at: str | None = None
     updated_at: str | None = None
@@ -298,6 +325,10 @@ class LinkVisitAnswer(VisitTold):
     """What POST /api/visits/link answers: the visit as it was linked to its deployment."""
 
 
+class CloseWithoutImagesAnswer(VisitTold):
+    """What POST /api/visits/close-without-images answers: the visit that left the camera, with why its deployment has no images (or without it, when opened again)."""
+
+
 class BookedVisit(ZonedVisitTold):
     """A visit of the book of a research project, with what is known of its deployment.
 
@@ -314,7 +345,7 @@ class BookedVisit(ZonedVisitTold):
     """
     deployment: str | None = None
     deployment_status: str | None = None
-    deployment_no_images: str | None = None
+    deployment_no_images: Literal["stolen", "lost", "card_failed", "camera_broken", "other"] | None = None
     not_done: bool | None = None
     not_visited: bool | None = None
     locked: bool | None = None
@@ -401,7 +432,8 @@ class DeploymentOfVisits(ExactAnswer):
         card_full: Whether the card was full.
         comments: What was noted.
         fields: The fields of the deployment the visits give.
-        no_images: Why it has no images, if it has none.
+        no_images: Why it has no images, if it has none: ``stolen``, or the reason the person closed it with.
+        no_images_note: What the person said of it, if anything.
         start_session: The revision that started it.
         end_session: The revision that ended it.
         start_local: When it started, on the wall clock of the location.
@@ -426,7 +458,8 @@ class DeploymentOfVisits(ExactAnswer):
     card_full: bool
     comments: str
     fields: dict[str, Any]
-    no_images: str | None
+    no_images: Literal["stolen", "lost", "card_failed", "camera_broken", "other"] | None
+    no_images_note: str | None
     start_session: str
     end_session: str | None
     start_local: str

@@ -5,7 +5,7 @@
  */
 import type { components } from './api.generated'
 import type {
-  AccessCheck, DeploymentCheckResult, GuessedDetails, LogEntry, ScanResult, SessionScan, SessionSummary, UploadCollection, ValidationResult,
+  AccessCheck, DeploymentCheckResult, FieldDeployment, GuessedDetails, LogEntry, ScanResult, SessionScan, SessionSummary, StoredVisit, UploadCollection, ValidationResult,
 } from './types'
 
 type Schemas = components['schemas']
@@ -34,4 +34,6 @@ export type Contract = AllTrue<{
   checkAccess: Answers<Schemas['Check'], AccessCheck>
   sessions: Answers<Schemas['ListSessionsItem'], SessionSummary>
   collections: Answers<Schemas['LocalCollection'], UploadCollection>
+  fieldDeployments: Answers<Schemas['DeploymentOfVisits'], FieldDeployment>
+  closeWithoutImages: Answers<Schemas['CloseWithoutImagesAnswer'], StoredVisit>
 }>

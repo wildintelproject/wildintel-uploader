@@ -54,9 +54,12 @@ class VisitRecord(BaseModel):
     longitude: Optional[float] = Field(default=None, ge=-180, le=180)
     # The deployment this visit started — the images of the card it left, once they are imported (see KeptVisits.closed).
     deployment_id: Optional[str] = None
-    # Where the visit is in its life: deployed (it left a camera that is still out), collected (its card was collected), stolen, or not visited (it could not be made).
+    # Where the visit is in its life: deployed (it left a camera that is still out), collected (its card was collected), stolen, no images (closed so by the person), or not visited (it could not be made).
     # Kept when the visit is added, and changed when a later visit gives it a deployment — see visit_deployments.refresh_states.
-    state: Optional[Literal["deployed", "collected", "stolen", "not_visited", "no_camera"]] = None
+    # The deployment it started has no images, closed so by the person (#287): why, and what else is said of it. A camera found stolen is said by a later visit.
+    no_images: Optional[Literal["lost", "card_failed", "camera_broken", "other"]] = None
+    no_images_note: Optional[str] = None
+    state: Optional[Literal["deployed", "collected", "stolen", "no_images", "not_visited", "no_camera"]] = None
     # When the visit was registered and when it was last changed (ISO 8601, UTC, with a Z): written by the app when the visit is kept (see shared.audit), never typed —
     # what is sent for them is not taken.
     created_at: Optional[str] = None

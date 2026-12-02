@@ -10,6 +10,8 @@ import { MENU_ICONS } from '../components/TaskCard'
 import IconButton, { ICON_PATHS } from '../components/IconButton'
 import LinkButton from '../components/LinkButton'
 import EditVisitDialog from '../components/EditVisitDialog'
+import CloseWithoutImagesDialog from '../components/CloseWithoutImagesDialog'
+import { noImagesLabel } from '../noImages'
 import LocationDetails from '../components/LocationDetails'
 import VisitDetails from '../components/VisitDetails'
 import CoordinatesMap, { type MapLegend, type MapPoint } from '../components/CoordinatesMap'
@@ -59,11 +61,11 @@ function sortValue(v: BookVisit, key: SortKey): string | number {
 }
 
 /** Where a visit is in its life: planned (not made yet), deployed (it left a camera that is still out), collected (the card was collected: a later visit closed it), stolen (the camera was
- * stolen, so no images) not visited (the visit could not be made) and no camera (it left none and nothing is waited for). Whether the images are stored is told by the Images column, not by the state. */
+ * stolen, so no images), no images (the person closed it with no images: lost, a card that failed…) not visited (the visit could not be made) and no camera (it left none and nothing is waited for). Whether the images are stored is told by the Images column, not by the state. */
 type Phase = VisitState
 const phaseOf = (v: BookVisit): Phase | null =>
-  v.state !== undefined ? v.state : v.not_done ? 'planned' : v.not_visited ? 'not_visited' : v.deployment_status === 'open' ? 'deployed' : v.deployment_status === 'closed' ? (v.deployment_no_images ? 'stolen' : 'collected') : null
-const PHASES: Phase[] = ['collected', 'stolen', 'deployed', 'not_visited', 'no_camera', 'unknown', 'planned']
+  v.state !== undefined ? v.state : v.not_done ? 'planned' : v.not_visited ? 'not_visited' : v.deployment_status === 'open' ? 'deployed' : v.deployment_status === 'closed' ? (v.deployment_no_images ? (v.deployment_no_images === 'stolen' ? 'stolen' : 'no_images') : 'collected') : null
+const PHASES: Phase[] = ['collected', 'stolen', 'no_images', 'deployed', 'not_visited', 'no_camera', 'unknown', 'planned']
 /** The rows the status cards show: the ones in a phase, or all. */
 type StatusFilter = '' | Phase
 const matches = (v: BookVisit, f: StatusFilter) => !f || phaseOf(v) === f
@@ -208,6 +210,8 @@ export default function VisitBookPage({ onBack, onImportImages, onOpenSettings, 
   }
   // The visit being edited, or the unknown one being filled in.
   const [editing, setEditing] = useState<BookVisit | null>(null)
+  /** The visit whose deployment is being closed with no images — or opened again (#287). */
+  const [closingNoImages, setClosingNoImages] = useState<{ visit: BookVisit; reopen: boolean } | null>(null)
   const [reloads, setReloads] = useState(0)
   useEffect(() => {
     setVisits(null); setLoadError(null); setPage(1); setMarked(null); setRevision(''); setLocations(null); defaulted.current = false
@@ -278,6 +282,7 @@ export default function VisitBookPage({ onBack, onImportImages, onOpenSettings, 
     { filter: 'deployed', label: 'Deployed', note: 'Camera out, card not collected', tone: 'text-amber-600 dark:text-amber-400', badge: 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300', icon: <Icon path={<><path d="M12 3l10 18H2z" /><path d="M12 10v4M12 17.5v.01" /></>} className="h-5 w-5" /> },
     { filter: 'collected', label: 'Collected', note: 'Card collected', tone: 'text-emerald-600 dark:text-emerald-400', badge: 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300', icon: <Icon path={<><circle cx="12" cy="12" r="9" /><path d="M8 12.5l3 3 5-6" /></>} className="h-5 w-5" /> },
     { filter: 'stolen', label: 'Stolen', note: 'Camera stolen, no images', tone: 'text-red-600 dark:text-red-400', badge: 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300', icon: <Icon path={<><circle cx="12" cy="12" r="9" /><path d="M5.6 5.6l12.8 12.8" /></>} className="h-5 w-5" /> },
+    { filter: 'no_images', label: 'No images', note: 'Closed with no images, with a reason', tone: 'text-orange-600 dark:text-orange-400', badge: 'bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300', icon: <Icon path={<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 5l18 14" /></>} className="h-5 w-5" /> },
     { filter: 'not_visited', label: 'Not visited', note: 'The visit could not be made', tone: 'text-slate-600 dark:text-slate-300', badge: 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200', icon: <Icon path={<><circle cx="12" cy="12" r="9" /><path d="M8 12h8" /></>} className="h-5 w-5" /> },
     { filter: 'no_camera', label: 'No camera', note: 'Left no camera', tone: 'text-sky-600 dark:text-sky-400', badge: 'bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300', icon: <Icon path={<><rect x="4" y="7" width="16" height="11" rx="2" /><path d="M4 4l16 16" /></>} className="h-5 w-5" /> },
   ]
@@ -304,7 +309,7 @@ export default function VisitBookPage({ onBack, onImportImages, onOpenSettings, 
   const closedOf = (v: BookVisit) => {
     const earlier = everyRow.filter((w) => w.location_id.toLowerCase() === v.location_id.toLowerCase() && w.session < v.session).sort((a, b) => b.session.localeCompare(a.session))
     const left = earlier.find((w) => !w.not_done && !w.not_visited && !w.unknown)
-    const leftACamera = left !== undefined && ['deployed', 'collected', 'stolen'].includes(phaseOf(left) ?? '')
+    const leftACamera = left !== undefined && ['deployed', 'collected', 'stolen', 'no_images'].includes(phaseOf(left) ?? '')
     if (!left || !leftACamera) return { visit: v, end: null, opened: v, noEarlier: true }
     const label = (w: BookVisit) => (w.unknown ? 'Unknown' : w.not_visited ? 'Not visited' : 'Not made')
     return { visit: left, end: v, opened: v, between: earlier.filter((w) => w.session > left.session).sort((a, b) => a.session.localeCompare(b.session)).map((w) => ({ session: w.session, label: label(w) })) }
@@ -394,7 +399,7 @@ export default function VisitBookPage({ onBack, onImportImages, onOpenSettings, 
                                 <button type="button" title="Show image details" className="inline-flex rounded-full text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500" aria-label={`Details of the deployment ${v.deployment_id}`} onClick={() => onShowDeployment?.(v.deployment_id!)}>
                                   <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M8 12.5l3 3 5-6" /></svg>
                                 </button>
-                              ) : <span role="img" aria-label="Images not stored" title={v.deployment_no_images ? 'No images: the camera was stolen' : 'Not stored: the card has not been collected yet'} className="inline-flex text-zinc-400 dark:text-zinc-500">
+                              ) : <span role="img" aria-label="Images not stored" title={v.deployment_no_images ? (v.deployment_no_images === 'stolen' ? 'No images: the camera was stolen' : `No images: ${noImagesLabel(v.deployment_no_images).toLowerCase()}${v.no_images_note ? ` — ${v.no_images_note}` : ''}`) : 'Not stored: the card has not been collected yet'} className="inline-flex text-zinc-400 dark:text-zinc-500">
                                   <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M9 9l6 6M15 9l-6 6" /></svg>
                                 </span>}
     </>
@@ -435,6 +440,14 @@ export default function VisitBookPage({ onBack, onImportImages, onOpenSettings, 
                                 {!v.not_done && !v.deployment_id && v.deployment_status === 'closed' && !v.deployment_no_images && onImportImages && (
                                   <IconButton compact label={`Create the deployment of the visit ${v.session} to ${v.location_id}`} title="Create the deployment"
                                     onClick={() => onImportImages({ researchProjectId: project!.acronym, visit: v })} path={MENU_ICONS.deployment} />
+                                )}
+                                {!v.not_done && !v.deployment_id && v.deployment_status === 'closed' && !v.deployment_no_images && (
+                                  <IconButton compact label={`Close the deployment of the visit ${v.session} to ${v.location_id} with no images`} title="Close the deployment with no images: lost, a card that failed…"
+                                    onClick={() => setClosingNoImages({ visit: v, reopen: false })} path={<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 5l18 14" /></>} />
+                                )}
+                                {!v.not_done && v.state === 'no_images' && v.deployment_no_images && v.deployment_no_images !== 'stolen' && (
+                                  <IconButton compact label={`Open the deployment of the visit ${v.session} to ${v.location_id} again`} title="It was closed with no images: open it again"
+                                    onClick={() => setClosingNoImages({ visit: v, reopen: true })} path={<><path d="M20 12a8 8 0 11-2.3-5.7M20 4v5h-5" /></>} />
                                 )}
                               </RowOptions>
     )
@@ -520,7 +533,7 @@ export default function VisitBookPage({ onBack, onImportImages, onOpenSettings, 
             <MetricsSection label="Visits by status" open={metricsOpen} onToggle={() => setMetricsOpen(!metricsOpen)} hint="Click a card to filter the table by status">
               <ProgressCard percent={percent} done={made} total={rows.length} barLabel="Visits done" caption={`${rows.length - made} pending ${rows.length - made === 1 ? 'visit' : 'visits'}`}
                 segments={[
-                  { width: rows.length ? ((count('collected') + count('stolen')) / rows.length) * 100 : 0, className: 'bg-emerald-500' },
+                  { width: rows.length ? ((count('collected') + count('stolen') + count('no_images')) / rows.length) * 100 : 0, className: 'bg-emerald-500' },
                   { width: rows.length ? (count('deployed') / rows.length) * 100 : 0, className: 'bg-amber-500' },
                   { width: rows.length ? (count('not_visited') / rows.length) * 100 : 0, className: 'bg-slate-400' },
                 ]} />
@@ -678,6 +691,11 @@ export default function VisitBookPage({ onBack, onImportImages, onOpenSettings, 
       <div className="mt-10">
         <button type="button" className={btnOutline} onClick={onBack}><span aria-hidden="true">← </span>Back</button>
       </div>
+      {closingNoImages && project && (
+        <CloseWithoutImagesDialog researchProjectId={project.acronym} visit={closingNoImages.visit} deployment={closingNoImages.visit.deployment ?? `${closingNoImages.visit.session}-${closingNoImages.visit.location_id}`} reopen={closingNoImages.reopen}
+          current={closingNoImages.visit.no_images ? { reason: closingNoImages.visit.no_images, note: closingNoImages.visit.no_images_note } : undefined}
+          onCancel={() => setClosingNoImages(null)} onDone={() => { setClosingNoImages(null); setMarked(null); setReloads((n) => n + 1) }} />
+      )}
       {editing && project && (
         <EditVisitDialog projectId={project.acronym} visit={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setMarked(null); setReloads((n) => n + 1) }} />
       )}
