@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Fixed
+- **A repair of a deployment whose timestamp log row lacks a column** (#256) says that the row can't be read, instead of failing with a bare `KeyError`.
+  The sources a repair rebuilds from, and their priority, are told in the README of the deployments module, with a test for each case.
+
 ### Changed
 - **The frontend's view of the answers is made from the OpenAPI of the backend** (#252): `wucli frontend types` makes `frontend/openapi.json` and, from it,
   `src/api.generated.ts`; a test and CI fail when they are out of date, and `src/api.contract.ts` fails the build when what a route answers can no longer be
