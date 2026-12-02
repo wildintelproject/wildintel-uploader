@@ -932,6 +932,13 @@
           "deployment_no_images": {
             "anyOf": [
               {
+                "enum": [
+                  "stolen",
+                  "lost",
+                  "card_failed",
+                  "camera_broken",
+                  "other"
+                ],
                 "type": "string"
               },
               {
@@ -1038,6 +1045,34 @@
               }
             ],
             "title": "Longitude"
+          },
+          "no_images": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lost",
+                  "card_failed",
+                  "camera_broken",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Images"
+          },
+          "no_images_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Images Note"
           },
           "not_done": {
             "anyOf": [
@@ -2373,6 +2408,539 @@
           "amount"
         ],
         "title": "CloseAfter",
+        "type": "object"
+      },
+      "CloseWithoutImagesAnswer": {
+        "additionalProperties": false,
+        "description": "What POST /api/visits/close-without-images answers: the visit that left the camera, with why its deployment has no images (or without it, when opened again).",
+        "properties": {
+          "actions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actions"
+          },
+          "bait_use": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bait Use"
+          },
+          "battery_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Battery Status"
+          },
+          "calibration": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calibration"
+          },
+          "camera_depth": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Depth"
+          },
+          "camera_heading": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Heading"
+          },
+          "camera_height": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Height"
+          },
+          "camera_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Id"
+          },
+          "camera_interval": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Interval"
+          },
+          "camera_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Model"
+          },
+          "camera_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Ref"
+          },
+          "camera_serial": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Serial"
+          },
+          "camera_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Status"
+          },
+          "camera_tilt": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Tilt"
+          },
+          "card_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Status"
+          },
+          "comments": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comments"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "date_time_ok": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Time Ok"
+          },
+          "deployment_groups": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployment Groups"
+          },
+          "deployment_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployment Id"
+          },
+          "detection_distance": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detection Distance"
+          },
+          "feature_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feature Type"
+          },
+          "habitat": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Habitat"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "location_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Id"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
+          },
+          "no_images": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lost",
+                  "card_failed",
+                  "camera_broken",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Images"
+          },
+          "no_images_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Images Note"
+          },
+          "num_photos": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Num Photos"
+          },
+          "sd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sd"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session"
+          },
+          "setup_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup By"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time"
+          },
+          "timestamp_issues": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timestamp Issues"
+          },
+          "trappers": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trappers"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "when": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When"
+          }
+        },
+        "title": "CloseWithoutImagesAnswer",
+        "type": "object"
+      },
+      "CloseWithoutImagesRequest": {
+        "description": "The visit that left a camera (found by its location, day and time), whose deployment is closed with no images — or opened again, with no reason (#287).\n\nAttributes:\n    research_project_id: The research project.\n    location_id: The location of the visit that left the camera, in any case.\n    date: Its day, on the wall clock of the location.\n    time: Its time.\n    reason: Why there are no images: ``lost``, ``card_failed``, ``camera_broken`` or ``other``; None to open it again.\n    note: What else is worth saying of it.\n\nExample::\n\n    {\"research_project_id\": \"DONA\", \"location_id\": \"DONA_0043\", \"date\": \"2026-06-01\", \"time\": \"09:00:00\", \"reason\": \"camera_broken\", \"note\": \"Full in two days.\"}",
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "location_id": {
+            "minLength": 1,
+            "title": "Location Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lost",
+                  "card_failed",
+                  "camera_broken",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "research_project_id": {
+            "minLength": 1,
+            "title": "Research Project Id",
+            "type": "string"
+          },
+          "time": {
+            "format": "time",
+            "title": "Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "research_project_id",
+          "location_id",
+          "date",
+          "time"
+        ],
+        "title": "CloseWithoutImagesRequest",
         "type": "object"
       },
       "ClosedByFile": {
@@ -3806,7 +4374,7 @@
       },
       "DeploymentOfVisits": {
         "additionalProperties": false,
-        "description": "A deployment two visits make.\n\nAttributes:\n    deployment_id: Its id.\n    collection: Its collection.\n    site: Its location.\n    status: Its state.\n    start: When it started.\n    end: When it ended, or None.\n    setup_by: Who set it up.\n    camera_id: Its camera.\n    card: Its card.\n    photos_counted: The photos counted on the card.\n    card_full: Whether the card was full.\n    comments: What was noted.\n    fields: The fields of the deployment the visits give.\n    no_images: Why it has no images, if it has none.\n    start_session: The revision that started it.\n    end_session: The revision that ended it.\n    start_local: When it started, on the wall clock of the location.\n    end_local: When it ended, ditto.\n    timezone: The timezone of the location.\n    images_stored: Whether its images are in the collections folder.\n    uploaded_at: When it was uploaded, or None.\n    on_trapper: Whether TRAPPER has it.\n    uploads: What was sent of it.\n    upload_states: Where it stands for each destination.",
+        "description": "A deployment two visits make.\n\nAttributes:\n    deployment_id: Its id.\n    collection: Its collection.\n    site: Its location.\n    status: Its state.\n    start: When it started.\n    end: When it ended, or None.\n    setup_by: Who set it up.\n    camera_id: Its camera.\n    card: Its card.\n    photos_counted: The photos counted on the card.\n    card_full: Whether the card was full.\n    comments: What was noted.\n    fields: The fields of the deployment the visits give.\n    no_images: Why it has no images, if it has none: ``stolen``, or the reason the person closed it with.\n    no_images_note: What the person said of it, if anything.\n    start_session: The revision that started it.\n    end_session: The revision that ended it.\n    start_local: When it started, on the wall clock of the location.\n    end_local: When it ended, ditto.\n    timezone: The timezone of the location.\n    images_stored: Whether its images are in the collections folder.\n    uploaded_at: When it was uploaded, or None.\n    on_trapper: Whether TRAPPER has it.\n    uploads: What was sent of it.\n    upload_states: Where it stands for each destination.",
         "properties": {
           "camera_id": {
             "anyOf": [
@@ -3891,6 +4459,13 @@
           "no_images": {
             "anyOf": [
               {
+                "enum": [
+                  "stolen",
+                  "lost",
+                  "card_failed",
+                  "camera_broken",
+                  "other"
+                ],
                 "type": "string"
               },
               {
@@ -3898,6 +4473,17 @@
               }
             ],
             "title": "No Images"
+          },
+          "no_images_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Images Note"
           },
           "on_trapper": {
             "title": "On Trapper",
@@ -3991,6 +4577,7 @@
           "comments",
           "fields",
           "no_images",
+          "no_images_note",
           "start_session",
           "end_session",
           "start_local",
@@ -7011,6 +7598,34 @@
             ],
             "title": "Longitude"
           },
+          "no_images": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lost",
+                  "card_failed",
+                  "camera_broken",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Images"
+          },
+          "no_images_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Images Note"
+          },
           "num_photos": {
             "anyOf": [
               {
@@ -7521,6 +8136,34 @@
               }
             ],
             "title": "Longitude"
+          },
+          "no_images": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lost",
+                  "card_failed",
+                  "camera_broken",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Images"
+          },
+          "no_images_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Images Note"
           },
           "num_photos": {
             "anyOf": [
@@ -11701,6 +12344,34 @@
             ],
             "title": "Longitude"
           },
+          "no_images": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lost",
+                  "card_failed",
+                  "camera_broken",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Images"
+          },
+          "no_images_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Images Note"
+          },
           "num_photos": {
             "anyOf": [
               {
@@ -15568,6 +16239,34 @@
             ],
             "title": "Longitude"
           },
+          "no_images": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lost",
+                  "card_failed",
+                  "camera_broken",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Images"
+          },
+          "no_images_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Images Note"
+          },
           "num_photos": {
             "anyOf": [
               {
@@ -17081,6 +17780,34 @@
             ],
             "title": "Longitude"
           },
+          "no_images": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lost",
+                  "card_failed",
+                  "camera_broken",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Images"
+          },
+          "no_images_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Images Note"
+          },
           "num_photos": {
             "anyOf": [
               {
@@ -17127,6 +17854,7 @@
                   "deployed",
                   "collected",
                   "stolen",
+                  "no_images",
                   "not_visited",
                   "no_camera"
                 ],
@@ -17206,7 +17934,7 @@
       },
       "VisitTold": {
         "additionalProperties": false,
-        "description": "A visit as the app tells it: the people, the card and the location by their names, not by their records. Every field is there when the\nvisit has it (see ``domain.shapes.Visit``).\n\nAttributes:\n    id: Its id.\n    location_id: Its location, in any case.\n    session: The revision: ``R0001``…\n    date: Its day, on the wall clock of the location.\n    time: Its time.\n    when: The instant, in UTC.\n    actions: ``SiteStart``, ``Installation``, ``Revision``, ``Desinstallation``, ``Stolen`` or ``Archive``.\n    trappers: Who went, by name.\n    camera_status: How it found the camera.\n    battery_status: ``OK`` or ``NoBatteries``.\n    card_status: ``OK`` or ``CardFull``.\n    num_photos: The photos it counted on the card.\n    sd: The SD card left, by its label.\n    date_time_ok: Whether the camera's clock was right.\n    calibration: Whether the camera was calibrated.\n    latitude: Where, WGS84.\n    longitude: Where, WGS84.\n    deployment_id: The deployment it started, once its images are imported.\n    state: ``deployed``, ``collected``, ``stolen``, ``not_visited`` or ``no_camera``.\n    created_at: When it was made.\n    updated_at: When it was last changed.\n    setup_by: Who set it up, by name.\n    camera_ref: The record of the camera, by its id.\n    camera_id: The label of the camera.\n    camera_model: Its model.\n    camera_serial: Its serial number.\n    camera_interval: Seconds between two triggers.\n    camera_height: In metres.\n    camera_depth: In metres.\n    camera_tilt: Degrees.\n    camera_heading: Degrees from north.\n    detection_distance: In metres.\n    timestamp_issues: Whether its dates have problems.\n    bait_use: Whether bait was used.\n    feature_type: Where it is.\n    habitat: Its habitat.\n    deployment_groups: The groups it is of.\n    comments: What was noted.\n    tags: Its tags.",
+        "description": "A visit as the app tells it: the people, the card and the location by their names, not by their records. Every field is there when the\nvisit has it (see ``domain.shapes.Visit``).\n\nAttributes:\n    id: Its id.\n    location_id: Its location, in any case.\n    session: The revision: ``R0001``…\n    date: Its day, on the wall clock of the location.\n    time: Its time.\n    when: The instant, in UTC.\n    actions: ``SiteStart``, ``Installation``, ``Revision``, ``Desinstallation``, ``Stolen`` or ``Archive``.\n    trappers: Who went, by name.\n    camera_status: How it found the camera.\n    battery_status: ``OK`` or ``NoBatteries``.\n    card_status: ``OK`` or ``CardFull``.\n    num_photos: The photos it counted on the card.\n    sd: The SD card left, by its label.\n    date_time_ok: Whether the camera's clock was right.\n    calibration: Whether the camera was calibrated.\n    latitude: Where, WGS84.\n    longitude: Where, WGS84.\n    deployment_id: The deployment it started, once its images are imported.\n    no_images: Why the deployment it started has no images, when the person closed it so (#287): ``lost``, ``card_failed``, ``camera_broken`` or ``other``.\n    no_images_note: What else is said of it.\n    state: ``deployed``, ``collected``, ``stolen``, ``no_images``, ``not_visited`` or ``no_camera``.\n    created_at: When it was made.\n    updated_at: When it was last changed.\n    setup_by: Who set it up, by name.\n    camera_ref: The record of the camera, by its id.\n    camera_id: The label of the camera.\n    camera_model: Its model.\n    camera_serial: Its serial number.\n    camera_interval: Seconds between two triggers.\n    camera_height: In metres.\n    camera_depth: In metres.\n    camera_tilt: Degrees.\n    camera_heading: Degrees from north.\n    detection_distance: In metres.\n    timestamp_issues: Whether its dates have problems.\n    bait_use: Whether bait was used.\n    feature_type: Where it is.\n    habitat: Its habitat.\n    deployment_groups: The groups it is of.\n    comments: What was noted.\n    tags: Its tags.",
         "properties": {
           "actions": {
             "anyOf": [
@@ -17518,6 +18246,34 @@
               }
             ],
             "title": "Longitude"
+          },
+          "no_images": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lost",
+                  "card_failed",
+                  "camera_broken",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Images"
+          },
+          "no_images_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Images Note"
           },
           "num_photos": {
             "anyOf": [
@@ -18111,6 +18867,34 @@
               }
             ],
             "title": "Longitude"
+          },
+          "no_images": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lost",
+                  "card_failed",
+                  "camera_broken",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Images"
+          },
+          "no_images_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Images Note"
           },
           "num_photos": {
             "anyOf": [
@@ -26497,6 +27281,71 @@
           }
         },
         "summary": "Visit Book",
+        "tags": [
+          "visits"
+        ]
+      }
+    },
+    "/api/visits/close-without-images": {
+      "post": {
+        "description": "Closes the deployment a visit started with no images, and says why — or, with no reason, opens it again (#287).",
+        "operationId": "close_without_images_api_visits_close_without_images_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseWithoutImagesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloseWithoutImagesAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "A problem (RFC 9457): the request is not valid, or a record can't be."
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "A problem (RFC 9457): the request was refused."
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "A problem (RFC 9457): the app failed."
+          }
+        },
+        "summary": "Close Without Images",
         "tags": [
           "visits"
         ]

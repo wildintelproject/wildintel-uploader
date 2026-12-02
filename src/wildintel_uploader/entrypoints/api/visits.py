@@ -14,11 +14,11 @@ from wildintel_uploader.entrypoints.api import streaming
 from wildintel_uploader.modules.visits.domain.models import ImportOptions, VisitLocked, VisitMissing, VisitRefused, VisitsError
 from wildintel_uploader.modules.visits.domain.ports import VisitsAndDeployments, VisitsBook, VisitsByHand, VisitsFiles, VisitsKept, VisitsRevisions, VisitsService
 from wildintel_uploader.modules.visits.infrastructure.api_schemas import (
-    CreateRevisionRequest, ImportVisitsCsvRequest, LinkVisitRequest, ListVisitsRequest, MarkNotVisitedRequest, SaveVisitRequest, UpdateVisitRequest,
+    CloseWithoutImagesRequest, CreateRevisionRequest, ImportVisitsCsvRequest, LinkVisitRequest, ListVisitsRequest, MarkNotVisitedRequest, SaveVisitRequest, UpdateVisitRequest,
     VisitsCsvColumnsRequest,
 )
 from wildintel_uploader.modules.visits.infrastructure.api_schemas import (  # what its routes answer
-    ClosedVisitsAnswer, CreateRevisionAnswer, CsvColumnsAnswer, DeploymentsAnswer, EpicollectDownloadAnswer, ImportVisitsCsvAnswer, LinkVisitAnswer, ListVisitsAnswer, MarkNotVisitedAnswer, SaveVisitAnswer, UpdateVisitAnswer, VisitBookAnswer, VisitsExported,
+    ClosedVisitsAnswer, CloseWithoutImagesAnswer, CreateRevisionAnswer, CsvColumnsAnswer, DeploymentsAnswer, EpicollectDownloadAnswer, ImportVisitsCsvAnswer, LinkVisitAnswer, ListVisitsAnswer, MarkNotVisitedAnswer, SaveVisitAnswer, UpdateVisitAnswer, VisitBookAnswer, VisitsExported,
 )
 
 router = APIRouter(prefix="/api/visits", tags=["visits"], route_class=DishkaSyncRoute)
@@ -247,6 +247,22 @@ def link_visit(req: LinkVisitRequest, visits: FromDishka[VisitsAndDeployments]) 
         HTTPException: 422 a visit the rules refuse; 409 one that can't be changed now; 404 one that is not there; 400 what can't be read.
     """
     return _http(lambda: visits.link(req.research_project_id, req.location_id, req.date.isoformat(), req.time.isoformat(), req.deployment_id))
+
+
+@router.post("/close-without-images", response_model=CloseWithoutImagesAnswer, response_model_exclude_unset=True)
+def close_without_images(req: CloseWithoutImagesRequest, visits: FromDishka[VisitsAndDeployments]) -> dict:
+    """Closes the deployment a visit started with no images, and says why — or, with no reason, opens it again (#287).\f
+
+    Args:
+        req: The request: see ``CloseWithoutImagesRequest``.
+
+    Returns:
+        What ``CloseWithoutImagesAnswer`` says.
+
+    Raises:
+        HTTPException: 422 it can't be closed (its card was not collected, its camera was stolen, or it is closed already); 409 its images are imported; 404 there is no such visit.
+    """
+    return _http(lambda: visits.close_without_images(req.research_project_id, req.location_id, req.date.isoformat(), req.time.isoformat(), req.reason, req.note))
 
 
 @router.post("/deployments", response_model=DeploymentsAnswer, response_model_exclude_unset=True)

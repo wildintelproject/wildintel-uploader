@@ -419,6 +419,79 @@ def test_a_stolen_camera_closes_its_deployment_with_no_images(tmp_path: Path):
     assert [(c["visit"]["date"], c["end"]["date"]) for c in closed] == [("2026-08-05", "2026-10-02")]
 
 
+def _close(date: str, reason, note=None, site: str = "dona_01"):
+    return _client().post("/api/visits/close-without-images", json={"research_project_id": "DONA", "location_id": site, "date": date, "time": "09:00:00", "reason": reason, "note": note})
+
+
+def test_a_deployment_whose_images_are_lost_is_closed_with_its_reason_and_is_no_longer_offered(tmp_path: Path):
+    """#287: both visits are fine, but the card failed: the person closes the deployment with no images, and says why."""
+    with _in(tmp_path):
+        _save_all([_visit("2026-06-10", ["Installation"]), _visit("2026-08-05", ["Revision"], num_photos=1620), _visit("2026-10-02", ["Revision"], session="R0003", num_photos=300)])
+        before = _closed()
+        closed = _close("2026-06-10", "card_failed", "  It filled in two days.  ")
+        found = sorted(_client().post("/api/visits/deployments", json={"research_project_id": "DONA"}).json()["results"], key=lambda d: d["start"])
+        book = {v["date"]: v for v in _client().post("/api/visits/book", json={"research_project_id": "DONA"}).json()["results"]}
+        after = _closed()
+
+    assert [c["visit"]["date"] for c in before] == ["2026-08-05", "2026-06-10"]
+    assert closed.status_code == 200 and (closed.json()["no_images"], closed.json()["no_images_note"], closed.json()["state"]) == ("card_failed", "It filled in two days.", "no_images")
+    first, second, still_out = found
+    assert (first["no_images"], first["no_images_note"], first["status"], first["images_stored"], first["upload_states"]) == ("card_failed", "It filled in two days.", "closed", False, [])
+    assert (second["no_images"], second["no_images_note"]) == (None, None) and still_out["status"] == "open"   # the others are as they were
+    assert book["2026-06-10"]["deployment_no_images"] == "card_failed" and book["2026-06-10"]["state"] == "no_images"
+    assert book["2026-06-10"]["locked"] and book["2026-08-05"]["locked"]                      # the two visits of it can't be edited now
+    assert [c["visit"]["date"] for c in after] == ["2026-08-05"]                            # not offered to import any more
+
+
+def test_a_deployment_closed_with_no_images_is_opened_again_by_the_person(tmp_path: Path):
+    with _in(tmp_path):
+        _save_all([_visit("2026-06-10", ["Installation"]), _visit("2026-08-05", ["Revision"], num_photos=1620)])
+        _close("2026-06-10", "lost", "Deleted by mistake")
+        reopened = _close("2026-06-10", None)
+        found = _client().post("/api/visits/deployments", json={"research_project_id": "DONA"}).json()["results"]
+        book = {v["date"]: v for v in _client().post("/api/visits/book", json={"research_project_id": "DONA"}).json()["results"]}
+        offered = _closed()
+        again = _close("2026-06-10", None)
+
+    assert reopened.status_code == 200 and "no_images" not in reopened.json() and "no_images_note" not in reopened.json()
+    assert (found[0]["no_images"], found[0]["no_images_note"]) == (None, None) and book["2026-06-10"]["state"] == "collected" and not book["2026-06-10"]["locked"]
+    assert [c["visit"]["date"] for c in offered] == ["2026-06-10"]
+    assert again.status_code == 422 and "was not closed with no images" in again.json()["detail"]
+
+
+def test_what_cannot_be_closed_with_no_images_is_refused_saying_why(tmp_path: Path):
+    with _in(tmp_path):
+        _save_all([_visit("2026-06-10", ["Installation"]), _visit("2026-08-05", ["Stolen", "Installation"], session="R0002"), _visit("2026-10-02", ["Revision"], session="R0003", num_photos=300)])
+        stolen = _close("2026-06-10", "lost")                       # its camera was stolen: it has no images already
+        out = _close("2026-10-02", "lost")                          # its card was not collected yet
+        nothing = _close("2030-01-01", "lost")
+        wrong = _client().post("/api/visits/close-without-images", json={"research_project_id": "DONA", "location_id": "DONA_01", "date": "2026-08-05", "time": "09:00:00", "reason": "stolen"})
+        _client().post("/api/visits/link", json={"research_project_id": "DONA", "location_id": "DONA_01", "date": "2026-08-05", "time": "09:00:00", "deployment_id": "R0002-DONA_01"})
+        imported = _close("2026-08-05", "lost")
+
+    assert stolen.status_code == 422 and "its camera was found stolen" in stolen.json()["detail"]
+    assert out.status_code == 422 and "has not been collected" in out.json()["detail"]
+    assert nothing.status_code == 404
+    assert wrong.status_code == 422                                                # only the reasons of the list
+    assert imported.status_code == 409 and "images of R0002-DONA_01 are imported" in imported.json()["detail"]
+
+
+def test_closing_twice_is_refused_and_each_reason_is_kept(tmp_path: Path):
+    reasons = ["lost", "card_failed", "camera_broken", "other"]
+    with _in(tmp_path):
+        _save_all([_visit("2026-06-10", ["Installation"]), _visit("2026-08-05", ["Revision"], num_photos=1620)])
+        kept = []
+        for reason in reasons:
+            assert _close("2026-06-10", reason).status_code == 200
+            kept.append(_client().post("/api/visits/deployments", json={"research_project_id": "DONA"}).json()["results"][0]["no_images"])
+            assert _client().post("/api/visits/close-without-images", json={"research_project_id": "DONA", "location_id": "DONA_01", "date": "2026-06-10", "time": "09:00:00"}).status_code == 200
+        _close("2026-06-10", "lost")
+        twice = _close("2026-06-10", "other")
+
+    assert kept == reasons
+    assert twice.status_code == 422 and "is closed with no images already" in twice.json()["detail"]
+
+
 def test_a_visit_linked_to_a_deployment_is_not_offered_again(tmp_path: Path):
     with _in(tmp_path):
         _save_all([_visit("2026-06-10", ["Installation"]), _visit("2026-08-05", ["Revision"], num_photos=1620)])

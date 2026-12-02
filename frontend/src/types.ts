@@ -643,7 +643,10 @@ export type CameraStatus = 'planned' | 'ready' | 'active' | 'archived'
 export type SdCardStatus = 'planned' | 'ready' | 'active' | 'archived'
 /** Why a camera or an SD card was archived. */
 /** Where a visit is in its life. */
-export type VisitState = 'planned' | 'deployed' | 'collected' | 'stolen' | 'not_visited' | 'no_camera' | 'unknown'
+/** Why a deployment has no images (#287): the camera was stolen (a visit says so), or the person closed it with one of the other reasons. */
+export type NoImagesReason = 'lost' | 'card_failed' | 'camera_broken' | 'other'
+export type NoImages = 'stolen' | NoImagesReason
+export type VisitState = 'planned' | 'deployed' | 'collected' | 'stolen' | 'no_images' | 'not_visited' | 'no_camera' | 'unknown'
 export type ArchiveReason = 'lost' | 'stolen' | 'broken' | 'other'
 export type TrapperStatus = 'active' | 'inactive' | 'archived'
 export type LocationStatus = 'planned' | 'pending' | 'ready' | 'active' | 'archived'
@@ -810,6 +813,9 @@ export interface StoredVisit extends Omit<DeploymentFields, 'deployment_id' | 'l
   when?: string
   /** Where the visit is in its life — kept by the backend when the visit is added, and changed when a later visit collects its card. */
   state?: VisitState | null
+  /** Why the deployment it started has no images, when the person closed it so (#287), and what else was said of it. */
+  no_images?: NoImagesReason | null
+  no_images_note?: string | null
   /** What was done at the visit — one or more. */
   actions: ('SiteStart' | 'Installation' | 'Revision' | 'Desinstallation' | 'Stolen' | 'Archive')[]
   /** Who went on the visit. */
@@ -923,8 +929,8 @@ export interface BookVisit extends StoredVisit {
   timezone?: string | null
   deployment: string | null
   deployment_status: 'closed' | 'open' | null
-  /** The deployment this visit gave was closed with no images: the camera was stolen. */
-  deployment_no_images?: 'stolen' | null
+  /** The deployment this visit gave was closed with no images: the camera was stolen, or the person closed it with a reason. */
+  deployment_no_images?: NoImages | null
   /** When the deployment this visit gave was uploaded to Trapper from here (null when it was not), and whether it is on Trapper — uploaded from here or synced from there. */
   uploaded_at?: string | null
   on_trapper?: boolean
@@ -963,8 +969,10 @@ export interface FieldDeployment {
   timezone?: string | null
   /** Whether the deployment was created and its images imported, and whether it is on Trapper (uploaded from here, or synced from there). */
   images_stored?: boolean
-  /** Why there are no images, and never will be: the camera was stolen, so the visit that found it closed the deployment with nothing collected. */
-  no_images?: 'stolen' | null
+  /** Why there are no images, and never will be: the camera was stolen — the visit that found it closed the deployment with nothing collected — or the person closed it with a reason. */
+  no_images?: NoImages | null
+  /** What the person said of it when closing it with no images. */
+  no_images_note?: string | null
   uploaded_at?: string | null
   on_trapper?: boolean
   /** What was done with it: one upload for each platform it was sent to. */

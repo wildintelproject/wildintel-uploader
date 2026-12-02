@@ -580,6 +580,17 @@ class VisitsUseCases(VisitsService):
         self._refresh_states(project)
         return linked
 
+    def close_without_images(self, project: str, location_id: str, date: str, time: str, reason: str | None, note: str | None = None) -> Visit:
+        """See VisitsAndDeployments.close_without_images."""
+        self._catalog.require_project(project, active=True)
+        if reason is not None and reason not in visit_deployments.NO_IMAGES_REASONS:
+            raise VisitRefused(f"{reason!r} is not a reason for a deployment with no images: {', '.join(visit_deployments.NO_IMAGES_REASONS)}.")
+        visit_deployments.without_images(self._visits.list(project), location_id, date, time, reopen=reason is None, keep_seconds=self._settings.keep_seconds())
+        visit = self._visits.set_no_images(project, location_id, date, time, reason, (note or "").strip() or None)
+        self._refresh_states(project)
+        # as it is now, with its state: the visit that was changed is the one asked for
+        return next((v for v in self._visits.list(project, location_id) if (v.get("date"), v.get("time")) == (date, time)), visit)
+
     def deployments(self, project: str, location_id: str | None = None) -> list[dict]:
         """See VisitsAndDeployments.deployments."""
         self._catalog.require_project(project)

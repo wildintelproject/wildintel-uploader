@@ -1,5 +1,8 @@
 """The visits offered to import are the closed deployments the visits say (#263): `closed` is worked out from `deployments`, so the two never disagree."""
-from wildintel_uploader.modules.visits.domain.deployments import closed, deployments
+import pytest
+
+from wildintel_uploader.modules.visits.domain.deployments import NO_IMAGES_REASONS, closed, deployments, locked, visit_states, without_images
+from wildintel_uploader.modules.visits.domain.models import VisitLocked, VisitMissing, VisitRefused
 
 
 def _visit(session: str, day: str, actions: list[str], site: str = "DONA_01", **more) -> dict:
@@ -50,3 +53,57 @@ def test_the_closed_visits_are_the_closed_deployments_with_images_not_linked():
                 if d["status"] == "closed" and not d["no_images"] and not (d["start_visit"].get("deployment_id") or d["end_visit"].get("deployment_id"))}
 
     assert {c["deployment_id"] for c in closed(visits)} == expected == {"R0001-DONA_01", "R0005-DONA_01", "R0003-DONA_02"}
+
+
+# ── a deployment the person closes with no images (#287) ──
+
+def _lost(**more) -> list[dict]:
+    return [_visit("R0041", "2026-06-01", ["Installation"], **more), _visit("R0042", "2026-07-01", ["Revision"], num_photos=1620), _visit("R0043", "2026-08-01", ["Revision"], num_photos=5)]
+
+
+def test_a_deployment_closed_with_no_images_says_why_and_is_not_offered():
+    visits = _lost(no_images="camera_broken", no_images_note="  Filled in two days. ")
+    first = deployments(visits)[0]
+
+    assert (first["deployment_id"], first["status"], first["no_images"], first["no_images_note"]) == ("R0041-DONA_01", "closed", "camera_broken", "Filled in two days.")
+    assert _pairs(closed(visits)) == [("R0042", "R0043", "R0042-DONA_01")]                      # the other one is still offered
+    assert deployments(_lost())[0]["no_images"] is None and deployments(_lost())[0]["no_images_note"] is None
+
+
+def test_the_state_of_the_visit_is_no_images_unless_the_camera_was_stolen_and_both_visits_are_locked():
+    states = visit_states(_lost(no_images="lost"))
+    stolen = visit_states([_visit("R0001", "2026-06-01", ["Installation"]), _visit("R0002", "2026-07-01", ["Stolen", "Installation"])])
+
+    assert states[("dona_01", "2026-06-01T09:00:00Z")] == "no_images"
+    assert stolen[("dona_01", "2026-06-01T09:00:00Z")] == "stolen"
+    assert locked(_lost(no_images="lost")) == {("dona_01", "2026-06-01T09:00:00Z"), ("dona_01", "2026-07-01T09:00:00Z")}
+    assert locked(_lost()) == set() and locked([_visit("R0001", "2026-06-01", ["Installation"]), _visit("R0002", "2026-07-01", ["Stolen", "Installation"])]) == set()
+
+
+def test_a_reason_is_ignored_while_the_camera_is_out_and_when_it_was_stolen():
+    out = deployments([_visit("R0041", "2026-06-01", ["Installation"], no_images="lost")])
+    stolen = deployments([_visit("R0001", "2026-06-01", ["Installation"], no_images="lost"), _visit("R0002", "2026-07-01", ["Stolen", "Installation"])])
+
+    assert [d["no_images"] for d in out] == [None] and stolen[0]["no_images"] == "stolen" and stolen[0]["no_images_note"] is None
+
+
+@pytest.mark.parametrize("visits, args, error, words", [
+    (_lost(), ("DONA_01", "2030-01-01", "09:00:00"), VisitMissing, "left no deployment"),
+    (_lost(), ("DONA_01", "2026-08-01", "09:00:00"), VisitRefused, "has not been collected"),
+    (_lost(deployment_id="R0041-DONA_01"), ("DONA_01", "2026-06-01", "09:00:00"), VisitLocked, "are imported"),
+    ([_visit("R0001", "2026-06-01", ["Installation"]), _visit("R0002", "2026-07-01", ["Stolen", "Installation"])], ("DONA_01", "2026-06-01", "09:00:00"), VisitRefused, "found stolen"),
+    (_lost(no_images="lost"), ("DONA_01", "2026-06-01", "09:00:00"), VisitRefused, "closed with no images already"),
+])
+def test_what_cannot_be_closed_with_no_images_is_refused(visits, args, error, words):
+    with pytest.raises(error, match=words):
+        without_images(visits, *args)
+
+
+def test_it_is_opened_again_only_when_the_person_closed_it():
+    assert without_images(_lost(no_images="other"), "dona_01", "2026-06-01", "09:00:00", reopen=True)["no_images"] == "other"
+    with pytest.raises(VisitRefused, match="was not closed with no images"):
+        without_images(_lost(), "DONA_01", "2026-06-01", "09:00:00", reopen=True)
+
+
+def test_the_reasons_are_the_four_of_the_list():
+    assert NO_IMAGES_REASONS == ("lost", "card_failed", "camera_broken", "other")

@@ -8,6 +8,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## Upcoming release
 
 ### Added
+- **A deployment whose images were lost or never existed can be closed with no images and a reason** (#287): the images were lost or deleted, the card failed,
+  the camera broke. The visit dashboard has the button; the deployment stays in the records with its
+  reason (and a note), is no longer offered to import, is not uploaded, and its visit is told as *No images*. It can be opened again while its images are not
+  imported. `POST /api/visits/close-without-images`; before, only a stolen camera could close a deployment with no images.
 - **The check of a file of visits shows how far it is** (#103): the bar of the step *Check the visits of the file* is no longer one that moves with no end;
   it says *Reading the rows… 1,270 of 2,116* and then *Checking the visits… 1,500 of 2,116*, and fills as it goes. The server tells it as the check runs
   (`POST /api/visits/import-csv/stream`, the same answer as `/import-csv` at the end).

@@ -577,12 +577,20 @@ they say of each deployment. When the visit that left a camera and the one that 
 
 **When the visits are registered** — by hand, from a CSV file or from Epicollect — the app says how many were added and asks what next: **register more visits** (it starts again at *Where do the visits come from?*), return to the task menu, or return to the main menu.
 
+#### A deployment with no images
+
+Sometimes a deployment has no images to import: the card failed, the images were lost or deleted, the camera broke and took only junk. Both visits are fine, so the app makes the deployment and, until you say otherwise, offers it to import for ever. Close it with no images from the **visit dashboard**: the row of the visit that left the camera has the button *Close the deployment with no images* (a crossed picture), beside *Create the deployment*.
+
+Choose **why** — *Images lost or deleted*, *SD card failed*, *Camera broken* or *Other reason* (which asks for a note) — and, if you like, write a note. The deployment stays in the records with its reason, is **no longer offered to import** and is **not uploaded**; its visit is told as *No images*, and the two visits of it cannot be edited while it is closed. A camera stolen needs none of this: the visit that finds it says so.
+
+Closed by mistake? The same row has *Open the deployment again*, which offers it to import again and frees its visits. It cannot be closed once its images are imported.
+
 ### Deployments dashboard
 
 Open **Deployments dashboard** from **Dashboards and statistics**. It is of the **default research project**, and it has the same head — with the research project card at the top right and the **Help & Legend** button — as the [visit dashboard](#visit-dashboard). Under the head are three blocks, in this order:
 
 1. **Revision selection** — a card for *All revisions* and one for each of the five most recent revisions (*R0003*… with how many deployments each has); the older ones are in the **Older revisions** list. Picking one narrows everything below to it.
-2. **Status metrics & filters** — the **Progress** card (the share of the deployments that are created, with a bar and how many are to create) and a card for each state, with its count: *Planned* (the card was collected, so the images are to be imported and the deployment created), *Created* (the images are stored) and *Not created* (the camera was stolen, so there are no images: it is left out of the progress). Pressing one shows only those; pressing it again shows them all.
+2. **Status metrics & filters** — the **Progress** card (the share of the deployments that are created, with a bar and how many are to create) and a card for each state, with its count: *Planned* (the card was collected, so the images are to be imported and the deployment created), *Created* (the images are stored) and *Not created* (there are no images and there never will be — the camera was stolen, or the deployment was closed with no images —: it is left out of the progress). Pressing one shows only those; pressing it again shows them all.
 3. **The table** — one panel with the search, the *Status* filter and **Reset**, the **active filters** and how many deployments match, the rows and the foot with the pages. The buttons at the right of **Reset** change its view: **as a table**, **as labels**, **on a map** or only the **search** field. The map is the one of the [Visit dashboard](#visit-dashboard) — the locations by their latitude and longitude on the map of OpenStreetMap, with the same zoom, dragging and background button — with a point for each **location** of the deployments that match: two deployments of a location in different revisions share it, and the point is the latest one's. Its colour is the state of that deployment (*Created*, *Planned* or *Not created*), a **tick** on the point says it was **uploaded**, and the legend says both. Pointing at a point opens its card — the deployment, the location, the coordinates, the period, the SD card, the images (or *Card full*) and the state — with the **buttons of its row** (its statistics, view, create or upload) and **Show it in the table**, which marks its row. A location with no coordinates is not drawn, and the line over the map says how many.
 
 The chevron at the left of the first two blocks folds them away, to leave only the table.

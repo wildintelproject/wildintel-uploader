@@ -289,6 +289,47 @@ describe('VisitBookPage', () => {
     expect(onOpenSettings).toHaveBeenCalledWith('locations', 'TATR', 'TATR_0001')
   })
 
+  it('closes the deployment of a collected visit with no images, saying why (#287), and shows it as closed with its reason', async () => {
+    mockedApi.visitBook.mockResolvedValueOnce({ results: [visit({ session: 'R0003', deployment: 'R0003-TATR_0001', deployment_status: 'closed' })] })
+    mockedApi.visitBook.mockResolvedValue({ results: [visit({ session: 'R0003', deployment: 'R0003-TATR_0001', deployment_status: 'closed', deployment_no_images: 'card_failed', no_images: 'card_failed', no_images_note: 'Filled in two days', state: 'no_images' })] })
+    const close = vi.fn(async () => ({}) as never)
+    mockedApi.closeWithoutImages = close
+    await pickProject()
+    await showAll()
+
+    await userEvent.click(await screen.findByRole('button', { name: /^Close the deployment of the visit R0003 to TATR_0001 with no images/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Close R0003-TATR_0001 with no images' })
+    expect(within(dialog).getByRole('button', { name: 'Close with no images' })).toBeDisabled()          // a reason first
+    await userEvent.selectOptions(within(dialog).getByLabelText('Why are there no images?'), 'card_failed')
+    await userEvent.type(within(dialog).getByLabelText(/^Note/), 'Filled in two days')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close with no images' }))
+
+    await waitFor(() => expect(close).toHaveBeenCalledWith('TATR', expect.objectContaining({ location_id: 'TATR_0001', session: 'R0003' }), 'card_failed', 'Filled in two days'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(mockedApi.visitBook).toHaveBeenCalledTimes(2)                                                  // the book is read again
+    expect(await screen.findByRole('img', { name: 'Images not stored' })).toHaveAttribute('title', 'No images: sd card failed — Filled in two days')
+    expect(screen.queryByRole('button', { name: /^Create the deployment/ })).not.toBeInTheDocument()     // no longer offered
+    expect(screen.queryByRole('button', { name: /^Close the deployment of the visit/ })).not.toBeInTheDocument()
+  })
+
+  it('opens again a deployment the person closed with no images — and not one whose camera was stolen', async () => {
+    mockedApi.visitBook.mockResolvedValue({ results: [
+      visit({ session: 'R0003', deployment: 'R0003-TATR_0001', deployment_status: 'closed', deployment_no_images: 'lost', no_images: 'lost', state: 'no_images' }),
+      visit({ session: 'R0003', location_id: 'TATR_0002', deployment: 'R0003-TATR_0002', deployment_status: 'closed', deployment_no_images: 'stolen', state: 'stolen' }),
+    ] })
+    const close = vi.fn(async () => ({}) as never)
+    mockedApi.closeWithoutImages = close
+    await pickProject()
+    await showAll()
+
+    expect(screen.queryByRole('button', { name: /^Open the deployment of the visit R0003 to TATR_0002 again/ })).not.toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: /^Open the deployment of the visit R0003 to TATR_0001 again/ }))
+    const dialog = await screen.findByRole('dialog', { name: 'Open R0003-TATR_0001 again' })
+    expect(dialog).toHaveTextContent('images lost or deleted')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Open it again' }))
+    await waitFor(() => expect(close).toHaveBeenCalledWith('TATR', expect.objectContaining({ location_id: 'TATR_0001' }), null, ''))
+  })
+
   it('has a button to see the visit of the revision before and the one after, to the same location — there only where there is one', async () => {
     mockedApi.visitBook.mockResolvedValue({ results: [
       visit({ session: 'R0001', date: '2024-06-01', comments: 'first trip', deployment_status: 'closed' }),
@@ -306,7 +347,7 @@ describe('VisitBookPage', () => {
     expect(within(row('TATR_0001', 'R0002')).queryByRole('button', { name: /^Show the next visit to TATR_0001/ })).not.toBeInTheDocument()          // the last revision of the location
     expect(within(row('TATR_0002', 'R0001')).queryByRole('button', { name: /^Show the next visit to TATR_0002/ })).not.toBeInTheDocument()          // nothing after it
     // only what applies is there, View between the one before and the one after: the first revision has no one before; a visit made is not created again, its deployment is
-    expect(within(row('TATR_0001', 'R0001')).getAllByRole('button').filter((b) => b.hasAttribute('aria-label')).map((b) => b.getAttribute('aria-label')?.split(' to ')[0])).toEqual(['Edit the visit R0001', 'View the visit R0001', 'Show the next visit', 'Create the deployment of the visit R0001'])
+    expect(within(row('TATR_0001', 'R0001')).getAllByRole('button').filter((b) => b.hasAttribute('aria-label')).map((b) => b.getAttribute('aria-label')?.split(' to ')[0])).toEqual(['Edit the visit R0001', 'View the visit R0001', 'Show the next visit', 'Create the deployment of the visit R0001', 'Close the deployment of the visit R0001'])
 
     await userEvent.click(within(row('TATR_0001', 'R0002')).getByRole('button', { name: 'Show the previous visit to TATR_0001 (R0001)' }))
     // the revision before is picked and its visit to the location is the current one

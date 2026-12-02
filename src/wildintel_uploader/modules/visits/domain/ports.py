@@ -232,6 +232,28 @@ class VisitsAndDeployments(ABC):
         """
 
     @abstractmethod
+    def close_without_images(self, project: str, location_id: str, date: str, time: str, reason: str | None, note: str | None = None) -> Visit:
+        """Closes the deployment that a visit started with no images, and says why (#287) — or opens it again, with no reason: the images were lost or deleted,
+        the card failed, the camera broke. It is no longer offered to import, nor uploaded, and stays in the records with its reason.
+
+        Args:
+            project: The research project.
+            location_id: The site of the visit that left the camera, in any case.
+            date: Its day.
+            time: Its time.
+            reason: One of ``deployments.NO_IMAGES_REASONS``; None to open it again.
+            note: What else is worth saying of it.
+
+        Returns:
+            The visit.
+
+        Raises:
+            VisitMissing: There is no such visit, or it left no deployment.
+            VisitRefused: Its card was not collected, its camera was stolen, or it is closed already (or, to open it again, it was not closed so).
+            VisitLocked: Its images are imported.
+        """
+
+    @abstractmethod
     def deployments(self, project: str, location_id: str | None = None) -> list[dict]:
         """The deployments the visits say, closed and open, with where they were uploaded.
 
@@ -433,6 +455,25 @@ class VisitRepository(ABC):
             date: Its day.
             time: Its time.
             deployment_id: The deployment.
+
+        Returns:
+            The visit.
+
+        Raises:
+            VisitMissing: There is no such visit.
+        """
+
+    @abstractmethod
+    def set_no_images(self, project: str, location_id: str, date: str, time: str, reason: str | None, note: str | None) -> Visit:
+        """Writes down on a visit why the deployment it started has no images, or that it has (``reason`` None).
+
+        Args:
+            project: The research project.
+            location_id: The site of the visit, in any case.
+            date: Its day.
+            time: Its time.
+            reason: Why it has none, or None.
+            note: What else is said of it, or None.
 
         Returns:
             The visit.

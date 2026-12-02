@@ -223,6 +223,30 @@ class KeptVisits:
         self._write_raw(project, raw)
         return refs_of.as_told(visit, refs)
 
+    def set_no_images(self, project: str, location_id: str, date: str, time: str, reason: str | None, note: str | None) -> Visit:
+        """Records on a visit (found by its location, ignoring case, day and time) why the deployment it started has no images — or that it has.
+
+        Raises:
+            storage.StorageError: the visit isn't in the research project."""
+        self.list(project)
+        raw = self._raw(project)
+        refs = self._refs(project)
+        visit = next((v for v in raw if refs_of.site(v, refs).lower() == location_id.lower()
+                      and (refs_of.as_told(v, refs).get("date"), refs_of.as_told(v, refs).get("time")) == (date, time)), None)
+        if visit is None:
+            raise storage.StorageError(f"There is no visit to {location_id} on {date} at {time} in {project}.")
+        record = cast(dict, visit)
+        wanted = {"no_images": reason or None, "no_images_note": (note or None) if reason else None}
+        if any(record.get(key) != value for key, value in wanted.items()):
+            for key, value in wanted.items():
+                if value is None:
+                    record.pop(key, None)
+                else:
+                    record[key] = value
+            audit.touched(record)
+        self._write_raw(project, raw)
+        return refs_of.as_told(visit, refs)
+
     # the unknown visits and the revisions planned
 
     def unknown(self, project: str) -> builtins.list[UnknownVisit]:

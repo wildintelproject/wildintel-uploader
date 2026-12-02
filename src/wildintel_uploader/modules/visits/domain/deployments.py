@@ -17,6 +17,7 @@ from __future__ import annotations
 import re
 
 from wildintel_uploader.modules.visits.domain import rules as visit_rules
+from wildintel_uploader.modules.visits.domain.models import VisitLocked, VisitMissing, VisitRefused
 from wildintel_uploader.modules.visits.domain.rules import closes_collection
 from wildintel_uploader.modules.visits.domain.shapes import ClosedVisit, Location, UnknownVisit, Visit
 
@@ -286,20 +287,26 @@ def _utc(when: str | None, keep_seconds: bool = True) -> str:
 
 
 
+# Why a deployment closed by the person has no images (#287): the images were lost or deleted, the card failed, the camera broke and took only junk, or another reason.
+# A camera stolen is not one of them: the visit that finds it so says it.
+NO_IMAGES_REASONS = ("lost", "card_failed", "camera_broken", "other")
+
+
 def _deployment(collection: int, start: Visit, end: Visit | None, keep_seconds: bool = True, no_images: str | None = None) -> dict:
     """A deployment, from the visit that left the camera and — once it is collected — the one that collected it. When the camera was stolen the visit
-    that found it so closes the deployment, but nothing was collected: ``no_images`` says why there are none, and there never will be.
+    that found it so closes the deployment, but nothing was collected: ``no_images`` says why there are none, and there never will be. The person can
+    close, with a reason, a deployment whose images are lost (#287): the visit that left the camera says so (``no_images``, and ``no_images_note``).
 
     Args:
         collection: The number of its revision.
         start: The visit that left the camera.
         end: The visit that collected the card, or None while it is out.
         keep_seconds: Whether the seconds are kept.
-        no_images: Why it has no images (``"stolen"``), or None.
+        no_images: Why it has no images (``"stolen"``, or one of ``NO_IMAGES_REASONS``), or None.
 
     Returns:
         ``{"deployment_id", "collection", "site", "status": "closed" | "open", "start", "end", "setup_by", "camera_id", "card", "photos_counted",
-        "card_full", "comments", "fields", "start_visit", "end_visit", "no_images"}``.
+        "card_full", "comments", "fields", "start_visit", "end_visit", "no_images", "no_images_note"}``.
     """
     fields, notes = _fields(start, end)
     # who set it up: the one the visit that left it says (else who went); who collected it: who went on the visit that did
@@ -311,6 +318,7 @@ def _deployment(collection: int, start: Visit, end: Visit | None, keep_seconds: 
         # the card was full when it was collected: its photos are not counted, and the number is not given — the dashboards say so instead of it
         "card_full": bool(end and end.get("card_status") == "CardFull"), "comments": _comments(start, end, notes), "fields": fields,
         "start_visit": start, "end_visit": end, "no_images": no_images,
+        "no_images_note": _text(start.get("no_images_note")) if no_images and no_images != "stolen" else None,
     }
 
 
@@ -351,7 +359,8 @@ def deployments(visits: list[Visit], keep_seconds: bool = True) -> list[dict]:
                 # a stolen camera closes its deployment with no images: nothing was on a card that was taken away
                 out.append(_deployment(number - 1, earlier, later, keep_seconds, no_images="stolen"))
             elif closes_collection(later):
-                out.append(_deployment(number - 1, earlier, later, keep_seconds))
+                # closed by the person with no images (#287): the visit that left the camera says why
+                out.append(_deployment(number - 1, earlier, later, keep_seconds, no_images=earlier.get("no_images") or None))
         last = group[-1]
         number = session_number(last.get("session"))
         if _camera_stays(last) and number is not None:
@@ -389,8 +398,8 @@ def visit_states(visits: list[Visit], keep_seconds: bool = True) -> dict[tuple[s
         keep_seconds: Whether the seconds are kept.
 
     Returns:
-        ``{(site in lower case, instant): state}`` — ``not_visited`` (it could not be made); ``deployed``, ``collected`` or ``stolen`` for a visit
-        that left a camera (out there still, its card collected by a later visit, or the camera found stolen); ``no_camera`` for one that left none.
+        ``{(site in lower case, instant): state}`` — ``not_visited`` (it could not be made); ``deployed``, ``collected``, ``stolen`` or ``no_images`` for a
+        visit that left a camera (out there still, its card collected by a later visit, the camera found stolen, or closed by the person with no images); ``no_camera`` for one that left none.
     """
     started = {id(d["start_visit"]): d for d in deployments(visits, keep_seconds)}
     states: dict[tuple[str, str], str] = {}
@@ -399,7 +408,7 @@ def visit_states(visits: list[Visit], keep_seconds: bool = True) -> dict[tuple[s
         if _not_revised(v):
             state = "not_visited"
         elif d:
-            state = "deployed" if d["status"] == "open" else "stolen" if d["no_images"] else "collected"
+            state = ("deployed" if d["status"] == "open" else "stolen" if d["no_images"] == "stolen" else "no_images" if d["no_images"] else "collected")
         else:
             state = "no_camera"
         states[(str(v.get("location_id", "")).lower(), str(v.get("when") or ""))] = state
@@ -407,8 +416,58 @@ def visit_states(visits: list[Visit], keep_seconds: bool = True) -> dict[tuple[s
 
 
 
+def without_images(visits: list[Visit], location_id: str, date: str, time: str, reopen: bool = False, keep_seconds: bool = True) -> dict:
+    """The deployment that the visit to a location, on a day and at a time, started — when it can be closed with no images (#287), or opened again.
+
+    It can be closed when its card was collected and its images are not imported, and its camera was not found stolen (that one has no images already).
+    It can be opened again when the person closed it: not when the visits say it has none (a stolen camera), nor when its images are imported.
+
+    Args:
+        visits: The visits, told.
+        location_id: The location, in any case.
+        date: The day of the visit that left the camera, on the wall clock of its location.
+        time: Its time.
+        reopen: Whether it is opened again, and not closed.
+        keep_seconds: Whether the seconds are kept.
+
+    Returns:
+        The deployment (see ``_deployment``), as it is now.
+
+    Raises:
+        VisitMissing: The visit left no deployment, or there is no such visit.
+        VisitRefused: It can't be closed (or opened again): its card was not collected, or the camera was stolen, or it was not closed by the person.
+        VisitLocked: Its images are imported already.
+
+    Examples:
+        >>> visits = [{"location_id": "DONA_01", "session": "R0001", "date": "2026-06-01", "time": "09:00:00", "when": "2026-06-01T09:00:00Z", "actions": ["Installation"]},
+        ...           {"location_id": "DONA_01", "session": "R0002", "date": "2026-07-01", "time": "09:00:00", "when": "2026-07-01T09:00:00Z", "actions": ["Revision"], "num_photos": 900}]
+        >>> without_images(visits, "dona_01", "2026-06-01", "09:00:00")["deployment_id"]
+        'R0001-DONA_01'
+        >>> without_images(visits, "DONA_01", "2026-07-01", "09:00:00")
+        Traceback (most recent call last):
+        ...
+        wildintel_uploader.modules.visits.domain.models.VisitRefused: R0002-DONA_01 is not closed: the card of the camera has not been collected yet.
+    """
+    found = next((d for d in deployments(visits, keep_seconds)
+                  if str(d["site"]).lower() == location_id.lower() and (d["start_visit"].get("date"), d["start_visit"].get("time")) == (date, time)), None)
+    if found is None:
+        raise VisitMissing(f"The visit to {location_id} on {date} at {time} left no deployment.")
+    named = found["deployment_id"]
+    if found["status"] != "closed":
+        raise VisitRefused(f"{named} is not closed: the card of the camera has not been collected yet.")
+    if found["start_visit"].get("deployment_id") or (found["end_visit"] or {}).get("deployment_id"):
+        raise VisitLocked(f"The images of {named} are imported: it can't be closed with no images.")
+    if found["no_images"] == "stolen":
+        raise VisitRefused(f"{named} has no images already: its camera was found stolen.")
+    if reopen and not found["no_images"]:
+        raise VisitRefused(f"{named} was not closed with no images.")
+    if not reopen and found["no_images"]:
+        raise VisitRefused(f"{named} is closed with no images already.")
+    return found
+
+
 def locked(visits: list[Visit], keep_seconds: bool = True) -> set[tuple[str, str]]:
-    """The visits that can't be edited: those that start or close a deployment imported. The deployment is linked on the visit that left the camera
+    """The visits that can't be edited: those that start or close a deployment imported, or closed with no images by the person. The deployment is linked on the visit that left the camera
     (or, as it was linked before, on the one that collected the card): either says it.
 
     Args:
@@ -421,7 +480,8 @@ def locked(visits: list[Visit], keep_seconds: bool = True) -> set[tuple[str, str
     out = set()
     for d in deployments(visits, keep_seconds):
         start, end = d["start_visit"], d["end_visit"]
-        if end and (start.get("deployment_id") or end.get("deployment_id")):
+        # a deployment closed with no images by the person is as fixed as one imported: it is opened again with ``without_images``, not by editing its visits
+        if end and (start.get("deployment_id") or end.get("deployment_id") or (d["no_images"] and d["no_images"] != "stolen")):
             out |= {(str(v["location_id"]).lower(), str(v.get("when") or "")) for v in (start, end)}
     return out
 

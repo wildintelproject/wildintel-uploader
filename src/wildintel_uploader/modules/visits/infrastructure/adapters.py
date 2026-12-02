@@ -125,6 +125,15 @@ class StoredVisits(VisitRepository):
         with _failed():
             return self._kept.link(project, location_id, date, time, deployment_id)
 
+    def set_no_images(self, project: str, location_id: str, date: str, time: str, reason: str | None, note: str | None) -> Visit:
+        """See VisitRepository.set_no_images.
+
+        Raises:
+            VisitMissing: There is no such visit.
+        """
+        with _failed():
+            return self._kept.set_no_images(project, location_id, date, time, reason, note)
+
     def write_states(self, project: str, states: Mapping[tuple[str, str], str | None]) -> int:
         """See VisitRepository.write_states."""
         with _failed():

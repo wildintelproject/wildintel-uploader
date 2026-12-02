@@ -13,6 +13,7 @@ import SdCardDetails from './SdCardDetails'
 import DeploymentPhotos from './DeploymentPhotos'
 import { MENU_ICONS } from './TaskCard'
 import VisitDetails from './VisitDetails'
+import { noImagesText } from '../noImages'
 
 /** How many deployments a page has: ten rows of the table, six labels. */
 const PER_PAGE = 10
@@ -62,7 +63,7 @@ export default function FieldDeployments({ deployments: every, onShowSd, onShowL
   /** The research project of the deployments: with it, the photos of a created deployment can be looked at in a panel. */
   researchProjectId?: string
 }) {
-  // Every card that was left is a deployment to make; the ones whose camera was stolen will not be made (Not created).
+  // Every card that was left is a deployment to make; the ones whose camera was stolen, or that were closed with no images, will not be made (Not created).
   const deployments = every
   // The upload to each uploader in use is its own state, apart from the deployment's: planned from the start, then done or failed.
   const statesOf = (d: FieldDeployment): DeploymentUploadState[] => d.upload_states ?? [
@@ -157,7 +158,7 @@ export default function FieldDeployments({ deployments: every, onShowSd, onShowL
   const SQUARES: { filter: Exclude<Filter, ''>; label: string; note: string; tone: string; badge: string; icon: ReactNode }[] = [
     { filter: 'planned', label: 'Planned', note: 'Images collected: to be created', tone: 'text-zinc-600 dark:text-zinc-300', badge: 'bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300', icon: <Icon path={<><circle cx="12" cy="12" r="9" /><path d="M8 12h8" /></>} className="h-5 w-5" /> },
     { filter: 'created', label: 'Created', note: 'Images stored', tone: 'text-emerald-600 dark:text-emerald-400', badge: 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300', icon: <Icon path={<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />} className="h-5 w-5" /> },
-    { filter: 'not_created', label: 'Not created', note: 'Camera stolen: the card is gone', tone: 'text-red-600 dark:text-red-400', badge: 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300', icon: <Icon path={<><circle cx="12" cy="12" r="9" /><path d="M8 12h8" /></>} className="h-5 w-5" /> },
+    { filter: 'not_created', label: 'Not created', note: 'No images: a camera stolen, or closed with a reason', tone: 'text-red-600 dark:text-red-400', badge: 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300', icon: <Icon path={<><circle cx="12" cy="12" r="9" /><path d="M8 12h8" /></>} className="h-5 w-5" /> },
   ]
 
 
@@ -191,7 +192,7 @@ export default function FieldDeployments({ deployments: every, onShowSd, onShowL
           ...(latest.camera_id ? [['Camera', latest.camera_id] as [string, string]] : []),
           ...(group.length > 1 ? [['Deployments', String(group.length)] as [string, string]] : []),
         ],
-        footer: phase === 'created' ? (uploaded ? 'Uploaded' : 'Not uploaded yet') : phase === 'planned' ? 'Images not stored yet' : 'Camera stolen: no images',
+        footer: phase === 'created' ? (uploaded ? 'Uploaded' : 'Not uploaded yet') : phase === 'planned' ? 'Images not stored yet' : latest.no_images ? noImagesText(latest.no_images, latest.no_images_note).replace(/^Camera stolen$/, 'Camera stolen: no images') : 'No images',
         // what the card of the site offers: the buttons of its row, and to see it in the table
         actions: () => rowOptions(latest), pickName: 'Show it in the table', onPick: () => goTo(latest),
       })
@@ -213,7 +214,7 @@ export default function FieldDeployments({ deployments: every, onShowSd, onShowL
     : (d.card_full ? <span title="The card was full, so its images were not counted" className={cardFull}>Card full</span> : photosText(d)))
   const creation = (d: FieldDeployment) => (
     phaseOf(d) === 'not_created'
-                          ? <span title="The camera was stolen: the card is gone, so the deployment will not be created" className="rounded-full px-2.5 py-1 text-xs font-semibold bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300">Not created</span>
+                          ? <span title={d.no_images === 'stolen' || !d.no_images ? 'The camera was stolen: the card is gone, so the deployment will not be created' : `No images: ${noImagesText(d.no_images, d.no_images_note).toLowerCase()}. The deployment will not be created`} className="rounded-full px-2.5 py-1 text-xs font-semibold bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300">Not created</span>
                           : phaseOf(d) === 'planned'
                           ? <span className="rounded-full px-2.5 py-1 text-xs font-semibold bg-zinc-200 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300">Planned</span>
                           : <span className="rounded-full px-2.5 py-1 text-xs font-semibold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">Created</span>
@@ -435,7 +436,7 @@ export default function FieldDeployments({ deployments: every, onShowSd, onShowL
                   {SQUARES.map((q) => <div key={q.filter} className="flex items-baseline gap-3"><dt className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold ${q.badge}`}>{q.label}</dt><dd>{q.note}</dd></div>)}
                 </dl>
               </HelpCard>
-              <HelpCard title="Creation and uploads" tone="text-violet-600 dark:text-violet-400" icon={HELP_ICONS.upload}><p>A deployment is <em>planned</em> while its card is to be imported and <em>created</em> when its images are stored. <em>Not created</em> is a deployment of a camera that was stolen: the card is gone. Uploading is another thing: each deployment has an upload for every uploader in use, <em>planned</em> from the start, then <em>done</em> or <em>failed</em> — a failed one is tried again.</p></HelpCard>
+              <HelpCard title="Creation and uploads" tone="text-violet-600 dark:text-violet-400" icon={HELP_ICONS.upload}><p>A deployment is <em>planned</em> while its card is to be imported and <em>created</em> when its images are stored. <em>Not created</em> is a deployment that has no images and never will: its camera was stolen, or it was closed with no images and a reason (lost images, a card that failed, a camera that broke). Uploading is another thing: each deployment has an upload for every uploader in use, <em>planned</em> from the start, then <em>done</em> or <em>failed</em> — a failed one is tried again.</p></HelpCard>
               <HelpCard title="Filters and search" tone="text-sky-600 dark:text-sky-400" icon={HELP_ICONS.filter}><p>Search by deployment, location, card or camera, and filter by status; pick a revision above.</p></HelpCard>
             </HelpDrawer>
           )}

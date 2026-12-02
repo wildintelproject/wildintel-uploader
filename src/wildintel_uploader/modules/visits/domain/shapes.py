@@ -33,7 +33,9 @@ class Visit(TypedDict, total=False):
     latitude: float | None
     longitude: float | None
     deployment_id: str | None         # the deployment it started, once its images are imported
-    state: str | None                 # deployed, collected, stolen, not_visited, no_camera
+    no_images: str | None             # the person closed the deployment it started with no images: why (see deployments.NO_IMAGES_REASONS)
+    no_images_note: str | None        # what else is said of it
+    state: str | None                 # deployed, collected, stolen, no_images, not_visited, no_camera
     created_at: str | None
     updated_at: str | None
     setup_by: str | None              # told: who set it up, by name — kept: setup_by_ref
