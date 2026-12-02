@@ -84,3 +84,10 @@ def test_every_route_answers_with_an_exact_schema():
              for method in route.methods
              if not all(issubclass(t, ExactAnswer) for t in _types_in(route.response_model) if isinstance(t, type) and issubclass(t, BaseModel))]
     assert not loose, loose
+
+
+def test_the_openapi_the_frontend_makes_its_types_from_is_up_to_date():
+    """#252: ``frontend/openapi.json`` is the OpenAPI of the routes. When a route changes, ``wucli frontend types`` makes it again — and, from it,
+    ``frontend/src/api.generated.ts``, which CI checks too."""
+    from wildintel_uploader.web import openapi
+    assert openapi.FILE.read_text(encoding="utf-8") == openapi.schema_text(), "frontend/openapi.json is out of date: run `wucli frontend types`"

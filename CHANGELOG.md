@@ -8,6 +8,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## Upcoming release
 
 ### Changed
+- **The frontend's view of the answers is made from the OpenAPI of the backend** (#252): `wucli frontend types` makes `frontend/openapi.json` and, from it,
+  `src/api.generated.ts`; a test and CI fail when they are out of date, and `src/api.contract.ts` fails the build when what a route answers can no longer be
+  used as the type the frontend has for it. It already found four differences, now fixed (a session of an old version with no folder, the kinds of a check…).
 - **The schemas of the answers of the API say exactly what the routes answer** (#251), for every module: the keys always answered are required, their kinds
   are exact, nested objects are schemas of their own, and a key a schema does not say is refused. The OpenAPI says all of it.
 - **Every module is under the type checker in CI** (#250): deployments, settings and uploaders join the rest. `Settings`, made at start, has its

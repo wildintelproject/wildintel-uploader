@@ -8,7 +8,7 @@ from wildintel_uploader.shared.answers import ExactAnswer
 
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from wildintel_uploader.shared.camtrap import DeploymentFields
 
@@ -419,22 +419,26 @@ class DiscardAnswer(ExactAnswer):
 
 
 class LogPeriod(ExactAnswer):
-    """The start and the end of a deployment.
+    """The start and the end of a deployment, as the log says them.
 
     Attributes:
-        start: When it started, or None.
-        end: When it ended, or None.
+        start: When it started.
+        end: When it ended.
     """
-    start: str | None = None
-    end: str | None = None
+    start: str
+    end: str
 
 
-class FieldworkOfTheLog(LogPeriod):
+class FieldworkOfTheLog(ExactAnswer):
     """What the log of the field work says of a deployment.
 
     Attributes:
+        start: When it started, or None when the log does not say.
+        end: When it ended, or None.
         details: The fields it gives (who set it up, the camera, the comments…).
     """
+    start: str | None
+    end: str | None
     details: dict[str, Any]
 
 
@@ -471,6 +475,31 @@ class DeploymentPhotosListAnswer(ExactAnswer):
     photos: list[Photo]
 
 
+class ScanOfSession(ExactAnswer):
+    """What the scan of the folder of a session found, as the session keeps it.
+
+    Attributes:
+        file_count: How many files.
+        image_count: How many are images.
+        start_date: The first date of the images, if known.
+        end_date: The last.
+        camera_model: The camera model, if known.
+        warnings: What is odd.
+    """
+    file_count: int
+    image_count: int
+    start_date: str | None = None
+    end_date: str | None = None
+    camera_model: str | None = None
+    warnings: list[str]
+
+
+class DeploymentOfSession(DeploymentFields):
+    """The fields of the deployment of a session, as the session keeps them — every one is there (a field with no value is None, a list with none is
+    empty), which is what the schema of the answer says."""
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+
 class SessionShown(ExactAnswer):
     """A session of the wizard, as it is kept.
 
@@ -488,12 +517,12 @@ class SessionShown(ExactAnswer):
     task_id: str
     created_at: str
     updated_at: str | None = None
-    phase: str
-    task: str
+    phase: Literal["scanned", "selected", "ready"]
+    task: Literal["deployment", "upload", "session", "upload-session", "utils", "sync", "repair", "visits"]
     source_dir: str | None = None
-    scan: ScanResultFields | None = None
+    scan: ScanOfSession | None = None
     selection: DeploymentSelection | None = None
-    deployment: DeploymentFields | None = None
+    deployment: DeploymentOfSession | None = None
 
 
 class ListSessionsItem(SessionShown):
