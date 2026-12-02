@@ -93,6 +93,7 @@ def parse_visits(file: VisitFile, text: str, locations: list[Location], kept: li
     kept — what their actions ask and they lack, a camera or a card where it cannot be, two Revisions in a session… — comes back in "warnings": the
     visits are kept as the field wrote them and questioned, as the field records are.
 
+"progress" is told ``progress(step, done, total)`` as the rows are read ("rows") and then the visits are checked ("visits").
     `options` are the settings of the field records: "time_source" ("created_at", or "hour" to read the date and the hour typed) and "cards" (the SD cards of the settings, to tell which are archived). A row whose session and site are those of a visit already
     kept is that visit: left as it is, and counted as skipped.
 
@@ -161,7 +162,9 @@ def parse_visits(file: VisitFile, text: str, locations: list[Location], kept: li
         report[n] = {**report.get(n, {"row": n, "site": ""}), "result": "problem", "label": rules.error_label(code), "message": message}
 
     by_new_site: list[Location] = []   # the locations that a visit that says New site made
+    progress = options.get("progress") or (lambda step, done, total: None)   # how far the check is: told as the rows are read, then as the visits are checked
     for n, row in enumerate(rows, start=2):
+        progress("rows", n - 2, len(rows))
         found = re.search(r"\d+", row.get("session", ""))
         report[n] = {"row": n, "site": row.get("location_id", ""), "session": f"R{int(found.group(0)):04d}" if found else "", "actions": row.get("actions", ""), "result": "ok", "label": "", "message": "", "data": dict(row)}
         site = row.get("location_id", "")
@@ -321,7 +324,10 @@ def parse_visits(file: VisitFile, text: str, locations: list[Location], kept: li
 
     # the visits that fill an unknown one come last: each is checked with the visits after it that it touches, and those need the other visits of its revision to be there
     # at the same instant, a visit that takes a camera away is taken first: the camera it takes can be put up at another site at that same minute
-    for visit in sorted(visits, key=lambda v: (fills_unknown(v), *visit_rules.by_time_takings_first(v))):
+    progress("rows", len(rows), len(rows))
+    in_order = sorted(visits, key=lambda v: (fills_unknown(v), *visit_rules.by_time_takings_first(v)))
+    for done, visit in enumerate(in_order):
+        progress("visits", done, len(in_order))
         number = visit_rules.session_number(visit.get("session"))
         fills = fills_unknown(visit)
         if number is not None and number not in gate and not fills:
@@ -388,6 +394,7 @@ def parse_visits(file: VisitFile, text: str, locations: list[Location], kept: li
             problem(n, " ".join(dict.fromkeys(reasons)), getattr((own or reasons)[0], "code", "visit_refused"), waits=not own)
         else:
             accepted.append(visit)
+    progress("visits", len(in_order), len(in_order))
     refused_ids = {id(v) for v in visits} - {id(v) for v in accepted}
     visits = [v for v in visits if id(v) not in refused_ids]
     new_sites = [visit_rules.new_site(site, records, locations) for site, records in sorted(held.items())]

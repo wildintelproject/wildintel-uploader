@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import VisitsPage, { detailsErrors, addName, namesOf, removeName, sessionName, sessionOf, toStored, visitErrors, batteryStatus, cardStatus, onlyNotes, withoutWhatIsNotAsked, fieldsFor, installationErrors, wallClockAgo, visitSummary } from './VisitsPage'
 import visitsTemplate from '../visitsTemplate.csv?raw'
@@ -1154,7 +1154,7 @@ describe('VisitsPage from a CSV file', () => {
     await userEvent.selectOptions(screen.getByLabelText('Photos on the card collected'), 'Fotos')
     await userEvent.click(screen.getByRole('button', { name: 'Read the visits' }))
 
-    await waitFor(() => expect(mockedApi.importVisitsCsv).toHaveBeenCalledWith('TATR', expect.any(String), false, 'mapped', MAPPING, { close_revisions: true }))
+    await waitFor(() => expect(mockedApi.importVisitsCsv).toHaveBeenCalledWith('TATR', expect.any(String), false, 'mapped', MAPPING, { close_revisions: true }, expect.any(Function)))
   })
 
   it('shows the columns of the file with the ones that match already picked, and an example of each', async () => {
@@ -1250,7 +1250,7 @@ describe('VisitsPage from a CSV file', () => {
       create: { locations: true, cameras: true, sd_cards: false, trappers: false },
       defaults: { latitude: '40.1', longitude: '-3.2', timezone: 'UTC', daylight_saving: 'no' },
       close_revisions: true,   // starts on
-    }))
+    }, expect.any(Function)))
   })
 
   // in the WildINTEL CSV every option of what is created starts marked: the timezone of the new locations is UTC, and summer time does not apply
@@ -1266,7 +1266,7 @@ describe('VisitsPage from a CSV file', () => {
     await userEvent.upload(screen.getByLabelText('CSV file'), new File(['locationID,Date\n'], 'new.csv', { type: 'text/csv' }))
     await continueFromTheFile()
 
-    await waitFor(() => expect(mockedApi.importVisitsCsv).toHaveBeenCalledWith('TATR', 'locationID,Date\n', false, 'epicollect-csv', undefined, EVERYTHING))   // every option marked
+    await waitFor(() => expect(mockedApi.importVisitsCsv).toHaveBeenCalledWith('TATR', 'locationID,Date\n', false, 'epicollect-csv', undefined, EVERYTHING, expect.any(Function)))   // every option marked
     expect(await screen.findByText(/to add/)).toBeInTheDocument()
   })
 
@@ -1294,7 +1294,7 @@ describe('VisitsPage from a CSV file', () => {
     await continueFromTheFile()
 
     await waitFor(() => expect(mockedApi.importVisitsCsv).toHaveBeenCalledWith('TATR', 'locationID,Date\n', false, 'epicollect-csv', undefined,
-      { ...EVERYTHING, defaults: { timezone: 'Europe/Madrid', daylight_saving: 'yes' } }))
+      { ...EVERYTHING, defaults: { timezone: 'Europe/Madrid', daylight_saving: 'yes' } }, expect.any(Function)))
   })
 
   it('has a switch that marks or clears every option of what is created — all marked at first, with how many are —, and summer time is asked only with a zone that is not UTC', async () => {
@@ -1344,7 +1344,7 @@ describe('VisitsPage from a CSV file', () => {
     await userEvent.click(screen.getByRole('switch', { name: 'Create the trappers that do not exist' }))
     await continueFromTheFile()
 
-    await waitFor(() => expect(mockedApi.importVisitsCsv).toHaveBeenCalledWith('TATR', 'locationID,Date\n', false, 'epicollect-csv', undefined, { create: { locations: false, cameras: false, sd_cards: false, trappers: true }, coordinates_from_location: false }))
+    await waitFor(() => expect(mockedApi.importVisitsCsv).toHaveBeenCalledWith('TATR', 'locationID,Date\n', false, 'epicollect-csv', undefined, { create: { locations: false, cameras: false, sd_cards: false, trappers: true }, coordinates_from_location: false }, expect.any(Function)))
     expect(await screen.findByText(/to add/)).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'What is created' })).not.toBeInTheDocument() // it is said in what is going to be saved
     await userEvent.click(await screen.findByRole('button', { name: /Continue to the review/ }))
@@ -1371,6 +1371,33 @@ describe('VisitsPage from a CSV file', () => {
     expect(await screen.findByRole('progressbar', { name: 'Checking the file' })).not.toHaveAttribute('aria-valuenow')   // it moves, and does not say how far
     expect(mockedApi.importVisitsCsv).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('status', { name: 'In progress' })).toBeInTheDocument()       // the number of the step is a clock while it runs
+
+    finish({ visits: [visit()], problems: [], skipped: 0, saved: null, new_sites: [], warnings: [], create: { locations: [], cameras: [], sd_cards: [], trappers: [] } })
+    expect(await screen.findByText(/to add/)).toHaveTextContent('1 visit to add')
+    expect(screen.queryByRole('progressbar', { name: 'Checking the file' })).not.toBeInTheDocument()
+  })
+
+  it('shows how far the check of the file is once the server says it: the rows read, then the visits checked (#103)', async () => {
+    let tell: (progress: { type: 'progress'; step: 'rows' | 'visits'; done: number; total: number }) => void = () => {}
+    let finish: (value: unknown) => void = () => {}
+    mockedApi.importVisitsCsv.mockImplementationOnce(((...args: unknown[]) => { tell = args[6] as typeof tell; return new Promise((resolve) => { finish = resolve }) }) as never)
+    render(<VisitsPage onBack={vi.fn()} />)
+    await userEvent.click(await screen.findByRole('button', { name: /^from a file/i }))
+    await userEvent.click(await screen.findByLabelText('Research project'))
+    await userEvent.click(await screen.findByRole('option', { name: 'TATR — Tatra' }))
+    await userEvent.upload(screen.getByLabelText('CSV file'), new File(['locationID,Date\n'], 'new.csv', { type: 'text/csv' }))
+    const button = await screen.findByRole('button', { name: /^Continue( with .+)?$/ })
+    await waitFor(() => expect(button).toBeEnabled())
+    await userEvent.click(button)
+
+    const bar = await screen.findByRole('progressbar', { name: 'Checking the file' })
+    expect(bar).not.toHaveAttribute('aria-valuenow')                  // until the server says, it only moves
+    act(() => tell({ type: 'progress', step: 'rows', done: 1000, total: 2000 }))
+    expect(bar).toHaveAttribute('aria-valuenow', '25')
+    expect(screen.getByText('Reading the rows… 1,000 of 2,000')).toBeInTheDocument()
+    act(() => tell({ type: 'progress', step: 'visits', done: 1500, total: 2000 }))
+    expect(bar).toHaveAttribute('aria-valuenow', '88')
+    expect(screen.getByText('Checking the visits… 1,500 of 2,000')).toBeInTheDocument()
 
     finish({ visits: [visit()], problems: [], skipped: 0, saved: null, new_sites: [], warnings: [], create: { locations: [], cameras: [], sd_cards: [], trappers: [] } })
     expect(await screen.findByText(/to add/)).toHaveTextContent('1 visit to add')
@@ -1441,7 +1468,7 @@ describe('VisitsPage from a CSV file', () => {
     expect(toggle).not.toBeChecked()
     await continueFromTheFile()
 
-    await waitFor(() => expect(mockedApi.importVisitsCsv).toHaveBeenCalledWith('TATR', 'locationID,Date\n', false, 'epicollect-csv', undefined, { ...EVERYTHING, photos_not_counted: undefined }))
+    await waitFor(() => expect(mockedApi.importVisitsCsv).toHaveBeenCalledWith('TATR', 'locationID,Date\n', false, 'epicollect-csv', undefined, { ...EVERYTHING, photos_not_counted: undefined }, expect.any(Function)))
   })
 
   it('takes the coordinates of the location for a row that has none, unless it is turned off — then it sends so', async () => {
@@ -1458,7 +1485,7 @@ describe('VisitsPage from a CSV file', () => {
     expect(toggle).not.toBeChecked()
     await continueFromTheFile()
 
-    await waitFor(() => expect(mockedApi.importVisitsCsv).toHaveBeenCalledWith('TATR', 'locationID,Date\n', false, 'epicollect-csv', undefined, { ...EVERYTHING, coordinates_from_location: false }))
+    await waitFor(() => expect(mockedApi.importVisitsCsv).toHaveBeenCalledWith('TATR', 'locationID,Date\n', false, 'epicollect-csv', undefined, { ...EVERYTHING, coordinates_from_location: false }, expect.any(Function)))
   })
 
   it('closes the revision before the ones of the file — marked at first, and it can be turned off', async () => {
@@ -1474,7 +1501,7 @@ describe('VisitsPage from a CSV file', () => {
     await userEvent.click(toggle)
     await continueFromTheFile()
 
-    await waitFor(() => expect(mockedApi.importVisitsCsv).toHaveBeenCalledWith('TATR', 'locationID,Date\n', false, 'epicollect-csv', undefined, { ...EVERYTHING, close_revisions: undefined }))
+    await waitFor(() => expect(mockedApi.importVisitsCsv).toHaveBeenCalledWith('TATR', 'locationID,Date\n', false, 'epicollect-csv', undefined, { ...EVERYTHING, close_revisions: undefined }, expect.any(Function)))
   })
 
   it('asks when each revision that is closed is closed — the day of its last visit at first, so long after it, or so long before the next revision — and sends it', async () => {
@@ -1501,7 +1528,7 @@ describe('VisitsPage from a CSV file', () => {
     await userEvent.click(card.getByRole('button', { name: 'Done' }))
     expect(card.getByLabelText('The day')).toHaveTextContent('3 weeks before the first visit of the next revision.')   // folded again, with the day chosen
     await continueFromTheFile()
-    await waitFor(() => expect(mockedApi.importVisitsCsv).toHaveBeenLastCalledWith('TATR', 'locationID,Date\n', false, 'epicollect-csv', undefined, { ...EVERYTHING, close_after: { amount: 3, unit: 'weeks', anchor: 'before_next' } }))
+    await waitFor(() => expect(mockedApi.importVisitsCsv).toHaveBeenLastCalledWith('TATR', 'locationID,Date\n', false, 'epicollect-csv', undefined, { ...EVERYTHING, close_after: { amount: 3, unit: 'weeks', anchor: 'before_next' } }, expect.any(Function)))
   })
 
   it('does not offer when the entry was created for a file of one\'s own, only for one that has that column', async () => {
@@ -1538,7 +1565,7 @@ describe('VisitsPage from a CSV file', () => {
     await userEvent.selectOptions(await screen.findByLabelText('Photos on the card collected'), 'Fotos')
     await userEvent.click(screen.getByRole('button', { name: 'Read the visits' }))
 
-    await waitFor(() => expect(mockedApi.importVisitsCsv).toHaveBeenCalledWith('TATR', expect.stringContaining('TATR_0001,02/10/2026'), false, 'mapped', MAPPING))
+    await waitFor(() => expect(mockedApi.importVisitsCsv).toHaveBeenCalledWith('TATR', expect.stringContaining('TATR_0001,02/10/2026'), false, 'mapped', MAPPING, undefined, expect.any(Function)))
     expect(await screen.findByText(/to add/)).toHaveTextContent('2 visits to add · 1 already kept · 1 row with a problem')
     expect(screen.getByRole('list', { name: 'Rows with a problem' })).toHaveTextContent("Row 4: 'many' is not a whole number.")
     // all or nothing (#206): nothing is added until the row is corrected, and it says which and why
@@ -1589,7 +1616,7 @@ describe('VisitsPage from a CSV file', () => {
     expect(await screen.findByRole('button', { name: /Continue to the review/ })).toBeEnabled()
     expect(await screen.findByText(/to add/)).toHaveTextContent('2 visits to add')
     expect(mockedApi.importVisitsCsv).toHaveBeenCalledTimes(2)
-    expect(mockedApi.importVisitsCsv).toHaveBeenLastCalledWith('TATR', expect.any(String), false, 'mapped', MAPPING, expect.objectContaining({ close_revisions: true }))
+    expect(mockedApi.importVisitsCsv).toHaveBeenLastCalledWith('TATR', expect.any(String), false, 'mapped', MAPPING, expect.objectContaining({ close_revisions: true }), expect.any(Function))
     expect(screen.queryByText(/is not finished, so the rows/)).not.toBeInTheDocument()
   })
 
@@ -1829,7 +1856,7 @@ describe('VisitsPage from a CSV file', () => {
     await userEvent.upload(screen.getByLabelText('CSV file'), file)
     await continueFromTheFile()
 
-    await waitFor(() => expect(mockedApi.importVisitsCsv).toHaveBeenCalledWith('TATR', expect.any(String), false, 'epicollect-csv', undefined, EVERYTHING))
+    await waitFor(() => expect(mockedApi.importVisitsCsv).toHaveBeenCalledWith('TATR', expect.any(String), false, 'epicollect-csv', undefined, EVERYTHING, expect.any(Function)))
     expect(await screen.findByText(/to add/)).toHaveTextContent('1 visit to add')
     expect(screen.queryByText('Match the columns')).not.toBeInTheDocument()
   })

@@ -6,7 +6,7 @@ import { DetectedFile, FILE_KINDS } from '../components/DetectedFile'
 import { actionLabel, actionsLabel, revisionNumber } from '../visitActions'
 import { useEffect, useRef, useState } from 'react'
 import TimezoneCombobox from '../components/TimezoneCombobox'
-import { api } from '../api'
+import { api, type VisitsCsvProgress } from '../api'
 import BackButton from '../components/BackButton'
 import PickTable, { LabelFrame, PickedTick } from '../components/PickTable'
 import Combobox from '../components/Combobox'
@@ -25,6 +25,7 @@ import { CamtrapDpContext, CamtrapDpTag, DateTimeField, FormCard, MoreDetailsFor
 import { shownErrors, validateDeployment } from '../deploymentValidation'
 import { availabilityErrors, cameraAtSite, cardAtSite, cardBlock, nextRevision, sameCardAgain, unfinishedRevision } from '../visitAvailability'
 import { EMPTY_DEPLOYMENT_FIELDS } from '../types'
+import { describeVisitsCsvProgress, visitsCsvPercent } from '../visitsCsvProgress'
 import type { Camera, DeploymentFields, LocalLocation, LocalResearchProject, SdCard, StoredVisit, Trapper, ClosedVisit, ClosedVisitTarget, VisitsCsvColumns, VisitsCsvFormat, VisitsCsvResult, CsvCreate, ImportCsvOptions, CloseAfter } from '../types'
 import { PAGE_CLASS } from '../components/PageBar'
 import VisitFormatsPanel from '../components/VisitFormatsPanel'
@@ -825,6 +826,8 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   const readWith = useRef<string | null>(null)
   // the file is being read: nothing of an earlier reading is shown meanwhile
   const [checking, setChecking] = useState(false)
+  /** How far the check of the file is, while it runs: null until the server says (the bar then has no end). */
+  const [checkProgress, setCheckProgress] = useState<VisitsCsvProgress | null>(null)
   // the visits are to be confirmed: the step that says what is going to be done
   const [savedOpen, setSavedOpen] = useState(false)
   // the visits are to be reviewed and confirmed: the step after the check
@@ -875,15 +878,14 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
     if (!project || !csvText) return
     const reading = ++csvReading.current
     readWith.current = JSON.stringify(csvOptions ?? null)
-    const tail: [mapping?: Record<string, string>, options?: ImportCsvOptions] = csvOptions ? [undefined, csvOptions] : []
     setCsvResult(null); setCsvError(null); setChecking(true)
     try {
-      const result = await api.importVisitsCsv(project.acronym, csvText, false, csvFormat, ...tail)
+      const result = await api.importVisitsCsv(project.acronym, csvText, false, csvFormat, undefined, csvOptions, setCheckProgress)
       if (reading === csvReading.current) setCsvResult(result)
     } catch (e) {
       if (reading === csvReading.current) setCsvError(e instanceof Error ? e.message : 'Could not read the file.')
     } finally {
-      if (reading === csvReading.current) setChecking(false)
+      if (reading === csvReading.current) { setChecking(false); setCheckProgress(null) }
     }
   }
 
@@ -910,12 +912,12 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
     setRechecking(true)
     readWith.current = JSON.stringify(csvOptions ?? null)
     try {
-      setCsvResult(await api.importVisitsCsv(project.acronym, csvText, false, source === 'csv' ? 'mapped' : csvFormat, source === 'csv' ? csvMapping : undefined, ...readTail))
+      setCsvResult(await api.importVisitsCsv(project.acronym, csvText, false, source === 'csv' ? 'mapped' : csvFormat, source === 'csv' ? csvMapping : undefined, csvOptions, setCheckProgress))
       setCsvError(null)
     } catch (e) {
       setCsvError(e instanceof Error ? e.message : 'Could not read the file.')
     } finally {
-      setRechecking(false)
+      setRechecking(false); setCheckProgress(null)
     }
   }
   const missingLocations = (csvResult?.new_sites.length ?? 0) > 0
@@ -949,11 +951,11 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
     setCsvError(null)
     setChecking(true)
     try {
-      setCsvResult(await api.importVisitsCsv(project.acronym, csvText, false, 'mapped', csvMapping, ...readTail))
+      setCsvResult(await api.importVisitsCsv(project.acronym, csvText, false, 'mapped', csvMapping, csvOptions, setCheckProgress))
     } catch (e) {
       setCsvError(e instanceof Error ? e.message : 'Could not read the file.')
     } finally {
-      setChecking(false)
+      setChecking(false); setCheckProgress(null)
     }
   }
 
@@ -1856,10 +1858,13 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
                       )}>
             {csvSaved === null && (checking || rechecking) && (
               <div>
-                <p role="status" className="text-base text-zinc-600 dark:text-zinc-300">Checking the file… this can take some minutes for a long history.</p>
-                {/* the check is one request that does not say how far it is: the bar moves, with no end */}
-                <div role="progressbar" aria-label="Checking the file" aria-busy="true" className="mt-3 h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-700">
-                  <div className="h-full w-1/3 rounded-full bg-blue-500 animate-indeterminate motion-reduce:animate-none" />
+                <p role="status" className="text-base text-zinc-600 dark:text-zinc-300">{describeVisitsCsvProgress(checkProgress)}{!checkProgress && ' this can take some minutes for a long history.'}</p>
+                {/* a real bar once the server says how far it is (the rows read, then the visits checked); until then it moves, with no end */}
+                <div role="progressbar" aria-label="Checking the file" aria-busy="true" {...(checkProgress ? { 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': visitsCsvPercent(checkProgress) } : {})}
+                     className="mt-3 h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-700">
+                  {checkProgress
+                    ? <div className="h-full rounded-full bg-blue-500 transition-[width] duration-200 motion-reduce:transition-none" style={{ width: `${visitsCsvPercent(checkProgress)}%` }} />
+                    : <div className="h-full w-1/3 rounded-full bg-blue-500 animate-indeterminate motion-reduce:animate-none" />}
                 </div>
               </div>
             )}

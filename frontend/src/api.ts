@@ -65,6 +65,9 @@ export interface ImageCheckProgress { type: 'progress'; step: 'cameras' | 'dates
 /** A check of the images or of the deployment that starts ('running') or ends ('done'), in the order they run. */
 export interface CheckEvent { type: 'check'; check: string; state: 'running' | 'done' }
 type ImageCheckEvent = ImageCheckProgress | CheckEvent | { type: 'done'; result: ValidationResult }
+/** How far the check of a CSV of visits is: its rows are read, then its visits are checked. */
+export interface VisitsCsvProgress { type: 'progress'; step: 'rows' | 'visits'; done: number; total: number }
+type VisitsCsvEvent = VisitsCsvProgress | { type: 'done'; result: VisitsCsvResult }
 type DeploymentCheckEvent = CheckEvent | { type: 'done'; result: DeploymentCheckResult }
 
 function post<T>(url: string, body: unknown): Promise<T> {
@@ -238,12 +241,23 @@ export const api = {
     post<StoredVisit>('/api/visits/link', { research_project_id: researchProjectId, location_id: visit.location_id, date: visit.date, time: visit.time, deployment_id: deploymentId }),
 
   // The visits of a CSV file for a research project: what can be kept and what is wrong with the rest — kept too when `save` is set.
-  importVisitsCsv: (researchProjectId: string, csv: string, save = false, format: VisitsCsvFormat = 'mapped', mapping?: Record<string, string>, options?: ImportCsvOptions) =>
-    post<VisitsCsvResult>('/api/visits/import-csv', {
+  // onProgress: told how far the check is while it runs (the answer is the same).
+  importVisitsCsv: async (researchProjectId: string, csv: string, save = false, format: VisitsCsvFormat = 'mapped', mapping?: Record<string, string>, options?: ImportCsvOptions,
+    onProgress?: (progress: VisitsCsvProgress) => void) => {
+    const body = {
       research_project_id: researchProjectId, csv, save, format, mapping: mapping ?? null,
       ...(options?.create ? { create: options.create } : {}), ...(options?.defaults ? { defaults: options.defaults } : {}), ...(options?.close_revisions ? { close_revisions: true } : {}), ...(options?.close_revisions && options.close_after ? { close_after: options.close_after } : {}),
       ...(options?.coordinates_from_location === false ? { coordinates_from_location: false } : {}), ...(options?.photos_not_counted ? { photos_not_counted: true } : {}),
-    }),
+    }
+    if (!onProgress) return post<VisitsCsvResult>('/api/visits/import-csv', body)
+    let result: VisitsCsvResult | null = null
+    await streamNdjson<VisitsCsvEvent>('/api/visits/import-csv/stream', body, (event) => {
+      if (event.type === 'progress') onProgress(event)
+      else result = event.result
+    }, 'The check of the file ended unexpectedly.')
+    if (!result) throw new Error('The check of the file ended unexpectedly.')
+    return result as VisitsCsvResult
+  },
 
   // The columns of a CSV file, a few of its rows, the fields of a visit it can give and the column that most likely gives each.
   epicollectVisitsDownload: () => post<{ csv: string; count: number }>('/api/visits/epicollect-download', {}),

@@ -450,7 +450,7 @@ class VisitsUseCases(VisitsService):
         result = self._file.parse(text, locations, kept, mapping, {
             "time_source": time_source, "cards": cards, "cameras": cameras, "create": options.create, "close_revisions": options.close_revisions,
             "close_after": options.close_after, "coordinates_from_location": options.coordinates_from_location,
-            "photos_not_counted": options.photos_not_counted, "defaults": defaults, "new_site_makes_location": from_epicollect,
+            "photos_not_counted": options.photos_not_counted, "defaults": defaults, "new_site_makes_location": from_epicollect, "progress": options.progress,
             "trappers": self._catalog.trapper_names(), "trapper_usernames": [t.get("username", "") for t in trappers], "unknown": self._visits.unknown(project)})
         saved = collection_folders = report = None
         if options.save and result["problems"]:
