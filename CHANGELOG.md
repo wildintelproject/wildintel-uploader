@@ -8,6 +8,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## Upcoming release
 
 ### Fixed
+- **A restoration of a backup with "replace" that fails half way puts back the files it had replaced** (#257): each is kept aside until the restoration is
+  over. And, when a save of the catalog fails and the catalog is put back, a person another save added meanwhile is no longer lost: only what the failed
+  save changed in the people is undone. What could not be put back is now told to the person, not only written in the log.
 - **A repair of a deployment whose timestamp log row lacks a column** (#256) says that the row can't be read, instead of failing with a bare `KeyError`.
   The sources a repair rebuilds from, and their priority, are told in the README of the deployments module, with a test for each case.
 

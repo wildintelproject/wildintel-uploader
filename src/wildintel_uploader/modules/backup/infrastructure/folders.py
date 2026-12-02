@@ -3,11 +3,12 @@ files; a file restored is written whole or not at all, and never out of the rese
 from __future__ import annotations
 
 import os
+import shutil
 import tempfile
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 
-from wildintel_uploader.modules.backup.domain.ports import BackupError, FileOnDisk, ProjectFolders
+from wildintel_uploader.modules.backup.domain.ports import BackupError, FileOnDisk, ProjectFolders, Shelf
 from wildintel_uploader.shared import storage
 
 
@@ -98,6 +99,10 @@ class CollectionsFolder(ProjectFolders):
             out.write(data)
         os.replace(tmp, target)
 
+    def shelf(self) -> Shelf:
+        """See ProjectFolders.shelf."""
+        return DiskShelf(self)
+
     def remove(self, project: str, relative: str) -> None:
         """See ProjectFolders.remove."""
         folder = self._project(project)
@@ -110,3 +115,53 @@ class CollectionsFolder(ProjectFolders):
                 parent.rmdir()   # only when empty
             except OSError:
                 break
+
+
+
+class DiskShelf(Shelf):
+    """The files a restoration replaces, copied into a folder of the temporary folder of the system until it is over.
+
+    Args:
+        folders: The folders of the research projects, to put a file back into.
+    """
+
+    def __init__(self, folders: CollectionsFolder) -> None:
+        self._folders = folders
+        self._dir: Path | None = None
+        self._kept: list[tuple[str, str, Path]] = []   # (project, relative, its copy)
+
+    def keep(self, project: str, relative: str) -> None:
+        """See Shelf.keep: copied, so that the file stays where it is until it is replaced.
+
+        Args:
+            project: The research project.
+            relative: The file, in the research project.
+        """
+        source = self._folders._project(project) / PurePosixPath(relative)
+        if not source.is_file():
+            return
+        if self._dir is None:
+            self._dir = Path(tempfile.mkdtemp(prefix="wildintel-uploader-restore-"))
+        copy = self._dir / str(len(self._kept))
+        shutil.copy2(source, copy)
+        self._kept.append((project, relative, copy))
+
+    def put_back(self) -> list[str]:
+        """See Shelf.put_back: each file written whole or not at all, as a restoration writes them.
+
+        Returns:
+            The files that could not be put back, each with why.
+        """
+        failed: list[str] = []
+        for project, relative, copy in reversed(self._kept):
+            try:
+                self._folders.write(project, relative, copy.read_bytes())
+            except Exception as exc:  # noqa: BLE001 — the rest are still put back
+                failed.append(f"{relative} ({exc})")
+        return failed
+
+    def discard(self) -> None:
+        """See Shelf.discard."""
+        if self._dir is not None:
+            shutil.rmtree(self._dir, ignore_errors=True)
+        self._dir, self._kept = None, []

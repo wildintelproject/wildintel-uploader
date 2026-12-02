@@ -67,9 +67,10 @@ camera or SD card is not replaced. A record of the backup is known by what it is
 One that is replaced keeps the id it has here: others point to it. A deployment that is here is skipped, unless `replace`.
 
 It is **checked whole before it writes** — what the backup lacks, where each file would go (never out of the research project) —, and **undone
-if it stops half way**: the records and the people put back exactly as they were, the files it wrote removed. A file that was there and was
-replaced is said; restoring again finishes it. The settings are restored last; those of this computer — the folders and the secrets — are
-kept.
+if it stops half way**: the records put back exactly as they were, the files it wrote removed, and the files it replaced put back — each is
+kept aside (`ProjectFolders.shelf`, in the temporary folder of the system) until the restoration is over (#257). The people are put back only as far
+as the restoration changed them (`shared.three_way.undo`): a person another save added meanwhile is still there. What could not be put back is told
+in the error, and restoring again finishes it. The settings are restored last; those of this computer — the folders and the secrets — are kept.
 
 ## What it refuses
 

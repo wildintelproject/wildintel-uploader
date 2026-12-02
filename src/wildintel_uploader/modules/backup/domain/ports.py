@@ -478,6 +478,41 @@ class ProjectFolders(ABC):
             relative: The file, in the research project.
         """
 
+    @abstractmethod
+    def shelf(self) -> Shelf:
+        """A place to keep aside the files a restoration is about to replace, so that they can be put back if it stops half way (#257).
+
+        Returns:
+            A new shelf, empty. It is the restoration's to ``discard`` when it is over.
+        """
+
+
+class Shelf(ABC):
+    """The files of a research project that a restoration replaces, kept aside until it is over (#257): if it stops half way they are put back as they
+    were, so that a restoration with "replace" leaves nothing half done.
+    """
+
+    @abstractmethod
+    def keep(self, project: str, relative: str) -> None:
+        """Keeps a copy of a file that is about to be replaced; one that is not there (or is not a file) is not kept.
+
+        Args:
+            project: The research project.
+            relative: The file, in the research project.
+        """
+
+    @abstractmethod
+    def put_back(self) -> list[str]:
+        """Puts back every file kept, as it was.
+
+        Returns:
+            The files that could not be put back, each with why; empty when all were.
+        """
+
+    @abstractmethod
+    def discard(self) -> None:
+        """Throws away what is kept: the restoration is over."""
+
 
 class BackupArchive(AbstractContextManager, ABC):
     """A backup opened to be read. It is closed when the ``with`` is left."""

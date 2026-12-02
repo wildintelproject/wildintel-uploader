@@ -1,5 +1,6 @@
 """#248: the repositories of the catalog are one port with two adapters — the JSON files of the collections folder and a SQL database (SQLModel) —:
 the same tests, on both, say they keep the same; and the whole catalog works the same on the database."""
+import threading
 from dataclasses import replace
 from pathlib import Path
 
@@ -129,3 +130,49 @@ def test_the_whole_catalog_works_the_same_on_a_database(tmp_path: Path):
 
     again = SqlCatalogRepository(sqlite_engine(tmp_path / "catalog.sqlite3"))      # what was kept is there for the next one
     assert [t.username for t in again.read_trappers()] == ["ana"] and again.read_project("DONA").status == "finished"
+
+
+def _written_by_another_save(repository, trappers) -> None:
+    """What another request does meanwhile: it writes the people from a thread of its own."""
+    thread = threading.Thread(target=lambda: repository.write_trappers(trappers))
+    thread.start()
+    thread.join()
+
+
+def test_putting_back_the_catalog_undoes_only_what_the_failed_save_changed_in_the_people(repository):
+    """#257: a person another save added while the failed one was running is still there once the catalog is put back; the failed save's own are gone."""
+    repository.add_project(ResearchProject(acronym="DONA", name="Doñana"))
+    ana, luis, pau = Trapper(username="ana", name="Ana"), Trapper(username="luis", name="Luis"), Trapper(username="pau", name="Pau")
+    repository.write_trappers([ana])
+    put_back = repository.checkpoint("DONA")                       # the save starts…
+    repository.write_trappers([ana, luis])                          # …writes a person…
+    _written_by_another_save(repository, [ana, luis, pau])          # …while another save adds pau…
+
+    put_back()                                                      # …and then the first one fails
+
+    assert [t.username for t in repository.read_trappers()] == ["ana", "pau"]
+
+
+def test_a_person_the_failed_save_removed_comes_back_and_the_rest_stay(repository):
+    repository.add_project(ResearchProject(acronym="DONA", name="Doñana"))
+    ana, luis, pau = Trapper(username="ana", name="Ana"), Trapper(username="luis", name="Luis"), Trapper(username="pau", name="Pau")
+    repository.write_trappers([ana, luis])
+    put_back = repository.checkpoint("DONA")
+    repository.write_trappers([ana])                                # the save removes luis
+    _written_by_another_save(repository, [ana, pau])                # another adds pau
+
+    put_back()
+
+    assert sorted(t.username for t in repository.read_trappers()) == ["ana", "luis", "pau"]
+
+
+def test_putting_back_the_catalog_leaves_the_people_alone_when_the_save_never_wrote_them(repository):
+    repository.add_project(ResearchProject(acronym="DONA", name="Doñana"))
+    ana, pau = Trapper(username="ana", name="Ana"), Trapper(username="pau", name="Pau")
+    repository.write_trappers([ana])
+    put_back = repository.checkpoint("DONA")                       # the save starts, and writes no people…
+    _written_by_another_save(repository, [ana, pau])                # …while another save adds one
+
+    put_back()
+
+    assert [t.username for t in repository.read_trappers()] == ["ana", "pau"]

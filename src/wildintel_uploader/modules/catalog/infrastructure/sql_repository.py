@@ -7,6 +7,7 @@ collections folder, where its collections go; what the folder holds besides is w
 now, are still kept there as JSON (its visits, its locations…)."""
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable, Iterable
 from functools import lru_cache
 from pathlib import Path
@@ -18,6 +19,7 @@ from sqlmodel import Field, Session, SQLModel, col, create_engine, select
 from wildintel_uploader.modules.catalog.domain.models import Audit, Camera, Location, ResearchProject, Role, SdCard, Trapper
 from wildintel_uploader.modules.catalog.domain.ports import CatalogRepository
 from wildintel_uploader.modules.catalog.infrastructure.sql_migrations import migrate
+from wildintel_uploader.shared import three_way
 from wildintel_uploader.shared.storage import StorageError
 from wildintel_uploader.shared.storage.json_files import PROJECT_FILE, RECORD_FILES
 
@@ -279,6 +281,7 @@ class SqlCatalogRepository(CatalogRepository):
 
     def __init__(self, engine: Engine) -> None:
         self.engine = engine
+        self._wrote = threading.local()   # the people the save of this thread wrote last, for ``checkpoint`` to undo
         # made when they are not there, brought to the last version when they are of one before (sql_migrations)
         migrate(engine, lambda e: SQLModel.metadata.create_all(e, tables=_TABLES), [t.name for t in _TABLES])
 
@@ -288,9 +291,12 @@ class SqlCatalogRepository(CatalogRepository):
         """
         trappers, roles, locations = self.read_trappers(), self.read_roles(project), self.read_locations(project)
         equipment = {kind: self.read_equipment(project, kind) for kind in ("cameras", "sd_cards")}
+        self._wrote.value = None
 
         def put_back() -> None:
-            self.write_trappers(trappers)
+            mine = getattr(self._wrote, "value", None)
+            if mine is not None:   # a save that never wrote the people has nothing of them to undo; one that did gets only its own changes undone (#257)
+                self.write_trappers(three_way.undo(trappers, mine, self.read_trappers(), lambda t: t.username.lower()))
             self.write_roles(project, roles)
             self.write_locations(project, locations)
             for kind, items in equipment.items():
@@ -306,9 +312,11 @@ class SqlCatalogRepository(CatalogRepository):
 
     def write_trappers(self, trappers: Iterable[Trapper]) -> None:
         """See CatalogRepository.write_trappers: all of them at once, in one transaction — what was there is replaced."""
+        kept = list(trappers)
+        self._wrote.value = kept
         with Session(self.engine) as session:
             session.exec(delete(TrapperRow))  # type: ignore[call-overload]
-            session.add_all([_trapper_row(t) for t in trappers])
+            session.add_all([_trapper_row(t) for t in kept])
             session.commit()
 
     # the research projects

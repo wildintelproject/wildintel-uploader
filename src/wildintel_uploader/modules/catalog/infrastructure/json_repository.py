@@ -2,6 +2,7 @@
 research projects; each research project has its folder, named by its acronym, which holds its record and, besides, its collections."""
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 
 from wildintel_uploader.modules.catalog.domain.models import Location, ResearchProject, Role, Trapper
@@ -10,8 +11,24 @@ from wildintel_uploader.modules.catalog.infrastructure.mapping import (
     equipment_from_record, equipment_to_record, location_from_record, location_to_record, project_from_record, project_to_record, role_from_record,
     role_to_record, trapper_from_record, trapper_to_record,
 )
-from wildintel_uploader.shared import storage
+from wildintel_uploader.shared import storage, three_way
 from wildintel_uploader.shared.storage import ProjectStore, StorageError
+
+
+def _username(record: dict) -> str:
+    """How a person is told from another in the list of the people: by their username, whatever its case.
+
+    Args:
+        record: The person, as the file keeps them.
+
+    Returns:
+        The username, in lower case.
+
+    Examples:
+        >>> _username({"username": "Ana"})
+        'ana'
+    """
+    return str(record.get("username", "")).lower()
 
 
 class StoreCatalogRepository(CatalogRepository):
@@ -25,15 +42,19 @@ class StoreCatalogRepository(CatalogRepository):
     """
     def __init__(self, store: ProjectStore) -> None:
         self.store = store
+        self._wrote = threading.local()   # the people the save of this thread wrote last, for ``checkpoint`` to undo
 
     def checkpoint(self, project: str) -> Callable[[], None]:
-        """See CatalogRepository.checkpoint."""
+        """See CatalogRepository.checkpoint: the people are put back as far as the save wrote them — what another save changed in them is left (#257)."""
         records = storage.checkpoint(lambda: self.store, project, ["locations", "cameras", "sd_cards", "roles"])
-        trappers = self.store.read_global("trappers")
+        before = self.store.read_global("trappers")
+        self._wrote.value = None
 
         def put_back() -> None:
             records()
-            self.store.write_global("trappers", trappers)
+            mine = getattr(self._wrote, "value", None)
+            if mine is not None:   # a save that never wrote the people has nothing of them to undo
+                self.store.write_global("trappers", three_way.undo(before, mine, self.store.read_global("trappers"), _username))
         return put_back
 
     def read_trappers(self) -> list[Trapper]:
@@ -42,7 +63,9 @@ class StoreCatalogRepository(CatalogRepository):
 
     def write_trappers(self, trappers: list[Trapper]) -> None:
         """See CatalogRepository.write_trappers."""
-        self.store.write_global("trappers", [trapper_to_record(t) for t in trappers])
+        records = [trapper_to_record(t) for t in trappers]
+        self._wrote.value = records
+        self.store.write_global("trappers", records)
 
     def read_projects(self) -> list[ResearchProject]:
         """See CatalogRepository.read_projects."""
