@@ -1408,7 +1408,7 @@ def test_a_visit_that_starts_or_closes_an_imported_deployment_cannot_be_edited(t
         _project(); _installed()
         _client().post("/api/visits/save", json={"research_project_id": "DONA", "visit": _revision()})
         assert _edit(_revision(comments="before")).status_code == 200
-        assert _client().post("/api/visits/link", json={"research_project_id": "DONA", "location_id": "DONA_01", "date": "2026-02-01", "time": "10:00:00", "deployment_id": "R0013-DONA_01"}).status_code == 200
+        assert _client().post("/api/visits/link", json={"research_project_id": "DONA", "location_id": "DONA_01", "date": "2026-01-10", "time": "08:14:05", "deployment_id": "R0012-DONA_01"}).status_code == 200   # on the visit that left the camera
         assert _edit(_revision(comments="after")).status_code == 409
         install = next(v for v in _client().post("/api/visits/list", json={"research_project_id": "DONA", "location_id": "DONA_01"}).json()["results"] if v["session"] == "R0012")
         assert _edit(install).status_code == 409                       # the one that started it

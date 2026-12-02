@@ -373,8 +373,8 @@ def deployments(visits: list[Visit], keep_seconds: bool = True) -> list[dict]:
 def closed(visits: list[Visit]) -> list[ClosedVisit]:
     """The deployments the visits closed that are still to be imported — the closed deployments of ``deployments``, so the two never disagree (#263):
     a visit that could not be made is passed over, and the card left before it is collected by the next one made. Not a stolen camera (no card was
-    collected), nor one whose deployment is linked already — on the visit that left the camera or, as it was linked before, on the one that
-    collected it.
+    collected), nor one whose deployment is linked already: the visit that left the camera says it. The visit that collected the card says nothing of
+    it — it is the start of the next deployment, whose link is its own —, so importing one deployment does not hide the one before it.
 
     Args:
         visits: The visits, told.
@@ -385,7 +385,7 @@ def closed(visits: list[Visit]) -> list[ClosedVisit]:
     out: list[ClosedVisit] = [
         {"visit": d["start_visit"], "end": d["end_visit"], "deployment_id": d["deployment_id"], "collection": d["collection"]}
         for d in deployments(visits)
-        if d["status"] == "closed" and not d["no_images"] and not (d["start_visit"].get("deployment_id") or d["end_visit"].get("deployment_id"))
+        if d["status"] == "closed" and not d["no_images"] and not d["start_visit"].get("deployment_id")
     ]
     return sorted(out, key=lambda c: str(c["visit"].get("when") or ""), reverse=True)
 
@@ -467,8 +467,8 @@ def without_images(visits: list[Visit], location_id: str, date: str, time: str, 
 
 
 def locked(visits: list[Visit], keep_seconds: bool = True) -> set[tuple[str, str]]:
-    """The visits that can't be edited: those that start or close a deployment imported, or closed with no images by the person. The deployment is linked on the visit that left the camera
-    (or, as it was linked before, on the one that collected the card): either says it.
+    """The visits that can't be edited: those that start or close a deployment imported, or closed with no images by the person. The deployment is linked on
+    the visit that left the camera: that one says it, and the one that collected the card — the start of the next deployment, which has its own link — does not.
 
     Args:
         visits: The visits, told.
@@ -481,7 +481,7 @@ def locked(visits: list[Visit], keep_seconds: bool = True) -> set[tuple[str, str
     for d in deployments(visits, keep_seconds):
         start, end = d["start_visit"], d["end_visit"]
         # a deployment closed with no images by the person is as fixed as one imported: it is opened again with ``without_images``, not by editing its visits
-        if end and (start.get("deployment_id") or end.get("deployment_id") or (d["no_images"] and d["no_images"] != "stolen")):
+        if end and (start.get("deployment_id") or (d["no_images"] and d["no_images"] != "stolen")):
             out |= {(str(v["location_id"]).lower(), str(v.get("when") or "")) for v in (start, end)}
     return out
 

@@ -26,11 +26,19 @@ def test_a_stolen_camera_and_an_empty_card_are_not_offered():
     assert _pairs(closed(visits)) == [("R0003", "R0004", "R0003-DONA_01")]
 
 
-def test_a_deployment_linked_on_either_visit_is_not_offered_again():
+def test_a_deployment_linked_on_the_visit_that_left_the_camera_is_not_offered_again():
     left = [_visit("R0001", "2026-06-01", ["Installation"], deployment_id="R0001-DONA_01"), _visit("R0002", "2026-07-01", ["Revision"], num_photos=5)]
-    collected = [_visit("R0001", "2026-06-01", ["Installation"]), _visit("R0002", "2026-07-01", ["Revision"], num_photos=5, deployment_id="R0001-DONA_01")]
 
-    assert closed(left) == [] and closed(collected) == []
+    assert closed(left) == []
+
+
+def test_importing_a_deployment_does_not_hide_the_one_before_it():
+    """The visit that collected a card is also the start of the next deployment: the link of that one is not a link of the one before."""
+    visits = [_visit("R0001", "2026-06-01", ["Installation"]), _visit("R0002", "2026-07-01", ["Revision"], num_photos=5, deployment_id="R0002-DONA_01"),
+              _visit("R0003", "2026-08-01", ["Revision"], num_photos=7)]
+
+    assert _pairs(closed(visits)) == [("R0001", "R0002", "R0001-DONA_01")]              # R0002 is imported; R0001 is still to import
+    assert locked(visits) == {("dona_01", "2026-07-01T09:00:00Z"), ("dona_01", "2026-08-01T09:00:00Z")}   # only the two visits of the deployment that is imported
 
 
 def test_newest_first_and_by_location():
