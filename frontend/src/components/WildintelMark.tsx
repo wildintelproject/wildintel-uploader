@@ -13,8 +13,48 @@ export function RingMark({ size = 20, className = '' }: { size?: number; classNa
   )
 }
 
-/** The ring with circuit nodes: a thin outer ring open at the top and at the bottom, where two dots end it, and a thick brushed ring inside. */
-export function CircuitRingMark({ size = 48, color = '#35d884', className = '' }: { size?: number; color?: string; className?: string }) {
+/** The ring of the header: neon strokes that swirl, green on the left and blue on the right, with a glow, and the two hollow nodes of a circuit at the top and at the
+ * bottom, where the thin outer ring is open. */
+export function CircuitRingMark({ size = 48, className = '' }: { size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" strokeLinecap="round" aria-hidden="true" className={className}>
+      <defs>
+        <linearGradient id="wildintel-neon" gradientUnits="userSpaceOnUse" x1="6" y1="12" x2="58" y2="54">
+          <stop offset="0" stopColor="#4dff5e" />
+          <stop offset="0.45" stopColor="#2ff0a0" />
+          <stop offset="1" stopColor="#20b8ff" />
+        </linearGradient>
+        <filter id="wildintel-glow" x="-25%" y="-25%" width="150%" height="150%">
+          <feGaussianBlur stdDeviation="0.75" result="blur" />
+          <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+      </defs>
+      <g stroke="url(#wildintel-neon)" filter="url(#wildintel-glow)">
+        {/* the thin outer ring, open at the top and at the bottom, ending in the nodes */}
+        <path d="M35.6 5.2 A27.4 27.4 0 0 1 35.6 58.8" strokeWidth="1" />
+        <path d="M28.4 58.8 A27.4 27.4 0 0 1 28.4 5.2" strokeWidth="1" />
+        <circle cx="26.6" cy="4.5" r="1.7" strokeWidth="0.8" />
+        <circle cx="37.4" cy="4.5" r="1.7" strokeWidth="0.8" />
+        <circle cx="26.6" cy="59.5" r="1.7" strokeWidth="0.8" />
+        <circle cx="37.4" cy="59.5" r="1.7" strokeWidth="0.8" />
+        {/* the swirl: rings that do not quite close, thick where they cross */}
+        <ellipse cx="32" cy="32" rx="22.4" ry="21.6" strokeWidth="2.3" transform="rotate(-32 32 32)" strokeDasharray="112 14" />
+        <ellipse cx="31.4" cy="32.6" rx="19.6" ry="20.6" strokeWidth="1.6" transform="rotate(30 31.4 32.6)" strokeDasharray="96 16" />
+        <ellipse cx="32.6" cy="31.4" rx="25.2" ry="24.2" strokeWidth="1" transform="rotate(-70 32.6 31.4)" strokeDasharray="120 18" />
+        <ellipse cx="32" cy="32" rx="16.6" ry="17.4" strokeWidth="0.9" transform="rotate(64 32 32)" strokeDasharray="70 14" />
+        <ellipse cx="32.2" cy="31.8" rx="21" ry="22.4" strokeWidth="0.8" transform="rotate(110 32.2 31.8)" strokeDasharray="60 20" />
+        {/* a few short strokes that trail off */}
+        <path d="M14.4 21.5 A19.4 19.4 0 0 1 22.6 12.6" strokeWidth="0.9" />
+        <path d="M49.6 43.4 A19.4 19.4 0 0 1 41.2 51.6" strokeWidth="0.9" />
+        <path d="M19.6 50.2 A21.6 21.6 0 0 0 30 53.6" strokeWidth="0.9" />
+      </g>
+    </svg>
+  )
+}
+
+/** The ring with circuit nodes, the first drawing of the header (#294): green, with no glow, a thin outer ring open at the top and at the bottom, where two dots end it,
+ * and a thick brushed ring inside. Kept to choose between it and ``CircuitRingMark``; nothing uses it now. */
+export function CircuitRingMarkGreen({ size = 48, color = '#35d884', className = '' }: { size?: number; color?: string; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" fill="none" stroke={color} strokeLinecap="round" aria-hidden="true" className={className}>
       <path d="M35.8 5.3 A27 27 0 0 1 35.8 58.7" strokeWidth="1.6" />
@@ -34,7 +74,7 @@ export function CircuitRingMark({ size = 48, color = '#35d884', className = '' }
 export function WildintelIcon({ size = 48, className = '' }: { size?: number; className?: string }) {
   return (
     <span aria-hidden="true" style={{ width: size, height: size }} className={`flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#092822] ${className}`}>
-      <CircuitRingMark size={Math.round(size * 0.84)} />
+      <CircuitRingMark size={Math.round(size * 0.9)} />
     </span>
   )
 }
