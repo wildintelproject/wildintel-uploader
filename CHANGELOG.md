@@ -21,6 +21,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`POST /api/visits/import-csv/stream`, the same answer as `/import-csv` at the end).
 
 ### Fixed
+- ***Browse…* opens the folder dialog on Windows** (#298), in *Import the images* and *Check and fix dates*: the apostrophe of its title broke the PowerShell script.
 - **Importing a deployment no longer hides the one before it from the import list** (#289): the visit that collects a card is also the start of the next deployment,
   and its link was taken as the link of the one before. Now a deployment counts as imported only when the visit that started it says so.
 - **A restoration of a backup with "replace" that fails half way puts back the files it had replaced** (#257): each is kept aside until the restoration is

@@ -74,6 +74,14 @@ def test_windows_failure_raises():
             fp.pick_folder()
 
 
+@pytest.mark.parametrize("pick", [fp.pick_folder, fp.pick_file])
+def test_windows_title_with_an_apostrophe_does_not_close_the_string(pick):
+    with patch("wildintel_uploader.shared.desktop.folder_picker.platform.system", return_value="Windows"), \
+         patch("wildintel_uploader.shared.desktop.folder_picker.subprocess.run", return_value=_run(0)) as run:
+        pick("Select the deployment's images folder")
+    assert "= 'Select the deployment''s images folder'; " in run.call_args[0][0][-1]
+
+
 def test_unsupported_platform_raises():
     with patch("wildintel_uploader.shared.desktop.folder_picker.platform.system", return_value="Plan9"):
         with pytest.raises(fp.FolderPickerUnavailable):

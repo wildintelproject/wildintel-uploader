@@ -11,6 +11,7 @@ already ships with."""
 from __future__ import annotations
 
 import platform
+import re
 import shutil
 import subprocess
 
@@ -57,6 +58,22 @@ def _pick_macos(title: str) -> str | None:
     return result.stdout.strip() or None if result.returncode == 0 else None
 
 
+def _quoted(value: str) -> str:
+    """A value as a single-quoted string of PowerShell. In one, a quote is written twice; PowerShell takes the typographic ones as quotes too (#298).
+
+    Args:
+        value: The text.
+
+    Returns:
+        The string, with its quotes.
+
+    Examples:
+        >>> _quoted("the deployment's folder")
+        "'the deployment''s folder'"
+    """
+    return "'" + re.sub("(['\u2018\u2019\u201a\u201b])", r"\1\1", value) + "'"
+
+
 def _pick_windows(title: str) -> str | None:
     """The folder chosen with PowerShell.
 
@@ -69,7 +86,7 @@ def _pick_windows(title: str) -> str | None:
     script = (
         "Add-Type -AssemblyName System.Windows.Forms | Out-Null; "
         "$f = New-Object System.Windows.Forms.FolderBrowserDialog; "
-        f"$f.Description = '{title}'; "
+        f"$f.Description = {_quoted(title)}; "
         "if ($f.ShowDialog() -eq 'OK') { Write-Output $f.SelectedPath }"
     )
     result = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True, check=False)
@@ -129,7 +146,7 @@ def _pick_file_windows(title: str, extension: str) -> str | None:
     script = (
         "Add-Type -AssemblyName System.Windows.Forms | Out-Null; "
         "$f = New-Object System.Windows.Forms.OpenFileDialog; "
-        f"$f.Title = '{title}'; $f.Filter = '*.{extension}|*.{extension}|All files|*.*'; "
+        f"$f.Title = {_quoted(title)}; $f.Filter = {_quoted(f'*.{extension}|*.{extension}|All files|*.*')}; "
         "if ($f.ShowDialog() -eq 'OK') { Write-Output $f.FileName }"
     )
     result = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True, check=False)
