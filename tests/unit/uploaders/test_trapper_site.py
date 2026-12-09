@@ -43,6 +43,11 @@ def test_the_deployment_csv_header_and_row():
     assert '"forest,north"' in row  # tags joined
 
 
+def test_a_camera_known_by_a_number_is_sent_as_a_text_trapper_does_not_read_as_a_number():
+    header, row = _csv(_fields(camera_id="20"))
+    assert row.split(",")[header.split(",").index("cameraID")] == '"camera-20"'
+
+
 def test_the_deployment_csv_is_blank_for_unset_optional_fields():
     header, row = _csv(_fields())
     # cameraModel has no value for this deployment — its column is blank.

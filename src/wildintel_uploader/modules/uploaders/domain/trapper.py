@@ -538,6 +538,27 @@ def _csv_value(value: Any) -> str:
     return str(value)
 
 
+def camera_id_for_trapper(value: str | None) -> str | None:
+    """The cameraID as TRAPPER can take it (#299): it reads a cell that looks like a number as one, quoted or not, and then refuses it, since a
+    cameraID is a text.
+
+    Args:
+        value: The cameraID of the deployment: a serial number or a label, or None.
+
+    Returns:
+        ``camera-`` before one that looks like a number; any other as it is.
+
+    Examples:
+        >>> camera_id_for_trapper("20"), camera_id_for_trapper("007"), camera_id_for_trapper("BR5071"), camera_id_for_trapper(None)
+        ('camera-20', 'camera-007', 'BR5071', None)
+    """
+    try:
+        float(value or "")
+    except ValueError:
+        return value
+    return f"camera-{(value or '').strip()}"
+
+
 def deployment_csv(deployment: dict, timezone_name: str | None = None, ignore_dst: bool = False) -> str:
     """The one-row csv TRAPPER's import form takes, in its column order; the dates as the wall clock of the timezone (see ``wall_clock``).
 
@@ -556,6 +577,7 @@ def deployment_csv(deployment: dict, timezone_name: str | None = None, ignore_ds
     values = dict(deployment)
     for field in ("start_date", "end_date"):
         values[field] = wall_clock(values.get(field), timezone_name, ignore_dst)
+    values["camera_id"] = camera_id_for_trapper(values.get("camera_id"))
     header = ",".join(column for _, column in DEPLOYMENT_CSV_COLUMNS)
     row = ",".join(f'"{_csv_value(values.get(field)).replace(chr(34), chr(34) * 2)}"' for field, _ in DEPLOYMENT_CSV_COLUMNS)
     return f"{header}\n{row}\n"
