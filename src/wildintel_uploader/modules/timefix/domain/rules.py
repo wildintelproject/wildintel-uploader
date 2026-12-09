@@ -136,7 +136,7 @@ def timeline(folder: str, names: list[str], times: list[dt.datetime | None], per
 
     Examples:
         >>> from datetime import datetime as d
-        >>> t = timeline("f", ["a", "b"], [d(2026, 3, 2), None], (d(2026, 3, 1), d(2026, 4, 1)), 1.0, [])
+        >>> t = timeline("f", ["a", "b"], [d(2026, 3, 1, 0, 30), None], (d(2026, 3, 1), d(2026, 4, 1)), 1.0, [])
         >>> t["undated"], t["problems"]
         (['b'], ['1 image(s) have no date.'])
     """
@@ -152,6 +152,12 @@ def timeline(folder: str, names: list[str], times: list[dt.datetime | None], per
         problems.append(f"The time goes backwards {len(found) - 1} time(s): the images make {len(found)} segments.")
     if outside:
         problems.append(f"{outside} image(s) were taken outside the deployment's period.")
+    first = min((t for t in times if t is not None), default=None)
+    if period and first is not None and first > period[0] + tolerance:   # the check of the import has this rule too (#302)
+        late = first - period[0]
+        long = f"{late.days} day(s) and {late.seconds // 3600} h" if late.days else f"{late.seconds / 3600:.1f} h"
+        problems.append(f"The first image was taken {long} after the deployment started, and Import the images checks this too. If the camera's "
+                        "clock was wrong, shift the dates; if the camera began late, there is nothing to fix here.")
     if not period:
         problems.append("No visit was chosen: the dates can't be checked against the deployment's period.")
     return {

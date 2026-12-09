@@ -37,7 +37,7 @@ def _jpeg(path: Path, taken: str) -> None:
 def card(tmp_path):
     """A folder copied from a card: two images in the period, then the clock reset to 2020 for two more."""
     folder = tmp_path / "card"
-    for i, taken in enumerate(["2026:02:21 10:00:00", "2026:02:22 10:00:00", "2020:01:01 00:00:00", "2020:01:01 06:00:00"], start=1):
+    for i, taken in enumerate(["2026:02:20 10:00:00", "2026:02:22 10:00:00", "2020:01:01 00:00:00", "2020:01:01 06:00:00"], start=1):
         _jpeg(folder / f"IMG_{i:04d}.JPG", taken)
     return folder
 
@@ -107,6 +107,14 @@ def test_the_timeline_splits_where_the_time_goes_backwards(card):
     assert seen["period"]["start"] == "2026-02-20T09:30:00"
 
 
+def test_a_first_image_long_after_the_start_is_said_as_the_import_says_it():
+    seen = rules.timeline("f", ["a", "b"], [datetime(2026, 2, 21, 5, 8), datetime(2026, 2, 22)], PERIOD, 1.0, [])
+
+    assert not seen["ok"] and seen["outside"] == 0
+    [problem] = seen["problems"]
+    assert problem.startswith("The first image was taken 19.6 h after the deployment started")
+
+
 @needs_exiftool
 def test_shifting_a_run_fixes_it_and_keeps_no_second_copy(card):
     offset = _timefix().timeline(str(card), VISIT_OF)["segments"][1]["suggestion"]["offset_seconds"]
@@ -114,7 +122,7 @@ def test_shifting_a_run_fixes_it_and_keeps_no_second_copy(card):
     after = _timefix().shift(str(card), VISIT_OF, "IMG_0003.JPG", None, offset, "clock reset after the batteries died")
 
     assert after["ok"] and len(after["segments"]) == 1
-    assert _times(card) == ["2026-02-21T10:00:00", "2026-02-22T10:00:00", "2026-02-22T10:00:01", "2026-02-22T16:00:01"]
+    assert _times(card) == ["2026-02-20T10:00:00", "2026-02-22T10:00:00", "2026-02-22T10:00:01", "2026-02-22T16:00:01"]
     assert sorted(p.name for p in card.iterdir()) == [f"IMG_000{i}.JPG" for i in range(1, 5)] + [CORRECTIONS_FILE]
     [entry] = after["corrections"]
     assert (entry["action"], entry["first"], entry["last"], entry["count"], entry["offset_seconds"]) == ("shift", "IMG_0003.JPG", "IMG_0004.JPG", 2, offset)
@@ -201,7 +209,7 @@ class _Log:
 def test_the_use_cases_shift_a_run_and_write_it_down_over_any_ports():
     from wildintel_uploader.modules.timefix.application.use_cases import TimeFixUseCases
 
-    folder = _Folder({"a.jpg": datetime(2026, 2, 21, 10), "b.jpg": datetime(2020, 1, 1), "c.jpg": datetime(2020, 1, 1, 6)})
+    folder = _Folder({"a.jpg": datetime(2026, 2, 20, 9, 30), "b.jpg": datetime(2020, 1, 1), "c.jpg": datetime(2020, 1, 1, 6)})
     dates = type("Dates", (), {"dates": lambda self, paths: {p: folder.times[p.name] for p in paths}})()
     visits = type("Visits", (), {"visits": lambda self, project, location: KEPT})()
     tolerance = type("Tolerance", (), {"hours": lambda self: 0})()
