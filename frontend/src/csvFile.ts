@@ -58,7 +58,15 @@ export function readItems<T extends object>(
   const [header, ...rows] = parseCsv(text)
   if (!header) return { items: [], problems: ['The file is empty.'] }
   const columns = fields.map((f) => header.findIndex((h) => [squash(f.key), squash(f.label)].includes(squash(h))))
-  if (columns[0] < 0) return { items: [], problems: [`The file has no column for the ${fields[0].label.toLowerCase()}: ${header.join(', ')}.`] }
+  if (columns[0] < 0) {
+    const names = [...new Set([fields[0].key, fields[0].label])].map((n) => `“${n}”`).join(' or ')
+    // a field datasheet or a file of visits loaded where a list of things is asked for (#311)
+    const visits = header.filter((h) => ['date', 'datetime', 'time', 'session', 'revision', 'trappers', 'actions'].includes(squash(h))).length >= 2
+    return { items: [], problems: [
+      `The file has no column for the ${fields[0].label.toLowerCase()}: it needs one called ${names}. Its columns are: ${header.join(', ')}.`,
+      ...(visits ? [`It looks like a file of visits, not a list of ${noun}s: load it in Register the visits, which creates what is missing.`] : []),
+    ] }
+  }
   const items: T[] = []
   const problems: string[] = []
   rows.forEach((row, i) => {

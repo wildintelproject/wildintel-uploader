@@ -366,7 +366,7 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
           ))}
       </WizardStep>
 
-      <WizardStep n={num(5)} title="The locations" optional="Optional · From visits CSV or Settings" status={status(5)} skipped={sites.length === 0} canEdit={canEdit} sealed={step === 9} onEdit={() => edit(5)} summary={summary(sites.map((x) => x.id), 'locations')} description="The places where the cameras are put up, with the ids of the field files. Add them now, or skip: they come from TRAPPER or are created when you load the visits.">
+      <WizardStep n={num(5)} title="The locations" optional="Optional · From visits CSV or Settings" status={status(5)} skipped={sites.length === 0} canEdit={canEdit} sealed={step === 9} onEdit={() => edit(5)} summary={summary(sites.map((x) => x.id), 'locations')} description="Normally skipped: they are created from your visits file when you load it, or come from TRAPPER. No file is needed here. Add them now only if you want to: the places where the cameras are put up, with the ids of the field files.">
         {step === 5 && (
           <AddList noun="location" added={chips(sites, (x) => x.id)} onRemove={(k) => setSites((l) => l.filter((x) => x.id !== k))} onContinue={next} onSkip={next}
             fields={[{ name: 'id', label: 'Location id', required: true, hint: 'Exactly as the field files write it: DONA_0012 and DONA_12 are two different locations.' }, { name: 'name', label: 'Name' }, { name: 'latitude', label: 'Latitude', required: true, type: 'number', hint: 'Decimal degrees, −90 to 90.' }, { name: 'longitude', label: 'Longitude', required: true, type: 'number', hint: 'Decimal degrees, −180 to 180.' }, { name: 'timezone', label: 'Timezone', type: 'zone', initial: 'UTC', required: true }, { name: 'ignore_dst', label: 'The cameras here ignore summer time', type: 'check', hint: 'On if the camera clocks are not changed in summer.', off: (v) => (isUtcZone(v.timezone) ? 'Summer time is not applied in UTC.' : null) }]}
@@ -379,7 +379,7 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
         )}
       </WizardStep>
 
-      <WizardStep n={num(6)} title="The cameras" optional="Optional · From visits CSV or Settings" status={status(6)} skipped={cameras.length === 0} canEdit={canEdit} sealed={step === 9} onEdit={() => edit(6)} summary={summary(cameras.map((c) => c.label), 'cameras')} description="The cameras, with the names they have in the field. Add them now, or skip: they are created when you load the visits.">
+      <WizardStep n={num(6)} title="The cameras" optional="Optional · From visits CSV or Settings" status={status(6)} skipped={cameras.length === 0} canEdit={canEdit} sealed={step === 9} onEdit={() => edit(6)} summary={summary(cameras.map((c) => c.label), 'cameras')} description="Normally skipped: they are created from your visits file when you load it. No file is needed here. Add them now only if you want to, with the names they have in the field.">
         {step === 6 && (
           <AddList noun="camera" added={chips(cameras, (c) => c.label)} onRemove={(k) => setCameras((l) => l.filter((c) => c.label !== k))} onContinue={next} onSkip={next}
             fields={[{ name: 'label', label: 'Label', required: true, hint: 'As the field files write it.' }, { name: 'camera_id', label: 'Serial number' }, { name: 'camera_model', label: 'Model' }]}
@@ -390,7 +390,7 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
         )}
       </WizardStep>
 
-      <WizardStep n={num(7)} title="The SD cards" optional="Optional · From visits CSV or Settings" status={status(7)} skipped={cards.length === 0} canEdit={canEdit} sealed={step === 9} onEdit={() => edit(7)} summary={summary(cards.map((c) => c.label), 'SD cards')} description="The SD cards, with the name written on each. Add them now, or skip: they are created when you load the visits.">
+      <WizardStep n={num(7)} title="The SD cards" optional="Optional · From visits CSV or Settings" status={status(7)} skipped={cards.length === 0} canEdit={canEdit} sealed={step === 9} onEdit={() => edit(7)} summary={summary(cards.map((c) => c.label), 'SD cards')} description="Normally skipped: they are created from your visits file when you load it. No file is needed here. Add them now only if you want to, with the name written on each.">
         {step === 7 && (
           <AddList noun="SD card" added={chips(cards, (c) => c.label)} onRemove={(k) => setCards((l) => l.filter((c) => c.label !== k))} onContinue={next} continueLabel="Review" onSkip={next}
             fields={[{ name: 'label', label: 'Label', required: true, hint: 'As it is written on the card, for example 7b: 7b and 7B are two cards.' }, { name: 'brand', label: 'Brand' }, { name: 'capacity', label: 'Capacity', hint: 'For example 64 GB.' }]}

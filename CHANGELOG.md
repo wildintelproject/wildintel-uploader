@@ -25,6 +25,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   notice of unknown locations says where to turn their creation on.
 - **The check of the camera says what it compares** (#300): the serial number the image says and the one the camera has, and where to write it.
 - **The check of the dates reads as a sentence** (#307), and a check that failed and stops the import is told apart, in red, from one that only warns.
+- **The initial setup says its steps of locations, cameras and SD cards are normally skipped** (#311), and a file with no column of ids says which one it needs.
 - **Check and fix dates says when the first image is long after the start of the deployment** (#302), as the check of *Import the images* does.
 - **After shifting the dates, the new check shows the new ones on Windows** (#304): what the app remembers of the images changed is forgotten. What it had
   remembered before is read again, once.

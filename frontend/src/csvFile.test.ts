@@ -69,3 +69,11 @@ describe('readItems with fields that are checked or are yes or no', () => {
     expect(problems).toEqual(['Row 2: latitude “95” — a number from -90 to 90; left blank.'])
   })
 })
+
+describe('a file of visits loaded as a list', () => {
+  it('names the column it needs, and says where the file goes (#311)', () => {
+    const { problems } = readItems('Trappers,Session,Date,Time\nAna,R0001,2026-01-01,10:00\n', [{ key: 'id', label: 'Location id' }], { id: '' }, 'location')
+    expect(problems[0]).toContain('it needs one called “id” or “Location id”')
+    expect(problems[1]).toContain('It looks like a file of visits')
+  })
+})

@@ -56,6 +56,8 @@ Then choose:
 
 3. **The trappers** — add the trappers who go to the field, for example `Pedro Pérez`. Each needs a unique **Username** and **Full name**; affiliation and email are optional.
 4. **Their roles in the research project** — assign roles to the trappers, such as principal investigator, contact or contributor. Roles can also be given later in **Settings › Entities**.
+Steps 5 to 7 are normally skipped when you are going to load your visits: the locations, cameras and SD cards are created from that file, and no file is needed here.
+
 5. **The locations** — add each location with its **Location id**, latitude, longitude and **Timezone**, for example `WICP_02_001`, `37.0123`, `-6.4412` and the timezone used by its camera. UTC is the default; for a different timezone, say whether the cameras ignore summer time.
 6. **The cameras** — add each camera's **Label**, for example `CAM-001`; serial number and model are optional.
 7. **The SD cards** — add each card's **Label**, for example `1`; brand and capacity are optional.
