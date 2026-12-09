@@ -35,6 +35,10 @@ export const CUSTOM_COLUMNS: FormatColumn[] = [
   { name: 'comments', meaning: 'Notes of the visit, free text. In quotes when it has commas.', example: '"Card full, batteries changed"' },
   { name: 'latitude', meaning: 'Where the visit was noted, in decimal degrees (−90 to 90). Empty: the coordinates of the location are used.', example: '37.012340' },
   { name: 'longitude', meaning: 'Where the visit was noted, in decimal degrees (−180 to 180). Empty: the coordinates of the location are used.', example: '-6.441230' },
+  { name: 'location_latitude', meaning: 'The latitude of the location itself, only to create it when the research project does not have it (turn on Create the locations that do not exist).', example: '37.012340' },
+  { name: 'location_longitude', meaning: 'The longitude of the location itself, only to create it.', example: '-6.441230' },
+  { name: 'timezone', meaning: 'The timezone of the location (IANA), only to create it.', example: 'Europe/Madrid' },
+  { name: 'daylight_saving', meaning: 'Whether the cameras there follow summer time: yes or no. Only to create the location.', example: 'yes' },
 ]
 
 /** The questions of the WildINTEL form of Epicollect5, as its download names them: the number of the question, an underscore and its text, cut at 20 characters. */

@@ -1950,7 +1950,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
                   <Notice kind="warning" className="mt-3 !items-start !rounded-2xl !px-6 !py-5 !text-base leading-relaxed" role="status">
                     <div>
                       <strong className="font-semibold">{csvResult.new_sites.length === 1 ? 'A location of the file is' : `${csvResult.new_sites.length} locations of the file are`} not {csvResult.new_sites.length === 1 ? 'one' : 'ones'} of {project?.acronym} yet.</strong> Their visits are held.
-                      {' '}To make them locations turn on <em>Create the locations that do not exist</em> and read the file again; if one is a location misnamed in the field, correct its id in the file.
+                      {' '}To make them locations turn on <em>Create the locations that do not exist</em> (in <em>Import &amp; auto-creation rules</em> › <em>Customize</em>) and read the file again; if one is a location misnamed in the field, correct its id in the file.
                       <p className="mt-2 font-mono text-sm break-words" aria-label="Locations of the file that are not of the research project yet">{csvResult.new_sites.map((x) => x.site).join(', ')}</p>
                     </div>
                   </Notice>
