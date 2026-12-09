@@ -906,13 +906,27 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
     } finally { setDownloading(false) }
   }
 
-  /** Reads the file again with the same options — after the settings were open, where the missing locations may have been added. */
-  async function recheckCsv() {
-    if (!project || !csvText) return
+  /** The file chosen again once it was corrected (#301): the browser keeps what it read the first time, so it has to be given again. It is checked
+   * with the same columns and options. */
+  async function loadCorrected(file: File | undefined) {
+    if (!file) return
+    if (!file.name.toLowerCase().endsWith('.csv')) { setCsvError('Choose a CSV file.'); return }
+    try {
+      const text = await file.text()
+      setCsvName(file.name); setCsvText(text)
+      await recheckCsv(text)
+    } catch (e) {
+      setCsvError(e instanceof Error ? e.message : 'Could not read the file.')
+    }
+  }
+
+  /** Checks the text already read with the same options — after the settings were open, where the missing locations may have been added. */
+  async function recheckCsv(text = csvText) {
+    if (!project || !text) return
     setRechecking(true)
     readWith.current = JSON.stringify(csvOptions ?? null)
     try {
-      setCsvResult(await api.importVisitsCsv(project.acronym, csvText, false, source === 'csv' ? 'mapped' : csvFormat, source === 'csv' ? csvMapping : undefined, csvOptions, setCheckProgress))
+      setCsvResult(await api.importVisitsCsv(project.acronym, text, false, source === 'csv' ? 'mapped' : csvFormat, source === 'csv' ? csvMapping : undefined, csvOptions, setCheckProgress))
       setCsvError(null)
     } catch (e) {
       setCsvError(e instanceof Error ? e.message : 'Could not read the file.')
@@ -1851,7 +1865,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
           <WizardStep n={(source === 'csv' ? 5 : 4) - (defaultProject ? 1 : 0)} title="Check the visits of the file" status={(csvConfirming || csvSaved !== null) && csvResult ? 'done' : (checking || rechecking) ? 'running' : (csvResult && fileConfirmed) ? 'open' : 'locked'} sealed={csvSaved !== null} summary={csvSaved !== null ? `${csvSaved} ${csvSaved === 1 ? 'visit' : 'visits'} added` : csvConfirming && csvResult ? `${csvResult.visits.length} ${csvResult.visits.length === 1 ? 'visit' : 'visits'} to add` : undefined} canEdit={csvSaved === null} onEdit={() => setCsvConfirming(false)} description={`${APP_NAME} checks every row. Nothing is saved yet.`}
                       action={csvResult && csvSaved == null && fileConfirmed && !csvConfirming && (
                         <button type="button" className={`${btnOutline} flex items-center gap-2`} disabled={rechecking} onClick={() => void recheckCsv()}
-                                title="Check the file again, for example after adding locations in the settings">
+                                title="Check again what was read, for example after adding locations in the settings. If you changed the file, use Load the corrected file.">
                           <svg aria-hidden="true" viewBox="0 0 24 24" className={`h-4 w-4 fill-none stroke-current ${rechecking ? 'animate-spin' : ''}`} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 12a8 8 0 11-2.3-5.7M20 4v5h-5" /></svg>
                           {rechecking ? 'Checking…' : 'Check again'}
                         </button>
@@ -1885,7 +1899,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
                   <Notice kind="error" role="alert" className="mt-4 !items-start !rounded-2xl !px-6 !py-5 !text-base leading-relaxed">
                     <div aria-label="What stops the file">
                       <strong className="font-semibold">
-                        Nothing is added until {csvResult.blocking!.errors.length === 1 ? 'this row is' : `these ${csvResult.blocking!.errors.length} rows are`} corrected in the file, and it is read again:
+                        Nothing is added until {csvResult.blocking!.errors.length === 1 ? 'this row is' : `these ${csvResult.blocking!.errors.length} rows are`} corrected in the file, and the corrected file is loaded:
                       </strong>
                       <ul aria-label="Rows with an error" className="mt-2 list-disc pl-6 space-y-1">
                         {csvResult.blocking!.errors.slice(0, 20).map((e) => (
@@ -1901,6 +1915,10 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
                         </p>
                       )}
                     </div>
+                    <label className={`${btnOutline} mt-3 inline-block cursor-pointer focus-within:ring-2 focus-within:ring-blue-500`}>
+                      Load the corrected file
+                      <input aria-label="Load the corrected file" type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; void loadCorrected(file) }} />
+                    </label>
                   </Notice>
                 )}
                 {listedProblems.length > 0 && (

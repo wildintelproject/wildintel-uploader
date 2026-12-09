@@ -21,6 +21,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (`POST /api/visits/import-csv/stream`, the same answer as `/import-csv` at the end).
 
 ### Fixed
+- **A visits file that was corrected can be loaded from the rows that stop it** (#301), with *Load the corrected file*: *Check again* checks what was read the first time.
 - **A deployment whose camera is known by a number can be uploaded to TRAPPER** (#299): TRAPPER read a cameraID such as *20* as a number and refused the
   deployment. It is sent as *camera-20*; what the app keeps does not change.
 - ***Browse…* opens the folder dialog on Windows** (#298), in *Import the images* and *Check and fix dates*: the apostrophe of its title broke the PowerShell script.

@@ -1554,6 +1554,18 @@ describe('VisitsPage from a CSV file', () => {
     expect(await screen.findByLabelText(created.label)).toBeInTheDocument()   // the file has the column: it is matched, and shown
   })
 
+  it('loads the corrected file from the rows that stop it, and checks it with the same columns', async () => {
+    const error = { row: 4, site: 'TATR_0002', session: 'R0002', message: "'many' is not a whole number." }
+    mockedApi.importVisitsCsv.mockResolvedValueOnce({ visits: [], problems: [{ row: 4, message: error.message }], skipped: 0, saved: null, new_sites: [], warnings: [], blocking: { errors: [error], waiting: { rows: 0, from: null, to: null } } })
+    mockedApi.importVisitsCsv.mockResolvedValueOnce({ visits: [visit()], problems: [], skipped: 0, saved: null, new_sites: [], warnings: [] })
+    await start()
+    await userEvent.click(screen.getByRole('button', { name: 'Read the visits' }))
+    await userEvent.upload(await screen.findByLabelText('Load the corrected file'), new File(['corrected'], 'corrected.csv', { type: 'text/csv' }))
+
+    await waitFor(() => expect(mockedApi.importVisitsCsv).toHaveBeenLastCalledWith('TATR', 'corrected', false, 'mapped', MAPPING_WITHOUT_PHOTOS, undefined, expect.any(Function)))
+    expect(await screen.findByText(/to add/)).toHaveTextContent('1 visit to add')
+  })
+
   it('reads the visits with the columns as they are mapped, says what it found, and keeps them with the same mapping', async () => {
     const two = [visit(), visit({ session: 'R0002', date: '2026-11-05', actions: ['Revision', 'Installation'] })]
     const newSite = { site: 'X', session: null, actions: ['Revision'], date: '2026-10-02', time: '08:00:00', latitude: 37.1, longitude: -6.4, visits: 1, nearest: { location_id: 'DONA_01', distance_m: 40 }, similar: ['DONA_01'] }
@@ -1569,7 +1581,7 @@ describe('VisitsPage from a CSV file', () => {
     expect(await screen.findByText(/to add/)).toHaveTextContent('2 visits to add · 1 already kept · 1 row with a problem')
     expect(screen.getByRole('list', { name: 'Rows with a problem' })).toHaveTextContent("Row 4: 'many' is not a whole number.")
     // all or nothing (#206): nothing is added until the row is corrected, and it says which and why
-    expect(screen.getByLabelText('What stops the file')).toHaveTextContent("Nothing is added until this row is corrected in the file, and it is read again:Row 4 (R0002, TATR_0002): 'many' is not a whole number.")
+    expect(screen.getByLabelText('What stops the file')).toHaveTextContent("Nothing is added until this row is corrected in the file, and the corrected file is loaded:Row 4 (R0002, TATR_0002): 'many' is not a whole number.")
     expect(screen.getByRole('button', { name: /Continue to the review/ })).toBeDisabled()
 
     await userEvent.click(screen.getByRole('button', { name: 'Read the visits' }))   // read again, corrected
