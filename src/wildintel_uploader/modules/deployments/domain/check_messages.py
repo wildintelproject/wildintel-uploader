@@ -1,5 +1,56 @@
-"""What the report and the seal say of an image that does not fit its deployment, in words a person reads (#300)."""
+"""What the report and the seal say of an image that does not fit its deployment, in words a person reads (#300, #307)."""
 from __future__ import annotations
+
+from datetime import datetime
+
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def _day_and_time(iso: str) -> str:
+    """A date as the app shows it.
+
+    Args:
+        iso: ISO 8601.
+
+    Returns:
+        ``17 Nov 2024, 13:04``; what is not a date, as it is.
+
+    Examples:
+        >>> _day_and_time("2024-11-17T13:04:00"), _day_and_time("?")
+        ('17 Nov 2024, 13:04', '?')
+    """
+    try:
+        d = datetime.fromisoformat(iso.strip())
+    except ValueError:
+        return iso.strip()
+    return f"{d.day} {MONTHS[d.month - 1]} {d.year}, {d:%H:%M}"
+
+
+def date_problem(found: dict) -> str:
+    """Why the date of an image does not fit the deployment.
+
+    Args:
+        found: An item of ``out_of_range``: ``{"date", "rule", "expected"}`` — ``expected`` is ``start – end ± 1h``, or ``start ± 1h``.
+
+    Returns:
+        The sentence.
+
+    Examples:
+        >>> date_problem({"date": "2024-11-17T13:04:00", "rule": "after_end", "expected": "2024-10-16T08:22:00 – 2024-11-16T10:00:00 ± 1h"})
+        'taken on 17 Nov 2024, 13:04, after the card was collected on 16 Nov 2024, 10:00 (leeway: 1h)'
+        >>> date_problem({"date": "2025-05-10T05:08:00", "rule": "first", "expected": "2025-05-09T08:04:00 ± 1h"})
+        'the first image, taken on 10 May 2025, 05:08, long after the deployment started on 9 May 2025, 08:04 (leeway: 1h)'
+    """
+    window, _, leeway = str(found.get("expected") or "").partition(" ± ")
+    start, _, end = window.partition(" – ")
+    taken, rule = _day_and_time(str(found.get("date") or "")), found.get("rule")
+    tail = f" (leeway: {leeway})" if leeway else ""
+    if rule == "after_end":
+        return f"taken on {taken}, after the card was collected on {_day_and_time(end)}{tail}"
+    if rule == "first":
+        return f"the first image, taken on {taken}, long after the deployment started on {_day_and_time(start)}{tail}"
+    return f"taken on {taken}, before the deployment started on {_day_and_time(start)}{tail}"
+
 
 def camera_problem(detected: str, found: dict) -> str:
     """Why an image is taken as of another camera.

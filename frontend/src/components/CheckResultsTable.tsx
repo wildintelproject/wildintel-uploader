@@ -202,7 +202,7 @@ export default function CheckResultsTable<T extends string>({ report, options, e
                   const status = checkStatus(t.runs, false, t.info ? t.failed === 0 : null)
                   return (
                     <Fragment key={t.value}>
-                      <tr className={TABLE.row(open)}>
+                      <tr className={`${TABLE.row(open)} ${t.failed > 0 && required.has(t.value) ? 'bg-red-50 dark:bg-red-950/30' : ''}`}>
                         <ChevronCell open={open} available={t.failed > 0} label={`the failures of ${t.label}`} onToggle={() => setOpenTest(open ? null : t.value)} />
                         <td className="py-3 text-center align-middle"><CheckStatusIcon status={status} required={t.strictness === 'must'} label={t.label} /></td>
                         <td className="px-4 py-3 text-zinc-800 dark:text-zinc-200">
@@ -213,7 +213,7 @@ export default function CheckResultsTable<T extends string>({ report, options, e
                         <td className="px-4 py-3 text-right">
                           {!t.runs ? <span className="text-xs text-zinc-400 dark:text-zinc-500">Skipped</span> : t.info && (
                             <span className="inline-flex flex-col items-end gap-0.5">
-                              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${t.failed > 0 ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300' : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'}`}>{t.failed > 0 ? 'Failed' : 'Passed'}</span>
+                              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${t.failed === 0 ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300' : required.has(t.value) ? 'bg-red-600 text-white' : 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300'}`}>{t.failed === 0 ? 'Passed' : required.has(t.value) ? 'Failed · stops the import' : 'Failed'}</span>
                               <span className="text-xs font-normal text-zinc-500 dark:text-zinc-400">{t.failed === 0 ? '0' : t.info.scope === 'images' ? plural(t.failed, unit.one, unit.many) : 'Whole folder'}</span>
                             </span>
                           )}
@@ -295,7 +295,7 @@ export default function CheckResultsTable<T extends string>({ report, options, e
                                 const failed = e.status !== 'ok'
                                 return (
                                   <li key={`${e.check}|${n}`} className="flex items-center gap-3 rounded-xl border border-zinc-200 dark:border-zinc-800 px-4 py-2.5">
-                                    <CheckStatusIcon status={failed ? 'failed' : 'passed'} required={false} label={report.checks[e.check]?.label ?? e.check} />
+                                    <CheckStatusIcon status={failed ? 'failed' : 'passed'} required={required.has(e.check as T)} label={report.checks[e.check]?.label ?? e.check} />
                                     <span className="flex-1 font-medium text-zinc-800 dark:text-zinc-200">{report.checks[e.check]?.label ?? e.check}</span>
                                     <span className={`text-xs ${failed ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}`}>{failed ? e.message : 'Passed'}</span>
                                   </li>

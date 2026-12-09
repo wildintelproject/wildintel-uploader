@@ -16,7 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-from wildintel_uploader.modules.deployments.domain.check_messages import camera_problem
+from wildintel_uploader.modules.deployments.domain.check_messages import camera_problem, date_problem
 
 SEAL_FILE = "seal.json"
 VERSION = 1
@@ -116,7 +116,7 @@ def checked(images: list[str], found: dict, consistency: dict, image_checks: fro
         ({'corrupted': 'truncated'}, True)
     """
     image_problems = per_image_validations(found)
-    out_of_range = {i["path"]: f"{i['date']} is out of the range for the {i['rule']} image ({i['expected']})" for i in consistency.get("out_of_range", [])}
+    out_of_range = {i["path"]: date_problem(i) for i in consistency.get("out_of_range", [])}
     mismatches = {i["path"]: camera_problem(i["detected"], consistency) for i in consistency.get("camera_mismatches", [])}
     per_image: dict[str, dict] = {}
     for name in images:
