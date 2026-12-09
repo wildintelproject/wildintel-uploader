@@ -93,6 +93,25 @@ def test_forgetting_forgets_in_memory_and_on_disk(tmp_path: Path):
     assert hasher.calls == 2
 
 
+def test_a_file_changed_keeping_its_stamp_is_looked_at_again_once_forgotten(tmp_path: Path):
+    path, other = tmp_path / "a.jpg", tmp_path / "b.jpg"
+    path.write_bytes(b"one")
+    other.write_bytes(b"other")
+    hasher = Counting(FileHasher())
+    service = _service(Counting(PillowDecoder()), hasher)
+    stamps = {p: OsStamps().stamp(p) for p in (path, other)}
+    service._stamps = type("Same", (), {"stamp": lambda self, p: stamps[p]})()   # as on Windows after ExifTool -P: the stamp says nothing changed (#304)
+    first = service.hash(path, "sha256")
+    service.hash(other, "sha256")
+
+    path.write_bytes(b"two")
+    assert service.hash(path, "sha256") == first
+    service.forget_files([path])
+    assert service.hash(path, "sha256") != first
+    service.hash(other, "sha256")
+    assert hasher.calls == 3
+
+
 def test_the_app_has_one_and_the_container_gives_it():
     from dishka import make_container
     from wildintel_uploader.modules.fileinfo.domain.ports import FileInfoService

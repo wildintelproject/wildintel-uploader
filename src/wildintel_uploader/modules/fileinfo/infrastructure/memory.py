@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import threading
 from collections import OrderedDict
-from typing import Generic, TypeVar
+from typing import Any, Callable, Generic, TypeVar
 
 from wildintel_uploader.modules.fileinfo.domain.models import CameraInfo, Stamp, Tags
 from wildintel_uploader.modules.fileinfo.domain.ports import Memory
@@ -54,6 +54,16 @@ class FileMemo(Generic[V]):
             self._items.move_to_end(key)
             while len(self._items) > self._limit:
                 self._items.popitem(last=False)
+
+    def discard(self, matches: Callable[[Any], bool]) -> None:
+        """Forgets the values whose key matches.
+
+        Args:
+            matches: Whether a key is one of them.
+        """
+        with self._lock:
+            for key in [k for k in self._items if matches(k)]:
+                del self._items[key]
 
     def clear(self) -> None:
         """Forgets everything."""
@@ -107,6 +117,13 @@ class ProcessMemory(Memory):
         """See Memory.put_fact: FACTS, by (stamp, kind)."""
         if key is not None:
             FACTS.put((key, kind), value)
+
+    def forget_files(self, paths: list[str]) -> None:
+        """See Memory.forget_files: the stamps start with the path."""
+        gone = set(paths)
+        EXIF.discard(lambda stamp: stamp[0] in gone)
+        CAMERAS.discard(lambda stamp: stamp[0] in gone)
+        FACTS.discard(lambda key: key[0][0] in gone)
 
     def clear(self) -> None:
         """See Memory.clear: ``forget_all``."""

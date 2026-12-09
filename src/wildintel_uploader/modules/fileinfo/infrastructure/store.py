@@ -60,6 +60,11 @@ def _open() -> sqlite3.Connection:
         _connection = sqlite3.connect(where, check_same_thread=False, timeout=5)
         _connection.execute("PRAGMA journal_mode=WAL")
         # a cache kept by a version whose stamps had no ctime cannot tell a file replaced: it is let go, and filled again as the images are read
+        # one kept before #304 may say the old dates of images that were shifted keeping their times: it is let go once
+        if _connection.execute("PRAGMA user_version").fetchone()[0] < 1:
+            _connection.execute("DROP TABLE IF EXISTS exif")
+            _connection.execute("DROP TABLE IF EXISTS facts")
+            _connection.execute("PRAGMA user_version = 1")
         for table in ("exif", "facts"):
             columns = {row[1] for row in _connection.execute(f"PRAGMA table_info({table})")}
             if columns and "ctime" not in columns:
@@ -190,6 +195,22 @@ def put_facts(values: dict[Stamp, str], kind: str) -> None:
         logger.debug("What is known of the files could not be kept on disk (%s).", exc)
 
 
+def forget_files(paths: list[str]) -> None:
+    """Forgets what was kept of some files; nothing fails when it cannot.
+
+    Args:
+        paths: The files.
+    """
+    try:
+        with _lock:
+            db = _open()
+            with db:
+                db.executemany("DELETE FROM exif WHERE path = ?", [(p,) for p in paths])
+                db.executemany("DELETE FROM facts WHERE path = ?", [(p,) for p in paths])
+    except (sqlite3.Error, OSError) as exc:
+        logger.warning("What is kept of the files changed could not be forgotten (%s).", exc)
+
+
 def clear() -> None:
     """Forgets everything that was kept; nothing fails when it cannot."""
     try:
@@ -221,6 +242,10 @@ class SqliteStore(Store):
     def put_facts(self, values: dict[Stamp, str], kind: str) -> None:
         """See Store.put_facts: ``put_facts``."""
         put_facts(values, kind)
+
+    def forget_files(self, paths: list[str]) -> None:
+        """See Store.forget_files: ``forget_files``."""
+        forget_files(paths)
 
     def clear(self) -> None:
         """See Store.clear: ``clear``."""

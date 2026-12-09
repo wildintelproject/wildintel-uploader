@@ -210,7 +210,9 @@ def test_the_use_cases_shift_a_run_and_write_it_down_over_any_ports():
     from wildintel_uploader.modules.timefix.application.use_cases import TimeFixUseCases
 
     folder = _Folder({"a.jpg": datetime(2026, 2, 20, 9, 30), "b.jpg": datetime(2020, 1, 1), "c.jpg": datetime(2020, 1, 1, 6)})
-    dates = type("Dates", (), {"dates": lambda self, paths: {p: folder.times[p.name] for p in paths}})()
+    forgotten: list[str] = []
+    dates = type("Dates", (), {"dates": lambda self, paths: {p: folder.times[p.name] for p in paths},
+                               "forget_files": lambda self, paths: forgotten.extend(p.name for p in paths)})()
     visits = type("Visits", (), {"visits": lambda self, project, location: KEPT})()
     tolerance = type("Tolerance", (), {"hours": lambda self: 0})()
     log = _Log()
@@ -221,6 +223,7 @@ def test_the_use_cases_shift_a_run_and_write_it_down_over_any_ports():
     after = timefix.shift("/card", VISIT_OF, "b.jpg", None, offset, " reset ")
 
     assert after["ok"] and log.entries == [{"action": "shift", "first": "b.jpg", "last": "c.jpg", "count": 2, "offset_seconds": offset, "reason": "reset"}]
+    assert forgotten == ["b.jpg", "c.jpg"]   # what was read of the images changed is not kept (#304)
     with pytest.raises(TimeFixError, match="An offset of 0"):
         timefix.shift("/card", VISIT_OF, "b.jpg", None, 0)
     assert [i["name"] for i in timefix.remove("/card", None, ["c.jpg"])["images"]] == ["a.jpg", "b.jpg"]

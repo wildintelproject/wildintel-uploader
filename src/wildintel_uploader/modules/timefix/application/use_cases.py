@@ -84,7 +84,10 @@ class TimeFixUseCases(TimeFixService):
         images = self._folders.images(path)
         start, end = rules.run_of([p.name for p in images], first, last)
         run = images[start:end + 1]
-        self._shifter.shift(path, run, offset_seconds)
+        try:
+            self._shifter.shift(path, run, offset_seconds)
+        finally:   # also when it fails: some may have been changed. Their size and times may not say it (#304)
+            self._dates.forget_files(run)
         self._corrections.write(path, {"action": "shift", "first": run[0].name, "last": run[-1].name, "count": len(run),
                                        "offset_seconds": offset_seconds, "reason": reason.strip() or None})
         logger.info("%s: %d image(s) from %s shifted by %d s", path.name, len(run), run[0].name, offset_seconds)

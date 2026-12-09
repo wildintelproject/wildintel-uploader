@@ -178,6 +178,14 @@ class ImageDates(Protocol):
         """
         ...
 
+    def forget_files(self, paths: list[Path]) -> None:
+        """Forgets what was read of some images, once they were changed.
+
+        Args:
+            paths: The images.
+        """
+        ...
+
 
 class DateShifter(ABC):
     """What moves the dates of images."""

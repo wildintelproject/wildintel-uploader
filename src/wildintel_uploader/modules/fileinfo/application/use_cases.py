@@ -257,3 +257,9 @@ class FileInfoUseCases(FileInfoService):
         """See FileInfoCache.forget: the memory and the store, cleared."""
         self._memory.clear()
         self._store.clear()
+
+    def forget_files(self, paths: list[Path]) -> None:
+        """See FileInfoCache.forget_files: of the memory and of the store."""
+        names = [str(p) for p in paths]
+        self._memory.forget_files(names)
+        self._store.forget_files(names)

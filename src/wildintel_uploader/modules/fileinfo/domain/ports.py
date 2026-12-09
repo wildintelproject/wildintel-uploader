@@ -218,6 +218,15 @@ class FileInfoCache(ABC):
     def forget(self) -> None:
         """Forgets everything known of the files, in memory and on disk: all of it is found out again when asked."""
 
+    @abstractmethod
+    def forget_files(self, paths: list[Path]) -> None:
+        """Forgets what is known of some files, for whoever has just changed them: a file rewritten with its size and times kept looks the same
+        (#304).
+
+        Args:
+            paths: The files.
+        """
+
 
 class FileInfoService(FileInfoMetadata, FileInfoContent, FileInfoFiles, FileInfoCache, ABC):
     """All that is known of the files — what the checks, the preprocessing and the reports ask. Whoever needs only a part asks for that one:
@@ -440,6 +449,14 @@ class Memory(ABC):
         """
 
     @abstractmethod
+    def forget_files(self, paths: list[str]) -> None:
+        """Forgets what is remembered of some files, whatever their stamp.
+
+        Args:
+            paths: The files, as their stamps name them.
+        """
+
+    @abstractmethod
     def clear(self) -> None:
         """Forgets everything it remembers."""
 
@@ -488,6 +505,14 @@ class Store(ABC):
         Args:
             values: Its value for each file by its stamp.
             kind: What: ``"decoded"``, ``"sha1"``, ``"sha256"``…
+        """
+
+    @abstractmethod
+    def forget_files(self, paths: list[str]) -> None:
+        """Forgets what is remembered of some files, whatever their stamp.
+
+        Args:
+            paths: The files, as their stamps name them.
         """
 
     @abstractmethod
