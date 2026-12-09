@@ -1724,7 +1724,9 @@ export function DeploymentCheckReport({ result, toleranceHours, onKeepCamera }: 
         <>
           <p className={result.camera_mismatches.length ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}>
             {result.camera_mismatches.length
-              ? mark('warning', `${result.camera_mismatches.length} image(s) of another camera than ${result.camera_label ? `camera ${result.camera_label}` : 'the one declared'} (${expectedText || '—'}): ${result.camera_mismatches.slice(0, 5).map((m) => `${m.path} (${m.detected})`).join(', ')}${result.camera_mismatches.length > 5 ? '…' : ''}`)
+              ? mark('warning', result.camera_by?.length === 1 && /serial/i.test(result.camera_by[0])
+                ? `${result.camera_mismatches.length} image(s) say another serial number than ${result.camera_label ? `camera ${result.camera_label}` : 'the camera'} has (${expectedText}): ${result.camera_mismatches.slice(0, 5).map((m) => `${m.path} says ${m.detected}`).join(', ')}${result.camera_mismatches.length > 5 ? '…' : ''}. If that is this camera, write it as its serial number (Settings › Entities › Cameras).`
+                : `${result.camera_mismatches.length} image(s) of another camera than ${result.camera_label ? `camera ${result.camera_label}` : 'the one declared'} (${expectedText || '—'}): ${result.camera_mismatches.slice(0, 5).map((m) => `${m.path} (${m.detected})`).join(', ')}${result.camera_mismatches.length > 5 ? '…' : ''}`)
               : mark('success', result.camera_by?.length ? `The images are of camera ${result.camera_label} (${expectedText}).` : 'No camera-model mismatches with the declared camera.')}
           </p>
           <CameraComparison result={result} onKeepCamera={onKeepCamera} />

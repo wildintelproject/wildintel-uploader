@@ -22,6 +22,7 @@ from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
 
+from wildintel_uploader.modules.deployments.domain.for_the_reports import camera_problem
 from wildintel_uploader.modules.deployments.domain.naming import natural_key
 from wildintel_uploader.modules.prevalidation.domain.settings import IMAGE_CHECKS
 
@@ -246,7 +247,7 @@ def postvalidation_report(result: dict, deployment_id: str, source: Path, images
         problems = {i["path"]: f"{i['date']} is out of the range for the {i.get('rule', '')} image ({i.get('expected', '')})" for i in result["out_of_range"]}
         b.per_image("time_range", images, problems, "its date fits the deployment", tag="Out of range")
     if "camera_mismatches" in result:
-        problems = {i["path"]: f"camera {i['detected']} is not the deployment's" for i in result["camera_mismatches"]}
+        problems = {i["path"]: camera_problem(i["detected"], result) for i in result["camera_mismatches"]}
         b.per_image("camera", images, problems, "its camera is the deployment's", tag="Other camera")
     return b
 
