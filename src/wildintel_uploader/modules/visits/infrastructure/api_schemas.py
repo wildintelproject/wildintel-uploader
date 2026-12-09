@@ -2,16 +2,16 @@
 and their checks as they were, so that the API did not change."""
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any, get_args
 
-from wildintel_uploader.shared.answers import ExactAnswer
+from wildintel_uploader.shared.answers import ExactAnswer, listed
 
 from datetime import date as date_type, time as time_type
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
-from wildintel_uploader.modules.visits.infrastructure.records import VisitRecord
+from wildintel_uploader.modules.visits.infrastructure.records import FeatureType, VisitRecord
 
 
 class LocalLocationsRequest(BaseModel):
@@ -236,11 +236,11 @@ class VisitTold(ExactAnswer):
     date: str | None = None
     time: str | None = None
     when: str | None = None
-    actions: list[str] | None = None
+    actions: list[Annotated[str, listed("SiteStart", "Installation", "Revision", "Desinstallation", "Stolen", "Archive")]] | None = None
     trappers: str | None = None
     camera_status: str | None = None
-    battery_status: str | None = None
-    card_status: str | None = None
+    battery_status: Annotated[str, listed("OK", "NoBatteries")] | None = None
+    card_status: Annotated[str, listed("OK", "CardFull")] | None = None
     num_photos: int | None = None
     sd: str | None = None
     date_time_ok: str | None = None
@@ -250,7 +250,7 @@ class VisitTold(ExactAnswer):
     deployment_id: str | None = None
     no_images: Literal["lost", "card_failed", "camera_broken", "other"] | None = None
     no_images_note: str | None = None
-    state: str | None = None
+    state: Annotated[str, listed("deployed", "collected", "stolen", "no_images", "not_visited", "no_camera")] | None = None
     created_at: str | None = None
     updated_at: str | None = None
     setup_by: str | None = None
@@ -266,7 +266,7 @@ class VisitTold(ExactAnswer):
     detection_distance: float | None = None
     timestamp_issues: bool | None = None
     bait_use: bool | None = None
-    feature_type: str | None = None
+    feature_type: Annotated[str, listed(*get_args(FeatureType))] | None = None
     habitat: str | None = None
     deployment_groups: str | None = None
     comments: str | None = None
@@ -409,10 +409,31 @@ class UploadState(ExactAnswer):
         note: A note, or None.
     """
     destination: str
-    state: str
-    kind: str | None
+    state: Annotated[str, listed("planned", "done", "failed")]
+    kind: Annotated[str, listed("uploaded", "synced")] | None
     uploaded_at: str | None
     note: str | None
+
+
+class UploadOfDeployment(ExactAnswer):
+    """A platform a deployment was sent to.
+
+    Attributes:
+        destination: ``trapper``…
+        kind: ``uploaded`` from here, or ``synced`` from there.
+        uploaded_at: When, or None.
+        parts: The parts it was sent in, or None.
+        location_created: Whether the upload made the location, or None.
+        deployment_created: Whether it made the deployment, or None.
+        url: Its page on the platform, or None.
+    """
+    destination: str
+    kind: Annotated[str, listed("uploaded", "synced")]
+    uploaded_at: str | None
+    parts: int | None
+    location_created: bool | None
+    deployment_created: bool | None
+    url: str | None
 
 
 class DeploymentOfVisits(ExactAnswer):
@@ -448,7 +469,7 @@ class DeploymentOfVisits(ExactAnswer):
     deployment_id: str
     collection: str
     site: str
-    status: str
+    status: Annotated[str, listed("closed", "open")]
     start: str
     end: str | None
     setup_by: str | None
@@ -468,7 +489,7 @@ class DeploymentOfVisits(ExactAnswer):
     images_stored: bool
     uploaded_at: str | None
     on_trapper: bool
-    uploads: list[dict[str, Any]]
+    uploads: list[UploadOfDeployment]
     upload_states: list[UploadState]
 
 

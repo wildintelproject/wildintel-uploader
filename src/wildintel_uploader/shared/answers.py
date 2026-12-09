@@ -6,7 +6,7 @@ A module whose schemas are exact (#251) says them with ExactAnswer instead: ever
 has, and a key the schema does not say is refused — so a route that answers one more, or one less, fails its test."""
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, WithJsonSchema
 
 
 class Answer(BaseModel):
@@ -22,3 +22,20 @@ class ExactAnswer(BaseModel):
     (``extra="forbid"``) — the tests of the API fail when a route answers a key its schema does not say.
     """
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+
+def listed(*values: str) -> WithJsonSchema:
+    """The values a text of an answer takes, said in its schema — so the types of the frontend list them (#252) — and not enforced: a record kept with
+    another one is still told.
+
+    Args:
+        *values: The values.
+
+    Returns:
+        What to put beside ``str`` in ``Annotated``.
+
+    Examples:
+        >>> listed("closed", "open").json_schema
+        {'type': 'string', 'enum': ['closed', 'open']}
+    """
+    return WithJsonSchema({"type": "string", "enum": list(values)})

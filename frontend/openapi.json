@@ -688,6 +688,14 @@
             "anyOf": [
               {
                 "items": {
+                  "enum": [
+                    "SiteStart",
+                    "Installation",
+                    "Revision",
+                    "Desinstallation",
+                    "Stolen",
+                    "Archive"
+                  ],
                   "type": "string"
                 },
                 "type": "array"
@@ -712,6 +720,10 @@
           "battery_status": {
             "anyOf": [
               {
+                "enum": [
+                  "OK",
+                  "NoBatteries"
+                ],
                 "type": "string"
               },
               {
@@ -844,6 +856,10 @@
           "card_status": {
             "anyOf": [
               {
+                "enum": [
+                  "OK",
+                  "CardFull"
+                ],
                 "type": "string"
               },
               {
@@ -972,6 +988,21 @@
           "feature_type": {
             "anyOf": [
               {
+                "enum": [
+                  "roadPaved",
+                  "roadDirt",
+                  "trailHiking",
+                  "trailGame",
+                  "roadUnderpass",
+                  "roadOverpass",
+                  "roadBridge",
+                  "culvert",
+                  "burrow",
+                  "nestSite",
+                  "carcass",
+                  "waterSource",
+                  "fruitingTree"
+                ],
                 "type": "string"
               },
               {
@@ -1154,6 +1185,14 @@
           "state": {
             "anyOf": [
               {
+                "enum": [
+                  "deployed",
+                  "collected",
+                  "stolen",
+                  "no_images",
+                  "not_visited",
+                  "no_camera"
+                ],
                 "type": "string"
               },
               {
@@ -2418,6 +2457,14 @@
             "anyOf": [
               {
                 "items": {
+                  "enum": [
+                    "SiteStart",
+                    "Installation",
+                    "Revision",
+                    "Desinstallation",
+                    "Stolen",
+                    "Archive"
+                  ],
                   "type": "string"
                 },
                 "type": "array"
@@ -2442,6 +2489,10 @@
           "battery_status": {
             "anyOf": [
               {
+                "enum": [
+                  "OK",
+                  "NoBatteries"
+                ],
                 "type": "string"
               },
               {
@@ -2574,6 +2625,10 @@
           "card_status": {
             "anyOf": [
               {
+                "enum": [
+                  "OK",
+                  "CardFull"
+                ],
                 "type": "string"
               },
               {
@@ -2662,6 +2717,21 @@
           "feature_type": {
             "anyOf": [
               {
+                "enum": [
+                  "roadPaved",
+                  "roadDirt",
+                  "trailHiking",
+                  "trailGame",
+                  "roadUnderpass",
+                  "roadOverpass",
+                  "roadBridge",
+                  "culvert",
+                  "burrow",
+                  "nestSite",
+                  "carcass",
+                  "waterSource",
+                  "fruitingTree"
+                ],
                 "type": "string"
               },
               {
@@ -2800,6 +2870,14 @@
           "state": {
             "anyOf": [
               {
+                "enum": [
+                  "deployed",
+                  "collected",
+                  "stolen",
+                  "no_images",
+                  "not_visited",
+                  "no_camera"
+                ],
                 "type": "string"
               },
               {
@@ -4528,6 +4606,10 @@
             "type": "string"
           },
           "status": {
+            "enum": [
+              "closed",
+              "open"
+            ],
             "title": "Status",
             "type": "string"
           },
@@ -4555,8 +4637,7 @@
           },
           "uploads": {
             "items": {
-              "additionalProperties": true,
-              "type": "object"
+              "$ref": "#/components/schemas/UploadOfDeployment"
             },
             "title": "Uploads",
             "type": "array"
@@ -7291,6 +7372,14 @@
             "anyOf": [
               {
                 "items": {
+                  "enum": [
+                    "SiteStart",
+                    "Installation",
+                    "Revision",
+                    "Desinstallation",
+                    "Stolen",
+                    "Archive"
+                  ],
                   "type": "string"
                 },
                 "type": "array"
@@ -7315,6 +7404,10 @@
           "battery_status": {
             "anyOf": [
               {
+                "enum": [
+                  "OK",
+                  "NoBatteries"
+                ],
                 "type": "string"
               },
               {
@@ -7447,6 +7540,10 @@
           "card_status": {
             "anyOf": [
               {
+                "enum": [
+                  "OK",
+                  "CardFull"
+                ],
                 "type": "string"
               },
               {
@@ -7535,6 +7632,21 @@
           "feature_type": {
             "anyOf": [
               {
+                "enum": [
+                  "roadPaved",
+                  "roadDirt",
+                  "trailHiking",
+                  "trailGame",
+                  "roadUnderpass",
+                  "roadOverpass",
+                  "roadBridge",
+                  "culvert",
+                  "burrow",
+                  "nestSite",
+                  "carcass",
+                  "waterSource",
+                  "fruitingTree"
+                ],
                 "type": "string"
               },
               {
@@ -7673,6 +7785,14 @@
           "state": {
             "anyOf": [
               {
+                "enum": [
+                  "deployed",
+                  "collected",
+                  "stolen",
+                  "no_images",
+                  "not_visited",
+                  "no_camera"
+                ],
                 "type": "string"
               },
               {
@@ -7830,6 +7950,14 @@
             "anyOf": [
               {
                 "items": {
+                  "enum": [
+                    "SiteStart",
+                    "Installation",
+                    "Revision",
+                    "Desinstallation",
+                    "Stolen",
+                    "Archive"
+                  ],
                   "type": "string"
                 },
                 "type": "array"
@@ -7854,6 +7982,10 @@
           "battery_status": {
             "anyOf": [
               {
+                "enum": [
+                  "OK",
+                  "NoBatteries"
+                ],
                 "type": "string"
               },
               {
@@ -7986,6 +8118,10 @@
           "card_status": {
             "anyOf": [
               {
+                "enum": [
+                  "OK",
+                  "CardFull"
+                ],
                 "type": "string"
               },
               {
@@ -8074,6 +8210,21 @@
           "feature_type": {
             "anyOf": [
               {
+                "enum": [
+                  "roadPaved",
+                  "roadDirt",
+                  "trailHiking",
+                  "trailGame",
+                  "roadUnderpass",
+                  "roadOverpass",
+                  "roadBridge",
+                  "culvert",
+                  "burrow",
+                  "nestSite",
+                  "carcass",
+                  "waterSource",
+                  "fruitingTree"
+                ],
                 "type": "string"
               },
               {
@@ -8212,6 +8363,14 @@
           "state": {
             "anyOf": [
               {
+                "enum": [
+                  "deployed",
+                  "collected",
+                  "stolen",
+                  "no_images",
+                  "not_visited",
+                  "no_camera"
+                ],
                 "type": "string"
               },
               {
@@ -12027,6 +12186,14 @@
             "anyOf": [
               {
                 "items": {
+                  "enum": [
+                    "SiteStart",
+                    "Installation",
+                    "Revision",
+                    "Desinstallation",
+                    "Stolen",
+                    "Archive"
+                  ],
                   "type": "string"
                 },
                 "type": "array"
@@ -12051,6 +12218,10 @@
           "battery_status": {
             "anyOf": [
               {
+                "enum": [
+                  "OK",
+                  "NoBatteries"
+                ],
                 "type": "string"
               },
               {
@@ -12183,6 +12354,10 @@
           "card_status": {
             "anyOf": [
               {
+                "enum": [
+                  "OK",
+                  "CardFull"
+                ],
                 "type": "string"
               },
               {
@@ -12281,6 +12456,21 @@
           "feature_type": {
             "anyOf": [
               {
+                "enum": [
+                  "roadPaved",
+                  "roadDirt",
+                  "trailHiking",
+                  "trailGame",
+                  "roadUnderpass",
+                  "roadOverpass",
+                  "roadBridge",
+                  "culvert",
+                  "burrow",
+                  "nestSite",
+                  "carcass",
+                  "waterSource",
+                  "fruitingTree"
+                ],
                 "type": "string"
               },
               {
@@ -12419,6 +12609,14 @@
           "state": {
             "anyOf": [
               {
+                "enum": [
+                  "deployed",
+                  "collected",
+                  "stolen",
+                  "no_images",
+                  "not_visited",
+                  "no_camera"
+                ],
                 "type": "string"
               },
               {
@@ -15922,6 +16120,14 @@
             "anyOf": [
               {
                 "items": {
+                  "enum": [
+                    "SiteStart",
+                    "Installation",
+                    "Revision",
+                    "Desinstallation",
+                    "Stolen",
+                    "Archive"
+                  ],
                   "type": "string"
                 },
                 "type": "array"
@@ -15946,6 +16152,10 @@
           "battery_status": {
             "anyOf": [
               {
+                "enum": [
+                  "OK",
+                  "NoBatteries"
+                ],
                 "type": "string"
               },
               {
@@ -16078,6 +16288,10 @@
           "card_status": {
             "anyOf": [
               {
+                "enum": [
+                  "OK",
+                  "CardFull"
+                ],
                 "type": "string"
               },
               {
@@ -16176,6 +16390,21 @@
           "feature_type": {
             "anyOf": [
               {
+                "enum": [
+                  "roadPaved",
+                  "roadDirt",
+                  "trailHiking",
+                  "trailGame",
+                  "roadUnderpass",
+                  "roadOverpass",
+                  "roadBridge",
+                  "culvert",
+                  "burrow",
+                  "nestSite",
+                  "carcass",
+                  "waterSource",
+                  "fruitingTree"
+                ],
                 "type": "string"
               },
               {
@@ -16314,6 +16543,14 @@
           "state": {
             "anyOf": [
               {
+                "enum": [
+                  "deployed",
+                  "collected",
+                  "stolen",
+                  "no_images",
+                  "not_visited",
+                  "no_camera"
+                ],
                 "type": "string"
               },
               {
@@ -16578,6 +16815,90 @@
         "title": "UploadDeploymentRequest",
         "type": "object"
       },
+      "UploadOfDeployment": {
+        "additionalProperties": false,
+        "description": "A platform a deployment was sent to.\n\nAttributes:\n    destination: ``trapper``…\n    kind: ``uploaded`` from here, or ``synced`` from there.\n    uploaded_at: When, or None.\n    parts: The parts it was sent in, or None.\n    location_created: Whether the upload made the location, or None.\n    deployment_created: Whether it made the deployment, or None.\n    url: Its page on the platform, or None.",
+        "properties": {
+          "deployment_created": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deployment Created"
+          },
+          "destination": {
+            "title": "Destination",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "uploaded",
+              "synced"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "location_created": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Created"
+          },
+          "parts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parts"
+          },
+          "uploaded_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded At"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "destination",
+          "kind",
+          "uploaded_at",
+          "parts",
+          "location_created",
+          "deployment_created",
+          "url"
+        ],
+        "title": "UploadOfDeployment",
+        "type": "object"
+      },
       "UploadReportRequest": {
         "description": "The report of an upload, as the page has it (see UploadersUpload.upload_report).\n\nAttributes:\n    collection: The collection.\n    research_project_id: The research project here.\n    started_at: When it started.\n    finished_at: When it finished.\n    items: Each deployment, as the page has it.",
         "properties": {
@@ -16627,6 +16948,10 @@
           "kind": {
             "anyOf": [
               {
+                "enum": [
+                  "uploaded",
+                  "synced"
+                ],
                 "type": "string"
               },
               {
@@ -16647,6 +16972,11 @@
             "title": "Note"
           },
           "state": {
+            "enum": [
+              "planned",
+              "done",
+              "failed"
+            ],
             "title": "State",
             "type": "string"
           },
@@ -17940,6 +18270,14 @@
             "anyOf": [
               {
                 "items": {
+                  "enum": [
+                    "SiteStart",
+                    "Installation",
+                    "Revision",
+                    "Desinstallation",
+                    "Stolen",
+                    "Archive"
+                  ],
                   "type": "string"
                 },
                 "type": "array"
@@ -17964,6 +18302,10 @@
           "battery_status": {
             "anyOf": [
               {
+                "enum": [
+                  "OK",
+                  "NoBatteries"
+                ],
                 "type": "string"
               },
               {
@@ -18096,6 +18438,10 @@
           "card_status": {
             "anyOf": [
               {
+                "enum": [
+                  "OK",
+                  "CardFull"
+                ],
                 "type": "string"
               },
               {
@@ -18184,6 +18530,21 @@
           "feature_type": {
             "anyOf": [
               {
+                "enum": [
+                  "roadPaved",
+                  "roadDirt",
+                  "trailHiking",
+                  "trailGame",
+                  "roadUnderpass",
+                  "roadOverpass",
+                  "roadBridge",
+                  "culvert",
+                  "burrow",
+                  "nestSite",
+                  "carcass",
+                  "waterSource",
+                  "fruitingTree"
+                ],
                 "type": "string"
               },
               {
@@ -18322,6 +18683,14 @@
           "state": {
             "anyOf": [
               {
+                "enum": [
+                  "deployed",
+                  "collected",
+                  "stolen",
+                  "no_images",
+                  "not_visited",
+                  "no_camera"
+                ],
                 "type": "string"
               },
               {
@@ -18561,6 +18930,14 @@
             "anyOf": [
               {
                 "items": {
+                  "enum": [
+                    "SiteStart",
+                    "Installation",
+                    "Revision",
+                    "Desinstallation",
+                    "Stolen",
+                    "Archive"
+                  ],
                   "type": "string"
                 },
                 "type": "array"
@@ -18585,6 +18962,10 @@
           "battery_status": {
             "anyOf": [
               {
+                "enum": [
+                  "OK",
+                  "NoBatteries"
+                ],
                 "type": "string"
               },
               {
@@ -18717,6 +19098,10 @@
           "card_status": {
             "anyOf": [
               {
+                "enum": [
+                  "OK",
+                  "CardFull"
+                ],
                 "type": "string"
               },
               {
@@ -18805,6 +19190,21 @@
           "feature_type": {
             "anyOf": [
               {
+                "enum": [
+                  "roadPaved",
+                  "roadDirt",
+                  "trailHiking",
+                  "trailGame",
+                  "roadUnderpass",
+                  "roadOverpass",
+                  "roadBridge",
+                  "culvert",
+                  "burrow",
+                  "nestSite",
+                  "carcass",
+                  "waterSource",
+                  "fruitingTree"
+                ],
                 "type": "string"
               },
               {
@@ -18943,6 +19343,14 @@
           "state": {
             "anyOf": [
               {
+                "enum": [
+                  "deployed",
+                  "collected",
+                  "stolen",
+                  "no_images",
+                  "not_visited",
+                  "no_camera"
+                ],
                 "type": "string"
               },
               {

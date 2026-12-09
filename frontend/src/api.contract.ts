@@ -35,5 +35,6 @@ export type Contract = AllTrue<{
   sessions: Answers<Schemas['ListSessionsItem'], SessionSummary>
   collections: Answers<Schemas['LocalCollection'], UploadCollection>
   fieldDeployments: Answers<Schemas['DeploymentOfVisits'], FieldDeployment>
-  closeWithoutImages: Answers<Schemas['CloseWithoutImagesAnswer'], StoredVisit>
+  // A visit is told with only the fields it has, so none is required here: what is checked is the type of every one that comes.
+  closeWithoutImages: Answers<Schemas['CloseWithoutImagesAnswer'], Partial<StoredVisit>>
 }>

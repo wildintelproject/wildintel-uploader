@@ -2802,11 +2802,11 @@ export interface components {
          */
         BookedVisit: {
             /** Actions */
-            actions?: string[] | null;
+            actions?: ("SiteStart" | "Installation" | "Revision" | "Desinstallation" | "Stolen" | "Archive")[] | null;
             /** Bait Use */
             bait_use?: boolean | null;
             /** Battery Status */
-            battery_status?: string | null;
+            battery_status?: ("OK" | "NoBatteries") | null;
             /** Calibration */
             calibration?: boolean | null;
             /** Camera Depth */
@@ -2830,7 +2830,7 @@ export interface components {
             /** Camera Tilt */
             camera_tilt?: number | null;
             /** Card Status */
-            card_status?: string | null;
+            card_status?: ("OK" | "CardFull") | null;
             /** Comments */
             comments?: string | null;
             /** Created At */
@@ -2852,7 +2852,7 @@ export interface components {
             /** Detection Distance */
             detection_distance?: number | null;
             /** Feature Type */
-            feature_type?: string | null;
+            feature_type?: ("roadPaved" | "roadDirt" | "trailHiking" | "trailGame" | "roadUnderpass" | "roadOverpass" | "roadBridge" | "culvert" | "burrow" | "nestSite" | "carcass" | "waterSource" | "fruitingTree") | null;
             /** Habitat */
             habitat?: string | null;
             /** Id */
@@ -2884,7 +2884,7 @@ export interface components {
             /** Setup By */
             setup_by?: string | null;
             /** State */
-            state?: string | null;
+            state?: ("deployed" | "collected" | "stolen" | "no_images" | "not_visited" | "no_camera") | null;
             /** Tags */
             tags?: string[] | null;
             /** Time */
@@ -3401,11 +3401,11 @@ export interface components {
          */
         CloseWithoutImagesAnswer: {
             /** Actions */
-            actions?: string[] | null;
+            actions?: ("SiteStart" | "Installation" | "Revision" | "Desinstallation" | "Stolen" | "Archive")[] | null;
             /** Bait Use */
             bait_use?: boolean | null;
             /** Battery Status */
-            battery_status?: string | null;
+            battery_status?: ("OK" | "NoBatteries") | null;
             /** Calibration */
             calibration?: boolean | null;
             /** Camera Depth */
@@ -3429,7 +3429,7 @@ export interface components {
             /** Camera Tilt */
             camera_tilt?: number | null;
             /** Card Status */
-            card_status?: string | null;
+            card_status?: ("OK" | "CardFull") | null;
             /** Comments */
             comments?: string | null;
             /** Created At */
@@ -3445,7 +3445,7 @@ export interface components {
             /** Detection Distance */
             detection_distance?: number | null;
             /** Feature Type */
-            feature_type?: string | null;
+            feature_type?: ("roadPaved" | "roadDirt" | "trailHiking" | "trailGame" | "roadUnderpass" | "roadOverpass" | "roadBridge" | "culvert" | "burrow" | "nestSite" | "carcass" | "waterSource" | "fruitingTree") | null;
             /** Habitat */
             habitat?: string | null;
             /** Id */
@@ -3469,7 +3469,7 @@ export interface components {
             /** Setup By */
             setup_by?: string | null;
             /** State */
-            state?: string | null;
+            state?: ("deployed" | "collected" | "stolen" | "no_images" | "not_visited" | "no_camera") | null;
             /** Tags */
             tags?: string[] | null;
             /** Time */
@@ -4232,8 +4232,11 @@ export interface components {
             start_local: string;
             /** Start Session */
             start_session: string;
-            /** Status */
-            status: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "closed" | "open";
             /** Timezone */
             timezone: string;
             /** Upload States */
@@ -4241,9 +4244,7 @@ export interface components {
             /** Uploaded At */
             uploaded_at: string | null;
             /** Uploads */
-            uploads: {
-                [key: string]: unknown;
-            }[];
+            uploads: components["schemas"]["UploadOfDeployment"][];
         };
         /**
          * DeploymentPhotosListAnswer
@@ -5511,11 +5512,11 @@ export interface components {
          */
         ImportedVisit: {
             /** Actions */
-            actions?: string[] | null;
+            actions?: ("SiteStart" | "Installation" | "Revision" | "Desinstallation" | "Stolen" | "Archive")[] | null;
             /** Bait Use */
             bait_use?: boolean | null;
             /** Battery Status */
-            battery_status?: string | null;
+            battery_status?: ("OK" | "NoBatteries") | null;
             /** Calibration */
             calibration?: boolean | null;
             /** Camera Depth */
@@ -5539,7 +5540,7 @@ export interface components {
             /** Camera Tilt */
             camera_tilt?: number | null;
             /** Card Status */
-            card_status?: string | null;
+            card_status?: ("OK" | "CardFull") | null;
             /** Comments */
             comments?: string | null;
             /** Created At */
@@ -5555,7 +5556,7 @@ export interface components {
             /** Detection Distance */
             detection_distance?: number | null;
             /** Feature Type */
-            feature_type?: string | null;
+            feature_type?: ("roadPaved" | "roadDirt" | "trailHiking" | "trailGame" | "roadUnderpass" | "roadOverpass" | "roadBridge" | "culvert" | "burrow" | "nestSite" | "carcass" | "waterSource" | "fruitingTree") | null;
             /** Habitat */
             habitat?: string | null;
             /** Id */
@@ -5579,7 +5580,7 @@ export interface components {
             /** Setup By */
             setup_by?: string | null;
             /** State */
-            state?: string | null;
+            state?: ("deployed" | "collected" | "stolen" | "no_images" | "not_visited" | "no_camera") | null;
             /** Tags */
             tags?: string[] | null;
             /** Time */
@@ -5631,11 +5632,11 @@ export interface components {
          */
         LinkVisitAnswer: {
             /** Actions */
-            actions?: string[] | null;
+            actions?: ("SiteStart" | "Installation" | "Revision" | "Desinstallation" | "Stolen" | "Archive")[] | null;
             /** Bait Use */
             bait_use?: boolean | null;
             /** Battery Status */
-            battery_status?: string | null;
+            battery_status?: ("OK" | "NoBatteries") | null;
             /** Calibration */
             calibration?: boolean | null;
             /** Camera Depth */
@@ -5659,7 +5660,7 @@ export interface components {
             /** Camera Tilt */
             camera_tilt?: number | null;
             /** Card Status */
-            card_status?: string | null;
+            card_status?: ("OK" | "CardFull") | null;
             /** Comments */
             comments?: string | null;
             /** Created At */
@@ -5675,7 +5676,7 @@ export interface components {
             /** Detection Distance */
             detection_distance?: number | null;
             /** Feature Type */
-            feature_type?: string | null;
+            feature_type?: ("roadPaved" | "roadDirt" | "trailHiking" | "trailGame" | "roadUnderpass" | "roadOverpass" | "roadBridge" | "culvert" | "burrow" | "nestSite" | "carcass" | "waterSource" | "fruitingTree") | null;
             /** Habitat */
             habitat?: string | null;
             /** Id */
@@ -5699,7 +5700,7 @@ export interface components {
             /** Setup By */
             setup_by?: string | null;
             /** State */
-            state?: string | null;
+            state?: ("deployed" | "collected" | "stolen" | "no_images" | "not_visited" | "no_camera") | null;
             /** Tags */
             tags?: string[] | null;
             /** Time */
@@ -7723,11 +7724,11 @@ export interface components {
          */
         SaveVisitAnswer: {
             /** Actions */
-            actions?: string[] | null;
+            actions?: ("SiteStart" | "Installation" | "Revision" | "Desinstallation" | "Stolen" | "Archive")[] | null;
             /** Bait Use */
             bait_use?: boolean | null;
             /** Battery Status */
-            battery_status?: string | null;
+            battery_status?: ("OK" | "NoBatteries") | null;
             /** Calibration */
             calibration?: boolean | null;
             /** Camera Depth */
@@ -7751,7 +7752,7 @@ export interface components {
             /** Camera Tilt */
             camera_tilt?: number | null;
             /** Card Status */
-            card_status?: string | null;
+            card_status?: ("OK" | "CardFull") | null;
             collection_folders?: components["schemas"]["CollectionFolders"] | null;
             /** Comments */
             comments?: string | null;
@@ -7768,7 +7769,7 @@ export interface components {
             /** Detection Distance */
             detection_distance?: number | null;
             /** Feature Type */
-            feature_type?: string | null;
+            feature_type?: ("roadPaved" | "roadDirt" | "trailHiking" | "trailGame" | "roadUnderpass" | "roadOverpass" | "roadBridge" | "culvert" | "burrow" | "nestSite" | "carcass" | "waterSource" | "fruitingTree") | null;
             /** Habitat */
             habitat?: string | null;
             /** Id */
@@ -7792,7 +7793,7 @@ export interface components {
             /** Setup By */
             setup_by?: string | null;
             /** State */
-            state?: string | null;
+            state?: ("deployed" | "collected" | "stolen" | "no_images" | "not_visited" | "no_camera") | null;
             /** Tags */
             tags?: string[] | null;
             /** Time */
@@ -9280,11 +9281,11 @@ export interface components {
          */
         UpdateVisitAnswer: {
             /** Actions */
-            actions?: string[] | null;
+            actions?: ("SiteStart" | "Installation" | "Revision" | "Desinstallation" | "Stolen" | "Archive")[] | null;
             /** Bait Use */
             bait_use?: boolean | null;
             /** Battery Status */
-            battery_status?: string | null;
+            battery_status?: ("OK" | "NoBatteries") | null;
             /** Calibration */
             calibration?: boolean | null;
             /** Camera Depth */
@@ -9308,7 +9309,7 @@ export interface components {
             /** Camera Tilt */
             camera_tilt?: number | null;
             /** Card Status */
-            card_status?: string | null;
+            card_status?: ("OK" | "CardFull") | null;
             collection_folders?: components["schemas"]["CollectionFolders"] | null;
             /** Comments */
             comments?: string | null;
@@ -9325,7 +9326,7 @@ export interface components {
             /** Detection Distance */
             detection_distance?: number | null;
             /** Feature Type */
-            feature_type?: string | null;
+            feature_type?: ("roadPaved" | "roadDirt" | "trailHiking" | "trailGame" | "roadUnderpass" | "roadOverpass" | "roadBridge" | "culvert" | "burrow" | "nestSite" | "carcass" | "waterSource" | "fruitingTree") | null;
             /** Habitat */
             habitat?: string | null;
             /** Id */
@@ -9349,7 +9350,7 @@ export interface components {
             /** Setup By */
             setup_by?: string | null;
             /** State */
-            state?: string | null;
+            state?: ("deployed" | "collected" | "stolen" | "no_images" | "not_visited" | "no_camera") | null;
             /** Tags */
             tags?: string[] | null;
             /** Time */
@@ -9456,6 +9457,38 @@ export interface components {
             username?: string | null;
         };
         /**
+         * UploadOfDeployment
+         * @description A platform a deployment was sent to.
+         *
+         *     Attributes:
+         *         destination: ``trapper``…
+         *         kind: ``uploaded`` from here, or ``synced`` from there.
+         *         uploaded_at: When, or None.
+         *         parts: The parts it was sent in, or None.
+         *         location_created: Whether the upload made the location, or None.
+         *         deployment_created: Whether it made the deployment, or None.
+         *         url: Its page on the platform, or None.
+         */
+        UploadOfDeployment: {
+            /** Deployment Created */
+            deployment_created: boolean | null;
+            /** Destination */
+            destination: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "uploaded" | "synced";
+            /** Location Created */
+            location_created: boolean | null;
+            /** Parts */
+            parts: number | null;
+            /** Uploaded At */
+            uploaded_at: string | null;
+            /** Url */
+            url: string | null;
+        };
+        /**
          * UploadReportRequest
          * @description The report of an upload, as the page has it (see UploadersUpload.upload_report).
          *
@@ -9495,11 +9528,14 @@ export interface components {
             /** Destination */
             destination: string;
             /** Kind */
-            kind: string | null;
+            kind: ("uploaded" | "synced") | null;
             /** Note */
             note: string | null;
-            /** State */
-            state: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "planned" | "done" | "failed";
             /** Uploaded At */
             uploaded_at: string | null;
         };
@@ -9946,11 +9982,11 @@ export interface components {
          */
         VisitTold: {
             /** Actions */
-            actions?: string[] | null;
+            actions?: ("SiteStart" | "Installation" | "Revision" | "Desinstallation" | "Stolen" | "Archive")[] | null;
             /** Bait Use */
             bait_use?: boolean | null;
             /** Battery Status */
-            battery_status?: string | null;
+            battery_status?: ("OK" | "NoBatteries") | null;
             /** Calibration */
             calibration?: boolean | null;
             /** Camera Depth */
@@ -9974,7 +10010,7 @@ export interface components {
             /** Camera Tilt */
             camera_tilt?: number | null;
             /** Card Status */
-            card_status?: string | null;
+            card_status?: ("OK" | "CardFull") | null;
             /** Comments */
             comments?: string | null;
             /** Created At */
@@ -9990,7 +10026,7 @@ export interface components {
             /** Detection Distance */
             detection_distance?: number | null;
             /** Feature Type */
-            feature_type?: string | null;
+            feature_type?: ("roadPaved" | "roadDirt" | "trailHiking" | "trailGame" | "roadUnderpass" | "roadOverpass" | "roadBridge" | "culvert" | "burrow" | "nestSite" | "carcass" | "waterSource" | "fruitingTree") | null;
             /** Habitat */
             habitat?: string | null;
             /** Id */
@@ -10014,7 +10050,7 @@ export interface components {
             /** Setup By */
             setup_by?: string | null;
             /** State */
-            state?: string | null;
+            state?: ("deployed" | "collected" | "stolen" | "no_images" | "not_visited" | "no_camera") | null;
             /** Tags */
             tags?: string[] | null;
             /** Time */
@@ -10127,11 +10163,11 @@ export interface components {
          */
         ZonedVisitTold: {
             /** Actions */
-            actions?: string[] | null;
+            actions?: ("SiteStart" | "Installation" | "Revision" | "Desinstallation" | "Stolen" | "Archive")[] | null;
             /** Bait Use */
             bait_use?: boolean | null;
             /** Battery Status */
-            battery_status?: string | null;
+            battery_status?: ("OK" | "NoBatteries") | null;
             /** Calibration */
             calibration?: boolean | null;
             /** Camera Depth */
@@ -10155,7 +10191,7 @@ export interface components {
             /** Camera Tilt */
             camera_tilt?: number | null;
             /** Card Status */
-            card_status?: string | null;
+            card_status?: ("OK" | "CardFull") | null;
             /** Comments */
             comments?: string | null;
             /** Created At */
@@ -10171,7 +10207,7 @@ export interface components {
             /** Detection Distance */
             detection_distance?: number | null;
             /** Feature Type */
-            feature_type?: string | null;
+            feature_type?: ("roadPaved" | "roadDirt" | "trailHiking" | "trailGame" | "roadUnderpass" | "roadOverpass" | "roadBridge" | "culvert" | "burrow" | "nestSite" | "carcass" | "waterSource" | "fruitingTree") | null;
             /** Habitat */
             habitat?: string | null;
             /** Id */
@@ -10195,7 +10231,7 @@ export interface components {
             /** Setup By */
             setup_by?: string | null;
             /** State */
-            state?: string | null;
+            state?: ("deployed" | "collected" | "stolen" | "no_images" | "not_visited" | "no_camera") | null;
             /** Tags */
             tags?: string[] | null;
             /** Time */
