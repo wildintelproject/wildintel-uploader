@@ -1359,7 +1359,7 @@ describe('SettingsPage', () => {
     })
   })
 
-  describe('Backup and restore', () => {
+  describe('Backup', () => {
     it('is a section of its own, with no Save button, and reads the settings again once a restoration is over', async () => {
       mockedApi.backupPickFile.mockResolvedValue({ path: '/backups/b.zip' })
       mockedApi.backupRead.mockResolvedValue({
@@ -1373,7 +1373,7 @@ describe('SettingsPage', () => {
       render(<SettingsPage onClose={vi.fn()} />)
       await screen.findByLabelText('Level')
 
-      await section('Backup and restore')
+      await section('Backup')
       expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
       await userEvent.click(screen.getByRole('radio', { name: 'Restore a backup' }))
       await userEvent.click(screen.getByRole('button', { name: 'Choose the backup…' }))

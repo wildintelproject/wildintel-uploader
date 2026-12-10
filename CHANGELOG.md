@@ -8,7 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## Upcoming release
 
 ### Changed
-- **Backup and restore is a section of the settings** (#312), and no longer one of the utilities. After a restoration the settings are read again, so
+- **Backup and restore is the section *Backup* of the settings** (#312), and no longer one of the utilities. After a restoration the settings are read again, so
   that *Save* does not write the old ones over what was restored.
 
 ### Added

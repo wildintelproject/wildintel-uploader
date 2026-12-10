@@ -340,6 +340,17 @@ The visits and the roles remember **which** location, camera, SD card or trapper
 
 **History of the status.** Every change of the status of a location, a camera or an SD card is written down — the status it had, the one it has, the day it is of and why: the visit that did it, or a person in the settings — in the `status_history.json` file of the research project. The panels with the details of a location, a camera and an SD card, which open from the dashboards, show it as a **History** list, the latest change first. What was kept before this existed has its history **rebuilt from the visits** the first time it is asked for, and again with [Rebuild the history of the states](#rebuild-the-history-of-the-states): those lines say *rebuilt from the visits*, and the status before the first visit is *Unknown*. It goes in the **backup** with the data of the research project, and comes back when it is restored: the lines that are there already are not repeated.
 
+### Backup
+
+In **⚙️ Settings**, **Backup** keeps the settings and the data of a research project in one `.zip` file, and puts back what a file holds. It asks first whether to **make a backup** or to **restore** one. It has no **Save** button: what it does is done at once.
+
+**Making a backup.** It takes what is saved, so save any change first. It asks:
+
+1. **What to back up.** The **global settings** (a check, on by default; without passwords or secrets, and without the folders of this computer) and a **research project** (the active one comes chosen; leave it empty to back up only the settings). Of the project: its **data** (the research project, locations, cameras and SD cards), the **list of visits**, and the **deployments** — each one, a whole revision, or all — with their size. A switch, **Include the images of the deployments**, says whether their images go in (off by default) and how many megabytes that adds.
+2. **Make the backup.** It says what the file will hold, and your browser downloads it. The file is named after what it holds and the day (`wildintel-backup_DONA_20261030-103000.zip`).
+
+**Restoring.** It asks for the backup file, and shows what it says it holds (when it was made, by which version, of which project, and the list), and what of it is already here. You pick what to restore: the settings, the data of the project, the visits and the deployments, and — if the backup has them — their images. **Replace what is already here** is off by default: what is there is left as it is and only what is missing is added; on, what the backup holds wins. **What is archived stays archived** whatever is chosen (an archived location, camera or SD card never goes back). Restoring the settings keeps the passwords and the folders of this computer. When it is over, the settings are read again: changes you had not saved are lost.
+
 ### Reports
 
 Every **validation**, **postvalidation**, **preprocessing** and **repair** leaves a **report** of what it checked and did,
@@ -374,17 +385,6 @@ makes two reports.
 The application lets you define several different configurations: **+** adds one with the default
 values, and choosing one makes it the active one — handy to switch between two TRAPPER servers (a
 test one and the real one) or two sets of authorship. Each can be downloaded, and its folder opened.
-
-### Backup and restore
-
-In **⚙️ Settings**, **Backup and restore** keeps the settings and the data of a research project in one `.zip` file, and puts back what a file holds. It asks first whether to **make a backup** or to **restore** one. It has no **Save** button: what it does is done at once.
-
-**Making a backup.** It takes what is saved, so save any change first. It asks:
-
-1. **What to back up.** The **global settings** (a check, on by default; without passwords or secrets, and without the folders of this computer) and a **research project** (the active one comes chosen; leave it empty to back up only the settings). Of the project: its **data** (the research project, locations, cameras and SD cards), the **list of visits**, and the **deployments** — each one, a whole revision, or all — with their size. A switch, **Include the images of the deployments**, says whether their images go in (off by default) and how many megabytes that adds.
-2. **Make the backup.** It says what the file will hold, and your browser downloads it. The file is named after what it holds and the day (`wildintel-backup_DONA_20261030-103000.zip`).
-
-**Restoring.** It asks for the backup file, and shows what it says it holds (when it was made, by which version, of which project, and the list), and what of it is already here. You pick what to restore: the settings, the data of the project, the visits and the deployments, and — if the backup has them — their images. **Replace what is already here** is off by default: what is there is left as it is and only what is missing is added; on, what the backup holds wins. **What is archived stays archived** whatever is chosen (an archived location, camera or SD card never goes back). Restoring the settings keeps the passwords and the folders of this computer. When it is over, the settings are read again: changes you had not saved are lost.
 
 ## 3. The task menu
 
