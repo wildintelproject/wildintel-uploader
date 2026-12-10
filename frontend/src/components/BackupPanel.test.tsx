@@ -1,4 +1,3 @@
-import { renderWithHeader } from '../test/renderWithHeader'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,7 +9,7 @@ vi.mock('../api', () => ({
   },
 }))
 import { api } from '../api'
-import BackupPage from './BackupPage'
+import BackupPanel from './BackupPanel'
 
 const mocked = vi.mocked(api)
 const INFO: BackupProjectInfo = {
@@ -34,16 +33,13 @@ beforeEach(() => {
   mocked.backupProjectInfo.mockResolvedValue(INFO)
 })
 
-describe('BackupPage', () => {
-  it('has the header of the other pages and first asks whether to make a backup or to restore one', async () => {
-    const onBack = vi.fn()
-    renderWithHeader(<BackupPage onBack={onBack} />)
+describe('BackupPanel', () => {
+  it('first asks whether to make a backup or to restore one, with no header nor way back of its own', () => {
+    render(<BackupPanel />)
 
-    expect(screen.getByRole('navigation', { name: 'You are here' })).toHaveTextContent('Menu›Utilities›Backup and restore')
     expect(screen.getByRole('radio', { name: 'Make a backup' })).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Restore a backup' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Utilities' }))
-    expect(onBack).toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: /Back/ })).not.toBeInTheDocument()
   })
 
   it('asks for the research project and what of it to back up — the visits, the deployments, and whether the images go — and makes the backup', async () => {
@@ -51,7 +47,7 @@ describe('BackupPage', () => {
       onEvent({ type: 'file', index: 1, total: 2, name: 'manifest.json' })
       onEvent({ type: 'done', path: '/tmp/wildintel-backup_DONA_20261030.zip', bytes: 4096, files: 2, manifest: MANIFEST, download: 'wildintel-backup_DONA_20261030-101500.zip' })
     })
-    render(<BackupPage onBack={vi.fn()} />)
+    render(<BackupPanel />)
 
     await userEvent.click(screen.getByRole('radio', { name: 'Make a backup' }))
     expect(await screen.findByText('3 locations · 2 cameras · 4 SD cards')).toBeInTheDocument()   // the research project of the settings comes chosen
@@ -94,7 +90,7 @@ describe('BackupPage', () => {
 
   it('can back up the settings alone, with no research project, and has nothing to continue with when nothing is chosen', async () => {
     mocked.getSettings.mockResolvedValue({ GENERAL: { default_research_project: null } } as never)
-    render(<BackupPage onBack={vi.fn()} />)
+    render(<BackupPanel />)
     await userEvent.click(screen.getByRole('radio', { name: 'Make a backup' }))
 
     expect(screen.getByRole('button', { name: /Continue/ })).toBeEnabled()    // the settings are chosen to start with
@@ -109,7 +105,8 @@ describe('BackupPage', () => {
     mocked.backupRestore.mockImplementation(async (_request, onEvent) => {
       onEvent({ type: 'done', manifest: MANIFEST, summary: { settings: true, project_files: { locations: { added: 1, replaced: 0, kept: 2 } }, visits: { added: 2, replaced: 0, kept: 10 }, deployments: { restored: ['R0001-DONA_02'], skipped: ['R0001-DONA_01'] }, files: 2 } })
     })
-    render(<BackupPage onBack={vi.fn()} />)
+    const onRestored = vi.fn()
+    render(<BackupPanel onRestored={onRestored} />)
     await userEvent.click(screen.getByRole('radio', { name: 'Restore a backup' }))
     await userEvent.click(screen.getByRole('button', { name: 'Choose the backup…' }))
 
@@ -122,6 +119,7 @@ describe('BackupPage', () => {
 
     await waitFor(() => expect(mocked.backupRestore).toHaveBeenCalled())
     expect(mocked.backupRestore.mock.calls[0][0]).toEqual({ path: '/backups/b.zip', settings: true, project_files: true, visits: true, deployments: ['R0001-DONA_01', 'R0001-DONA_02'], images: true, replace: false })
+    expect(onRestored).toHaveBeenCalledTimes(1)
     const done = await screen.findByRole('status')
     expect(done).toHaveTextContent('Locations: 1 added, 0 replaced, 2 kept')
     expect(done).toHaveTextContent('Visits: 2 added, 0 replaced, 10 kept')
@@ -132,7 +130,7 @@ describe('BackupPage', () => {
     mocked.backupPickFile.mockResolvedValue({ path: '/backups/b.zip' })
     mocked.backupRead.mockResolvedValue(READ)
     mocked.backupRestore.mockResolvedValue(undefined)
-    render(<BackupPage onBack={vi.fn()} />)
+    render(<BackupPanel />)
     await userEvent.click(screen.getByRole('radio', { name: 'Restore a backup' }))
     await userEvent.click(screen.getByRole('button', { name: 'Choose the backup…' }))
     await userEvent.click(await screen.findByRole('switch', { name: 'Replace what is already here' }))
@@ -146,7 +144,7 @@ describe('BackupPage', () => {
   it('says why a file is not a backup', async () => {
     mocked.backupPickFile.mockResolvedValue({ path: '/x.zip' })
     mocked.backupRead.mockRejectedValue(new Error('That .zip is not a backup of this app: its manifest cannot be read.'))
-    render(<BackupPage onBack={vi.fn()} />)
+    render(<BackupPanel />)
     await userEvent.click(screen.getByRole('radio', { name: 'Restore a backup' }))
     await userEvent.click(screen.getByRole('button', { name: 'Choose the backup…' }))
 

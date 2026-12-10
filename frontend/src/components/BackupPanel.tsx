@@ -1,24 +1,21 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { api } from '../api'
-import ChoiceCards from '../components/ChoiceCards'
-import Combobox from '../components/Combobox'
-import PickTable, { LabelFrame, PickedTick } from '../components/PickTable'
-import { formatBytes } from '../components/PrepareFiles'
-import { PageHeader, UTIL_ICONS } from '../components/TaskCard'
-import WizardStep from '../components/WizardStep'
+import ChoiceCards from './ChoiceCards'
+import Combobox from './Combobox'
+import PickTable, { LabelFrame, PickedTick } from './PickTable'
+import { formatBytes } from './PrepareFiles'
+import WizardStep from './WizardStep'
 import { defaultResearchProject } from '../defaultResearchProject'
 import { formatInstant } from '../dateFormat'
 import type { BackupManifest, BackupProjectInfo, BackupRead, LocalResearchProject, RestoreSummary } from '../types'
-import { SmallSpinner, btnOutline, btnPrimary, hintClass } from './ImportDeploymentPage'
-import { PAGE_CLASS } from '../components/PageBar'
+import { SmallSpinner, btnOutline, btnPrimary, hintClass } from '../pages/ImportDeploymentPage'
 
 type Mode = 'backup' | 'restore'
 
 interface Props {
-  onBack: () => void
-  onOpenSettings?: (section?: 'general') => void
-  settingsOpen?: boolean
+  /** Told when a restoration is over: what was read of the settings is no longer what there is. */
+  onRestored?: () => void
 }
 
 const when = (iso: string) => formatInstant(iso)
@@ -67,8 +64,8 @@ function ManifestList({ manifest }: { manifest: BackupManifest }) {
 }
 
 /** Backups and their restoration: the global settings and the data of a research project — its locations, cameras, SD cards, visits and the deployments chosen, with or
- * without their images — in a .zip that says what it holds; and the restoration of what is picked from one. */
-export default function BackupPage({ onBack, settingsOpen }: Props) {
+ * without their images — in a .zip that says what it holds; and the restoration of what is picked from one. A section of the settings. */
+export default function BackupPanel({ onRestored }: Props) {
   const [mode, setMode] = useState<Mode | null>(null)
 
   // ── making a backup ──
@@ -102,10 +99,12 @@ export default function BackupPage({ onBack, settingsOpen }: Props) {
 
   const [error, setError] = useState<string | null>(null)
 
+  const loadProjects = () => { api.listResearchProjects().then(({ results }) => setProjects(results)).catch(() => {}) }
+
   useEffect(() => {
-    api.listResearchProjects().then(({ results }) => setProjects(results)).catch(() => {})
+    loadProjects()
     void defaultResearchProject().then((acronym) => { if (acronym) setProjectId((p) => p || acronym) }).catch(() => {})
-  }, [settingsOpen])
+  }, [])
 
   useEffect(() => {
     setInfo(null); setInfoError(null); setChosen(new Set()); setPickedRevisions(new Set()); setSelectionDone(false)
@@ -197,7 +196,7 @@ export default function BackupPage({ onBack, settingsOpen }: Props) {
         path: filePath, settings: rSettings, project_files: rProjectFiles, visits: rVisits, deployments: [...rChosen], images: rImages, replace,
       }, (e) => {
         if (e.type === 'file') setProgress({ index: e.index, total: e.total })
-        if (e.type === 'done') setRestored(e.summary)
+        if (e.type === 'done') { setRestored(e.summary); loadProjects(); onRestored?.() }
       })
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The restoration failed.')
@@ -215,9 +214,8 @@ export default function BackupPage({ onBack, settingsOpen }: Props) {
   )
 
   return (
-    <div className={PAGE_CLASS}>
-      <PageHeader icon={UTIL_ICONS.backup} title="Backup and restore" parent="Utilities" onParent={onBack}
-        description="Keep a research project in a file, and restore it from there." />
+    <div className="pt-3">
+      <p className={`${hintClass} mb-5`}>Keep a research project in a file, and restore it from there.</p>
 
       <WizardStep n={1} title="What do you want to do?" status={mode ? 'done' : 'open'} canEdit={!running} onEdit={startOver}
                   summary={mode === 'backup' ? 'Make a backup' : mode === 'restore' ? 'Restore a backup' : undefined} description="Make a copy of what you have, or put back what a copy holds.">
@@ -429,13 +427,6 @@ export default function BackupPage({ onBack, settingsOpen }: Props) {
             )}
           </WizardStep>
         </>
-      )}
-
-      {/* the step that makes the backup has its own Back, level with the button that makes it */}
-      {!(mode === 'backup' && selectionDone) && (
-        <div className="mt-10">
-          <button type="button" className={btnOutline} onClick={onBack}><span aria-hidden="true">← </span>Back</button>
-        </div>
       )}
     </div>
   )

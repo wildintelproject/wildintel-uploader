@@ -100,8 +100,8 @@ images are renamed after the deployment and resized, and **authorship metadata**
 
 **General**
 
-- Utilities: sync the collections folder with what TRAPPER holds, backups that the browser downloads and their restoration, reports of every check and import
-- Settings for the entities of each research project — locations, cameras, SD cards and trappers — and for the checks
+- Utilities: sync the collections folder with what TRAPPER holds, reports of every check and import
+- Settings for the entities of each research project — locations, cameras, SD cards and trappers — and for the checks; backups that the browser downloads, and their restoration
 - A guided web app and a smaller command line (`wucli`), on the same core and settings; a sibling of [wildintel-zooniverse](https://github.com/wildintelproject/wildintel-zooniverse), with the same architecture
 - One executable per platform, or a development mode with hot reload
 

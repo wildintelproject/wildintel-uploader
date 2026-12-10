@@ -17,6 +17,7 @@ import { COVERAGE_AREAS, ENTITIES, SD_CARD_BRANDS, SD_CARD_CAPACITIES } from '..
 import Notice from '../components/Notice'
 import { UPLOAD_DESTINATIONS, type UploadDestinationId } from '../uploadDestinations'
 import { VISIT_SOURCES, type VisitSourceId } from '../visitSources'
+import BackupPanel from '../components/BackupPanel'
 import ReportsList from '../components/ReportsList'
 import { isUtcZone, isValidTimezone } from '../deploymentValidation'
 import { EMPTY_RESEARCH_PROJECT } from '../types'
@@ -139,6 +140,7 @@ const DownloadIcon = () => (
     <path d="m7 10 5 5 5-5" /><path d="M12 15V3" />
   </Icon>
 )
+const ArchiveIcon = () => (<Icon><path d="M21 8v13H3V8" /><path d="M1 3h22v5H1z" /><path d="M10 12h4" /></Icon>)
 const GearIcon = () => (
   <Icon>
     <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
@@ -363,7 +365,7 @@ const FOLDERS: { draftKey: 'collectionsDir' | 'reportsDir' | 'packagesDir'; labe
     hint: 'Empty: inside the data folder.' },
 ]
 
-type SectionId = 'general' | 'uploader' | 'sources' | 'validation' | 'postvalidation' | 'preprocessing' | 'entities' | 'reports' | 'config'
+type SectionId = 'general' | 'uploader' | 'sources' | 'validation' | 'postvalidation' | 'preprocessing' | 'entities' | 'reports' | 'config' | 'backup'
 
 /** The lists of the entities, each with its own tab. The sections of the settings that used to be one each open the entities on their tab. */
 type EntityTab = 'projects' | 'trappers' | 'roles' | 'locations' | 'cameras' | 'sdcards'
@@ -381,6 +383,7 @@ const SECTIONS: { id: SectionId; label: string; icon: () => ReactNode }[] = [
   { id: 'entities', label: 'Entities', icon: UsersIcon },
   { id: 'reports', label: 'Reports', icon: ReportIcon },
   { id: 'config', label: 'Config', icon: FileIcon },
+  { id: 'backup', label: 'Backup and restore', icon: ArchiveIcon },
 ]
 
 /** One setting: its name and what it does on the left, its controls on the
@@ -2924,7 +2927,9 @@ export default function SettingsPage({ onClose, initialSection, initialProject, 
           <ConfigsEditor onSwitched={reloadSettings} onError={(message) => setStatus({ kind: 'error', message })} />
         )}
 
-        {section !== 'reports' && section !== 'config' && !(section === 'entities' && entityDetail) && (
+        {section === 'backup' && <BackupPanel onRestored={reloadSettings} />}
+
+        {section !== 'reports' && section !== 'config' && section !== 'backup' && !(section === 'entities' && entityDetail) && (
         <div className="flex items-center justify-end gap-4 pt-5 mt-2 border-t border-zinc-200 dark:border-zinc-800">
           {status.kind === 'error' && <p className="text-sm text-red-600 dark:text-red-400 mr-auto">{status.message}</p>}
           {status.kind === 'saved' && <p className="text-sm text-emerald-700 dark:text-emerald-400 mr-auto">Settings saved.</p>}

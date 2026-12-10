@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Changed
+- **Backup and restore is a section of the settings** (#312), and no longer one of the utilities. After a restoration the settings are read again, so
+  that *Save* does not write the old ones over what was restored.
+
 ### Added
 - **The WildINTEL project is more present in the app** (#294): the ring of its logo, in green, on the left of the icon of the app in the header; *A tool of the WildINTEL
   project*, with its ring and name, on the welcome screen and in the About card of the settings (which has the icon of the app now, and not a blue arrow). The

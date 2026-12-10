@@ -44,10 +44,10 @@ describe('UtilsPage', () => {
     expect(onBack).toHaveBeenCalled()
   })
 
-  it('offers backup and restore too', () => {
+  it('does not offer backup and restore: it is a section of the settings', () => {
     render(<UtilsPage onBack={vi.fn()} />)
 
-    expect(screen.getByRole('button', { name: /backup and restore/i })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: /backup and restore/i })).not.toBeInTheDocument()
   })
 
   it('offers to rebuild the history of the states from the visits', () => {
