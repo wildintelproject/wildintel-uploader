@@ -17,6 +17,7 @@ import { COVERAGE_AREAS, ENTITIES, SD_CARD_BRANDS, SD_CARD_CAPACITIES } from '..
 import Notice from '../components/Notice'
 import { UPLOAD_DESTINATIONS, type UploadDestinationId } from '../uploadDestinations'
 import { VISIT_SOURCES, type VisitSourceId } from '../visitSources'
+import BackupPanel from '../components/BackupPanel'
 import ReportsList from '../components/ReportsList'
 import { isUtcZone, isValidTimezone } from '../deploymentValidation'
 import { EMPTY_RESEARCH_PROJECT } from '../types'
@@ -363,7 +364,7 @@ const FOLDERS: { draftKey: 'collectionsDir' | 'reportsDir' | 'packagesDir'; labe
     hint: 'Empty: inside the data folder.' },
 ]
 
-type SectionId = 'general' | 'uploader' | 'sources' | 'validation' | 'postvalidation' | 'preprocessing' | 'entities' | 'reports' | 'config'
+type SectionId = 'general' | 'uploader' | 'sources' | 'validation' | 'postvalidation' | 'preprocessing' | 'entities' | 'reports' | 'config' | 'backup'
 
 /** The lists of the entities, each with its own tab. The sections of the settings that used to be one each open the entities on their tab. */
 type EntityTab = 'projects' | 'trappers' | 'roles' | 'locations' | 'cameras' | 'sdcards'
@@ -379,6 +380,7 @@ const SECTIONS: { id: SectionId; label: string; icon: () => ReactNode }[] = [
   { id: 'postvalidation', label: 'Postvalidation', icon: ShieldIcon },
   { id: 'preprocessing', label: 'Processing', icon: ImageIcon },
   { id: 'entities', label: 'Entities', icon: UsersIcon },
+  { id: 'backup', label: 'Backup', icon: DownloadIcon },
   { id: 'reports', label: 'Reports', icon: ReportIcon },
   { id: 'config', label: 'Config', icon: FileIcon },
 ]
@@ -2924,7 +2926,9 @@ export default function SettingsPage({ onClose, initialSection, initialProject, 
           <ConfigsEditor onSwitched={reloadSettings} onError={(message) => setStatus({ kind: 'error', message })} />
         )}
 
-        {section !== 'reports' && section !== 'config' && !(section === 'entities' && entityDetail) && (
+        {section === 'backup' && <BackupPanel onRestored={reloadSettings} />}
+
+        {section !== 'reports' && section !== 'config' && section !== 'backup' && !(section === 'entities' && entityDetail) && (
         <div className="flex items-center justify-end gap-4 pt-5 mt-2 border-t border-zinc-200 dark:border-zinc-800">
           {status.kind === 'error' && <p className="text-sm text-red-600 dark:text-red-400 mr-auto">{status.message}</p>}
           {status.kind === 'saved' && <p className="text-sm text-emerald-700 dark:text-emerald-400 mr-auto">Settings saved.</p>}

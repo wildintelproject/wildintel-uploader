@@ -11,7 +11,7 @@ vi.mock('../api', () => ({
   api: {
     listResearchProjects: vi.fn(), saveResearchProject: vi.fn(), updateResearchProject: vi.fn(), deleteResearchProject: vi.fn(), listLocalLocations: vi.fn(), listVisits: vi.fn(), deleteLocalLocation: vi.fn(), saveLocalLocation: vi.fn(), updateLocalLocation: vi.fn(), trapperResearchProjects: vi.fn(), trapperLocations: vi.fn(),
     getSettings: vi.fn(), saveSettings: vi.fn(), clearLog: vi.fn(), browseFolder: vi.fn(), trapperTestConnection: vi.fn(), epicollectTestConnection: vi.fn(),
-    checkVersion: vi.fn(), checkForUpdate: vi.fn(), listReports: vi.fn(), deleteReport: vi.fn(), getReport: vi.fn(), reportUrl: (id: string, format: string) => `/api/reports/${id}/download?format=${format}`, configs: vi.fn(), addConfig: vi.fn(), activateConfig: vi.fn(), openConfigFolder: vi.fn(),
+    backupPickFile: vi.fn(), backupRead: vi.fn(), backupRestore: vi.fn(), checkVersion: vi.fn(), checkForUpdate: vi.fn(), listReports: vi.fn(), deleteReport: vi.fn(), getReport: vi.fn(), reportUrl: (id: string, format: string) => `/api/reports/${id}/download?format=${format}`, configs: vi.fn(), addConfig: vi.fn(), activateConfig: vi.fn(), openConfigFolder: vi.fn(),
   },
 }))
 
@@ -1356,6 +1356,31 @@ describe('SettingsPage', () => {
       await userEvent.click(within(report).getByRole('button', { name: 'Delete' }))
       await userEvent.click(within(report).getByRole('button', { name: 'Delete it' }))
       expect(mockedApi.deleteReport).toHaveBeenCalledWith('20261006-153012_repair_R0003-DONA_01')
+    })
+  })
+
+  describe('Backup', () => {
+    it('is a section of its own, with no Save button, and reads the settings again once a restoration is over', async () => {
+      mockedApi.backupPickFile.mockResolvedValue({ path: '/backups/b.zip' })
+      mockedApi.backupRead.mockResolvedValue({
+        manifest: { format: 'wildintel-uploader-backup', version: 1, app_version: '1.2.3', created_at: '2026-10-29T10:30:00+00:00',
+          scope: { settings: true, research_project: null, project_files: false, visits: false, images: false, deployments: [] }, counts: {}, secrets_included: false },
+        here: { project: false, deployments: {}, visits: { in_backup: 0, already: 0 } }, has_images: {},
+      })
+      mockedApi.backupRestore.mockImplementation(async (_request, onEvent) => {
+        onEvent({ type: 'done', summary: { settings: true, project_files: {}, visits: {}, deployments: { restored: [], skipped: [] }, files: 1 } } as never)
+      })
+      render(<SettingsPage onClose={vi.fn()} />)
+      await screen.findByLabelText('Level')
+
+      await section('Backup')
+      expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('radio', { name: 'Restore a backup' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Choose the backup…' }))
+      mockedApi.getSettings.mockClear()
+      await userEvent.click(await screen.findByRole('button', { name: 'Restore' }))
+
+      await waitFor(() => expect(mockedApi.getSettings).toHaveBeenCalled())
     })
   })
 
