@@ -940,7 +940,7 @@ export interface BookVisit extends StoredVisit {
   not_visited: boolean
   /** Nothing is known of the visit: a revision before the first one kept to the site. It has no day, no time and no actions, and only a known visit takes its place. */
   unknown?: boolean
-  /** The visit starts or closes a deployment that is imported: it cannot be edited. */
+  /** The visit is part of a deployment that is imported or has no images: it cannot be edited. */
   locked?: boolean
   /** Where the visit is in its life, as it is kept: kept when the visit is added, and changed when a later visit collects its card. A planned row is not a visit. */
   state?: VisitState | null

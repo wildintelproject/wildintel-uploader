@@ -108,7 +108,7 @@ class VisitsByHand(ABC):
 
         Raises:
             VisitMissing: There is no such visit.
-            VisitLocked: It starts or closes a deployment imported, or a save is running.
+            VisitLocked: It is part of a deployment imported or with no images, or a save is running.
             VisitRefused: The edit breaks a rule, here or in the visits after it.
         """
 

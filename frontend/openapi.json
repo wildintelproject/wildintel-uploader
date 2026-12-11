@@ -28529,7 +28529,7 @@
     },
     "/api/visits/update": {
       "post": {
-        "description": "Edits a visit kept — its key, the site and the revision, does not change. One that starts or closes an imported deployment can't be (409);\nwhat the edit would make wrong is told, and nothing is changed (422).",
+        "description": "Edits a visit kept — its key, the site and the revision, does not change. One that is part of an imported deployment can't be (409);\nwhat the edit would make wrong is told, and nothing is changed (422).",
         "operationId": "update_visit_api_visits_update_post",
         "requestBody": {
           "content": {

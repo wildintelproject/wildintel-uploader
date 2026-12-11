@@ -225,7 +225,7 @@ export const api = {
   saveVisit: (researchProjectId: string, visit: StoredVisit) =>
     post<StoredVisit & { collection_folders?: CollectionFoldersResult }>('/api/visits/save', { research_project_id: researchProjectId, visit }),
 
-  // Edits a visit kept — its site and revision are its key. Refused when it starts or closes an imported deployment, or when the change makes it or a later visit impossible.
+  // Edits a visit kept — its site and revision are its key. Refused when it is part of an imported deployment, or when the change makes it or a later visit impossible.
   updateVisit: (researchProjectId: string, visit: StoredVisit) =>
     post<StoredVisit & { collection_folders?: CollectionFoldersResult }>('/api/visits/update', { research_project_id: researchProjectId, location_id: visit.location_id, session: visit.session, visit }),
 

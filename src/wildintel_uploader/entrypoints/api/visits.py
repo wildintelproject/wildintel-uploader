@@ -78,7 +78,7 @@ def save_visit(req: SaveVisitRequest, visits: FromDishka[VisitsByHand]) -> dict:
 
 @router.post("/update", response_model=UpdateVisitAnswer, response_model_exclude_unset=True)
 def update_visit(req: UpdateVisitRequest, visits: FromDishka[VisitsByHand]) -> dict:
-    """Edits a visit kept — its key, the site and the revision, does not change. One that starts or closes an imported deployment can't be (409);
+    """Edits a visit kept — its key, the site and the revision, does not change. One that is part of an imported deployment can't be (409);
     what the edit would make wrong is told, and nothing is changed (422).\f
 
     Args:

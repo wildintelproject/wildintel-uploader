@@ -329,7 +329,7 @@ class VisitsUseCases(VisitsService):
         if old is None:
             raise VisitMissing(f"There is no visit to {location_id} in {session}.")
         if (str(old["location_id"]).lower(), str(old.get("when") or "")) in visit_deployments.locked(kept_visits, self._settings.keep_seconds()):
-            raise VisitLocked(f"The visit to {old['location_id']} in {old['session']} starts or closes a deployment that is imported: it cannot be edited.")
+            raise VisitLocked(f"The visit to {old['location_id']} in {old['session']} is part of a deployment that is imported or has no images: it cannot be edited.")
         visit = cast(Visit, {**visit, "location_id": old["location_id"], "session": old["session"]})
         if ("Archive" in (old.get("actions") or [])) != ("Archive" in visit["actions"]):
             raise VisitRefused("The action Archive cannot be added to a visit or taken from it by editing.")

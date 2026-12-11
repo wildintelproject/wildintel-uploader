@@ -467,7 +467,8 @@ def without_images(visits: list[Visit], location_id: str, date: str, time: str, 
 
 
 def locked(visits: list[Visit], keep_seconds: bool = True) -> set[tuple[str, str]]:
-    """The visits that can't be edited: those that start or close a deployment imported, or closed with no images by the person. The deployment is linked on
+    """The visits that can't be edited: those of a deployment imported, or closed with no images by the person — the one that starts it, the one that closes it,
+    and those to its site in between (one that could not be made: made a real one, it would split the deployment in two, #309). The deployment is linked on
     the visit that left the camera: that one says it, and the one that collected the card — the start of the next deployment, which has its own link — does not.
 
     Args:
@@ -482,7 +483,9 @@ def locked(visits: list[Visit], keep_seconds: bool = True) -> set[tuple[str, str
         start, end = d["start_visit"], d["end_visit"]
         # a deployment closed with no images by the person is as fixed as one imported: it is opened again with ``without_images``, not by editing its visits
         if end and (start.get("deployment_id") or (d["no_images"] and d["no_images"] != "stolen")):
-            out |= {(str(v["location_id"]).lower(), str(v.get("when") or "")) for v in (start, end)}
+            site = str(start["location_id"]).lower()
+            out |= {(site, str(v.get("when") or "")) for v in visits
+                    if str(v.get("location_id", "")).lower() == site and str(start.get("when") or "") <= str(v.get("when") or "") <= str(end.get("when") or "")}
     return out
 
 

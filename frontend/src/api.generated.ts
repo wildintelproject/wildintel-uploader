@@ -2533,7 +2533,7 @@ export interface paths {
         put?: never;
         /**
          * Update Visit
-         * @description Edits a visit kept — its key, the site and the revision, does not change. One that starts or closes an imported deployment can't be (409);
+         * @description Edits a visit kept — its key, the site and the revision, does not change. One that is part of an imported deployment can't be (409);
          *     what the edit would make wrong is told, and nothing is changed (422).
          */
         post: operations["update_visit_api_visits_update_post"];
