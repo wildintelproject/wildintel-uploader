@@ -891,7 +891,7 @@ export type CsvCreate = Record<CsvEntity, boolean>
 /** What is asked of the import besides the file: the entities to create, the value of the fields the file has no column for, and whether a row with no coordinates takes those of its location (it does, unless it is turned off). */
 /** The day a revision that is closed is closed on: so long after its last visit, or before the first visit of the revision after it. */
 export interface CloseAfter { amount: number; unit: 'days' | 'weeks' | 'months'; anchor: 'after_last' | 'before_next' }
-export interface ImportCsvOptions { create?: CsvCreate; defaults?: Record<string, string>; close_revisions?: boolean; close_after?: CloseAfter; coordinates_from_location?: boolean; photos_not_counted?: boolean }
+export interface ImportCsvOptions { create?: CsvCreate; defaults?: Record<string, string>; close_revisions?: boolean; close_after?: CloseAfter; add_to_past?: boolean; coordinates_from_location?: boolean; photos_not_counted?: boolean }
 
 /** What reading a CSV file of visits gave: the visits that can be kept, the rows that cannot (numbered as in the file, the header being 1),
  * those already kept, and how many were kept when asked to. */
@@ -921,6 +921,8 @@ export interface VisitsCsvResult {
   loose_warnings?: string[]
   /** The locations of the revision before the file's own that were still planned and are marked as not visited — when the file was asked to close it. */
   closed?: { location_id: string; session: string }[]
+  /** The rows of revisions that are past, whose location has nothing in them: added only when asked to. */
+  past?: { row: number; location_id: string; session: string }[]
 }
 
 /** A visit as the visit book shows it: with the deployment it started — closed once a later visit collected its card, open while the camera is still out — and neither when it left no camera. */
@@ -940,7 +942,7 @@ export interface BookVisit extends StoredVisit {
   not_visited: boolean
   /** Nothing is known of the visit: a revision before the first one kept to the site. It has no day, no time and no actions, and only a known visit takes its place. */
   unknown?: boolean
-  /** The visit starts or closes a deployment that is imported: it cannot be edited. */
+  /** The visit is part of a deployment that is imported or has no images: it cannot be edited. */
   locked?: boolean
   /** Where the visit is in its life, as it is kept: kept when the visit is added, and changed when a later visit collects its card. A planned row is not a visit. */
   state?: VisitState | null

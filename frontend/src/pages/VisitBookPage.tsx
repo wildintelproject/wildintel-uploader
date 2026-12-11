@@ -415,7 +415,7 @@ export default function VisitBookPage({ onBack, onImportImages, onOpenSettings, 
                                   )
                                 })()}
                                 {!v.not_done && !v.unknown && (
-                                  <IconButton compact label={`Edit the visit ${v.session} to ${v.location_id}`} title={v.locked ? 'It starts or closes an imported deployment: it cannot be edited' : 'Edit the visit'} disabled={v.locked}
+                                  <IconButton compact label={`Edit the visit ${v.session} to ${v.location_id}`} title={v.locked ? 'It is part of a deployment that is imported or has no images: it cannot be edited' : 'Edit the visit'} disabled={v.locked}
                                     onClick={() => setEditing(v)} path={<><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></>} />
                                 )}
                                 {v.unknown && (

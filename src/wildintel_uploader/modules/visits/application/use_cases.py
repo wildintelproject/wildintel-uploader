@@ -13,6 +13,7 @@ from typing import TypeVar, cast
 from wildintel_uploader.modules.sources.domain.models import SourceError
 from wildintel_uploader.modules.sources.domain.ports import SourcesVisits
 from wildintel_uploader.modules.visits.application.visit_file import VisitFiles
+from wildintel_uploader.modules.visits.domain.visit_file import archived_by
 from wildintel_uploader.modules.visits.domain import deployments as visit_deployments, rules, wall_clock
 from wildintel_uploader.modules.visits.domain.models import ImportOptions, VisitLocked, VisitMissing, VisitRefused, VisitsError, VisitsFailed
 from wildintel_uploader.modules.visits.domain.ports import (
@@ -220,6 +221,15 @@ class VisitsUseCases(VisitsService):
         for visit in sorted(new, key=rules.visit_stamp):
             changes += [(visit, c) for c in rules.entity_changes(visit, history)]
             history.append(visit)
+        # a visit older than some kept (one added to a past revision, #309) does not change what a later one has said already
+        if new and any(rules.visit_stamp(v) > min(map(rules.visit_stamp, new)) for v in before):
+            ordered = sorted(before, key=rules.visit_stamp)
+            said: dict[tuple[str, str], str] = {}   # the last instant a visit kept changes each of them
+            for i, visit in enumerate(ordered):
+                for c in rules.entity_changes(visit, ordered[:i]):
+                    said[(c["kind"], c["name"].strip().lower() if c["kind"] == "locations" else c["name"].strip())] = rules.visit_stamp(visit)
+            changes = [(v, c) for v, c in changes
+                       if said.get((c["kind"], c["name"].strip().lower() if c["kind"] == "locations" else c["name"].strip()), "") <= rules.visit_stamp(v)]
         for visit, change in [(v, c) for v, c in changes if c["kind"] == "locations"]:
             site = _location_of(self._catalog.locations(project), change["name"])
             if site is not None and site.get("status") in (None, "pending", "ready", "active") and site.get("status") != change["status"]:
@@ -295,7 +305,7 @@ class VisitsUseCases(VisitsService):
         """See VisitsKept.replace_all."""
         self._visits.replace_all(project, visits)
 
-    def save(self, project: str, visit: Visit) -> SavedVisit:
+    def save(self, project: str, visit: Visit, add_to_past: bool = False) -> SavedVisit:
         """See VisitsByHand.save."""
         self._catalog.require_project(project, active=True)
         visit = cast(Visit, dict(visit))
@@ -309,11 +319,29 @@ class VisitsUseCases(VisitsService):
         unknown = self._visits.unknown(project)
         # a visit that takes the place of an unknown one is put where its instant says, among the visits that are kept
         fills = any(u["location_id"].lower() == visit["location_id"].lower() and u["session"].upper() == str(visit["session"]).upper() for u in unknown)
-        reasons = self._not_entities(project, None, visit) + (rules.edit_errors(None, visit, kept_visits, locations, cards, unknown) if fills
+        # one of a past revision, whose location has nothing in it (#309): added only when asked to, and checked with the visits after it
+        number, site = rules.session_number(visit.get("session")), visit["location_id"].lower()
+        latest = max((n for n in (rules.session_number(v.get("session")) for v in kept_visits) if n is not None), default=0)
+        late = (not fills and number is not None and number < latest
+                and not any(v["location_id"].lower() == site and rules.session_number(v.get("session")) == number for v in kept_visits))
+        if late and not add_to_past:
+            raise VisitRefused(f"{visit['session']} has revisions after it: confirm that the visit is added to a past revision.")
+        reasons = self._not_entities(project, None, visit) + (rules.edit_errors(None, visit, kept_visits, locations, cards, unknown, gate=not late) if fills or late
                                                                else rules.refusals(visit, kept_visits, locations, cards, unknown))
+        split = visit_deployments.split_by(kept_visits, visit) if late else None
+        if split:
+            reasons.append(f"The visit is in the middle of {split}, which is imported or has no images: it would split it in two.")
         if reasons:
             raise VisitRefused(" ".join(reasons))
+        marks: list[Visit] = []
+        if late and number is not None:
+            everything = [*kept_visits, visit]
+            marks = rules.late_marks({site: number}, latest, everything, archived_by(locations, everything), unknown)
+            for mark in marks:
+                mark["when"] = wall_clock.to_when(mark["date"], mark["time"], location)
         def write() -> SavedVisit:
+            if marks:
+                self._visits.add_many(project, [self._file.normalized(m) for m in marks])
             kept = self._visits.add(project, visit)
             self._archive_locations(project, [kept])
             self._apply_to_entities(project, [kept], kept_visits)
@@ -329,7 +357,7 @@ class VisitsUseCases(VisitsService):
         if old is None:
             raise VisitMissing(f"There is no visit to {location_id} in {session}.")
         if (str(old["location_id"]).lower(), str(old.get("when") or "")) in visit_deployments.locked(kept_visits, self._settings.keep_seconds()):
-            raise VisitLocked(f"The visit to {old['location_id']} in {old['session']} starts or closes a deployment that is imported: it cannot be edited.")
+            raise VisitLocked(f"The visit to {old['location_id']} in {old['session']} is part of a deployment that is imported or has no images: it cannot be edited.")
         visit = cast(Visit, {**visit, "location_id": old["location_id"], "session": old["session"]})
         if ("Archive" in (old.get("actions") or [])) != ("Archive" in visit["actions"]):
             raise VisitRefused("The action Archive cannot be added to a visit or taken from it by editing.")
@@ -449,7 +477,7 @@ class VisitsUseCases(VisitsService):
         trappers = self._catalog.trappers()
         result = self._file.parse(text, locations, kept, mapping, {
             "time_source": time_source, "cards": cards, "cameras": cameras, "create": options.create, "close_revisions": options.close_revisions,
-            "close_after": options.close_after, "coordinates_from_location": options.coordinates_from_location,
+            "close_after": options.close_after, "add_to_past": options.add_to_past, "coordinates_from_location": options.coordinates_from_location,
             "photos_not_counted": options.photos_not_counted, "defaults": defaults, "new_site_makes_location": from_epicollect, "progress": options.progress,
             "trappers": self._catalog.trapper_names(), "trapper_usernames": [t.get("username", "") for t in trappers], "unknown": self._visits.unknown(project)})
         saved = collection_folders = report = None

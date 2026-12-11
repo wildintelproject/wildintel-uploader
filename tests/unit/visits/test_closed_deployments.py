@@ -115,3 +115,23 @@ def test_it_is_opened_again_only_when_the_person_closed_it():
 
 def test_the_reasons_are_the_four_of_the_list():
     assert NO_IMAGES_REASONS == ("lost", "card_failed", "camera_broken", "other")
+
+
+# ── a visit in the middle of a deployment (#309) ──
+
+def _marked(**more) -> list[dict]:
+    return [_visit("R0001", "2026-06-01", ["Installation"], **more), _visit("R0002", "2026-07-01", [], camera_status="Not revised"),
+            _visit("R0003", "2026-08-01", ["Revision"], num_photos=900)]
+
+
+@pytest.mark.parametrize("fixed", [{"deployment_id": "R0002-DONA_01"}, {"no_images": "lost"}])
+def test_a_visit_not_made_in_the_middle_of_a_deployment_imported_or_with_no_images_is_locked_with_its_two_visits(fixed: dict):
+    """Made a real visit, it would split the deployment in two: the one imported would not be the one the visits say."""
+    assert locked(_marked(**fixed)) == {("dona_01", f"2026-{month}-01T09:00:00Z") for month in ("06", "07", "08")}
+
+
+def test_a_visit_not_made_is_free_when_its_deployment_is_not_imported_and_so_are_those_of_other_sites():
+    other = _visit("R0002", "2026-07-01", [], site="DONA_02", camera_status="Not revised")
+
+    assert locked(_marked()) == set()
+    assert ("dona_02", "2026-07-01T09:00:00Z") not in locked([*_marked(deployment_id="R0002-DONA_01"), other])

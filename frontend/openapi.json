@@ -7136,7 +7136,7 @@
       },
       "ImportVisitsCsvAnswer": {
         "additionalProperties": false,
-        "description": "What POST /api/visits/import-csv answers.\n\nAttributes:\n    visits: The visits that can be kept.\n    problems: What is wrong with the rows that can't.\n    rows: Each row, with what became of it and why.\n    skipped: How many rows were left out.\n    new_sites: The sites that are not locations of the research project.\n    create: What may be made of what the file names.\n    warnings: What is odd.\n    loose_warnings: What is odd and is not about a row.\n    notes: What is worth knowing.\n    unknown: The visits not known the file gives.\n    closed: The revisions it closes.\n    blocking: What stops it being kept.\n    saved: How many visits were kept; None when nothing was asked to be.\n    collection_folders: The folders of the collections made, or None.\n    report: The id of the report, or None.",
+        "description": "What POST /api/visits/import-csv answers.\n\nAttributes:\n    visits: The visits that can be kept.\n    problems: What is wrong with the rows that can't.\n    rows: Each row, with what became of it and why.\n    skipped: How many rows were left out.\n    new_sites: The sites that are not locations of the research project.\n    create: What may be made of what the file names.\n    warnings: What is odd.\n    loose_warnings: What is odd and is not about a row.\n    notes: What is worth knowing.\n    unknown: The visits not known the file gives.\n    closed: The revisions it closes.\n    blocking: What stops it being kept.\n    past: The rows of revisions that are past, added only when asked to.\n    saved: How many visits were kept; None when nothing was asked to be.\n    collection_folders: The folders of the collections made, or None.\n    report: The id of the report, or None.",
         "properties": {
           "blocking": {
             "$ref": "#/components/schemas/Blocking"
@@ -7180,6 +7180,13 @@
               "type": "string"
             },
             "title": "Notes",
+            "type": "array"
+          },
+          "past": {
+            "items": {
+              "$ref": "#/components/schemas/PastVisit"
+            },
+            "title": "Past",
             "type": "array"
           },
           "problems": {
@@ -7255,6 +7262,7 @@
           "unknown",
           "closed",
           "blocking",
+          "past",
           "saved",
           "collection_folders",
           "report"
@@ -7263,8 +7271,13 @@
         "type": "object"
       },
       "ImportVisitsCsvRequest": {
-        "description": "The text of a CSV file with visits — only read and checked unless `save` is set, then the visits that can be kept are.\n\nAttributes:\n    research_project_id: The research project.\n    csv: The text of the CSV.\n    save: Whether what can be kept is kept; else it is only read.\n    format: ``mapped``, ``epicollect-api`` or ``epicollect-csv``.\n    mapping: The column each field of a visit comes from.\n    create: What may be made of what the file names: ``{locations, cameras, sd_cards}``.\n    close_revisions: Whether the revisions of the file are closed.\n    close_after: When they are closed.\n    coordinates_from_location: Whether a visit with no coordinates takes those of its location.\n    photos_not_counted: Whether a missing count of photos is taken as not counted.\n    defaults: The value of a field a row leaves blank.",
+        "description": "The text of a CSV file with visits — only read and checked unless `save` is set, then the visits that can be kept are.\n\nAttributes:\n    research_project_id: The research project.\n    csv: The text of the CSV.\n    save: Whether what can be kept is kept; else it is only read.\n    format: ``mapped``, ``epicollect-api`` or ``epicollect-csv``.\n    mapping: The column each field of a visit comes from.\n    create: What may be made of what the file names: ``{locations, cameras, sd_cards}``.\n    close_revisions: Whether the revisions of the file are closed.\n    close_after: When they are closed.\n    add_to_past: Whether visits are added to past revisions.\n    coordinates_from_location: Whether a visit with no coordinates takes those of its location.\n    photos_not_counted: Whether a missing count of photos is taken as not counted.\n    defaults: The value of a field a row leaves blank.",
         "properties": {
+          "add_to_past": {
+            "default": false,
+            "title": "Add To Past",
+            "type": "boolean"
+          },
           "close_after": {
             "anyOf": [
               {
@@ -9667,6 +9680,31 @@
           "expected"
         ],
         "title": "OutOfRange",
+        "type": "object"
+      },
+      "PastVisit": {
+        "additionalProperties": false,
+        "description": "A row that is of a revision that is past, whose site has nothing in it (#309).\n\nAttributes:\n    row: The row.\n    location_id: The location.\n    session: The revision.",
+        "properties": {
+          "location_id": {
+            "title": "Location Id",
+            "type": "string"
+          },
+          "row": {
+            "title": "Row",
+            "type": "integer"
+          },
+          "session": {
+            "title": "Session",
+            "type": "string"
+          }
+        },
+        "required": [
+          "row",
+          "location_id",
+          "session"
+        ],
+        "title": "PastVisit",
         "type": "object"
       },
       "Period": {
@@ -12699,8 +12737,13 @@
         "type": "object"
       },
       "SaveVisitRequest": {
-        "description": "A visit typed by hand, to register it.\n\nAttributes:\n    research_project_id: The research project.\n    visit: The visit.",
+        "description": "A visit typed by hand, to register it.\n\nAttributes:\n    research_project_id: The research project.\n    visit: The visit.\n    add_to_past: Whether it may be of a past revision.",
         "properties": {
+          "add_to_past": {
+            "default": false,
+            "title": "Add To Past",
+            "type": "boolean"
+          },
           "research_project_id": {
             "minLength": 1,
             "title": "Research Project Id",
@@ -28529,7 +28572,7 @@
     },
     "/api/visits/update": {
       "post": {
-        "description": "Edits a visit kept — its key, the site and the revision, does not change. One that starts or closes an imported deployment can't be (409);\nwhat the edit would make wrong is told, and nothing is changed (422).",
+        "description": "Edits a visit kept — its key, the site and the revision, does not change. One that is part of an imported deployment can't be (409);\nwhat the edit would make wrong is told, and nothing is changed (422).",
         "operationId": "update_visit_api_visits_update_post",
         "requestBody": {
           "content": {

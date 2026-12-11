@@ -59,8 +59,10 @@ class SaveVisitRequest(LocalLocationsRequest):
     Attributes:
         research_project_id: The research project.
         visit: The visit.
+        add_to_past: Whether it may be of a past revision.
     """
     visit: VisitRecord
+    add_to_past: bool = False
 
 
 class UpdateVisitRequest(LocalLocationsRequest):
@@ -143,6 +145,7 @@ class ImportVisitsCsvRequest(LocalLocationsRequest):
         create: What may be made of what the file names: ``{locations, cameras, sd_cards}``.
         close_revisions: Whether the revisions of the file are closed.
         close_after: When they are closed.
+        add_to_past: Whether visits are added to past revisions.
         coordinates_from_location: Whether a visit with no coordinates takes those of its location.
         photos_not_counted: Whether a missing count of photos is taken as not counted.
         defaults: The value of a field a row leaves blank.
@@ -162,6 +165,8 @@ class ImportVisitsCsvRequest(LocalLocationsRequest):
     # The day a revision that is closed is closed on — so long after its last visit, or before the first visit of the revision after it —: the locations still to be visited in
     # it are marked as not visited on that day. The same for every revision the file closes; none closes them on the day of their last visit.
     close_after: Optional[CloseAfter] = None
+    # Visits to revisions that are past — closed, or with revisions after them — are added (#309): what their sites lack in the revisions after is marked as not visited.
+    add_to_past: bool = False
     # A row with no coordinates of the visit takes those of its location — unless this is off: then it is refused.
     coordinates_from_location: bool = True
     # The photos on the cards were not counted (an old datasheet): a Revision or a Desinstallation with no count is accepted, and the deployment is not checked against a count it has not.
@@ -734,6 +739,19 @@ class WhatToCreate(ExactAnswer):
     complete_cameras: list[Any]
 
 
+class PastVisit(ExactAnswer):
+    """A row that is of a revision that is past, whose site has nothing in it (#309).
+
+    Attributes:
+        row: The row.
+        location_id: The location.
+        session: The revision.
+    """
+    row: int
+    location_id: str
+    session: str
+
+
 class ImportVisitsCsvAnswer(ExactAnswer):
     """What POST /api/visits/import-csv answers.
 
@@ -750,6 +768,7 @@ class ImportVisitsCsvAnswer(ExactAnswer):
         unknown: The visits not known the file gives.
         closed: The revisions it closes.
         blocking: What stops it being kept.
+        past: The rows of revisions that are past, added only when asked to.
         saved: How many visits were kept; None when nothing was asked to be.
         collection_folders: The folders of the collections made, or None.
         report: The id of the report, or None.
@@ -766,6 +785,7 @@ class ImportVisitsCsvAnswer(ExactAnswer):
     unknown: list[Any]
     closed: list[ClosedByFile]
     blocking: Blocking
+    past: list[PastVisit]
     saved: int | None
     collection_folders: CollectionFolders | None
     report: str | None

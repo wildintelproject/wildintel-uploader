@@ -45,7 +45,7 @@ kept is the instant.
 The **deployments** are worked out from the visits (`domain/deployments.py`): each site's visits, in order — those that could not be made
 (`Not revised`) passed over —, give a deployment for every two where the first left a camera and the second collected its card. It belongs to
 the collection the session of the second names, minus one (R0013 collects the deployments of R0012). A camera still out is an open deployment;
-one found stolen closes its deployment with no images. A visit that starts or closes a deployment imported can't be edited.
+one found stolen closes its deployment with no images. A visit of a deployment imported or with no images — the one that starts it, the one that closes it, and those in between — can't be edited.
 
 A **revision** is one trip to every location: the one before has to be finished — each location not archived has its visit, or is marked as
 not visited — for visits to be made in the next one. A visit known only to have been made (its revision is before the ones kept) is an
@@ -57,7 +57,7 @@ not visited — for visits to be made in the next one. A visit known only to hav
 
 ## What it refuses
 
-`VisitRefused` (a visit the rules do not take — the message says which), `VisitMissing`, `VisitLocked` (it starts or closes a deployment
+`VisitRefused` (a visit the rules do not take — the message says which), `VisitMissing`, `VisitLocked` (it is part of a deployment
 imported, or the visits are being saved), `VisitsFailed`, `RowError` (a row of a file), and `VisitsError` for any of them.
 
 ## How it is made

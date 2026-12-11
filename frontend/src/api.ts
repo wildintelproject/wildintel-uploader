@@ -222,10 +222,10 @@ export const api = {
   exportVisitsCsv: (researchProjectId: string) =>
     post<{ csv: string; filename: string; count: number }>('/api/visits/export-csv', { research_project_id: researchProjectId }),
 
-  saveVisit: (researchProjectId: string, visit: StoredVisit) =>
-    post<StoredVisit & { collection_folders?: CollectionFoldersResult }>('/api/visits/save', { research_project_id: researchProjectId, visit }),
+  saveVisit: (researchProjectId: string, visit: StoredVisit, addToPast?: boolean) =>
+    post<StoredVisit & { collection_folders?: CollectionFoldersResult }>('/api/visits/save', { research_project_id: researchProjectId, visit, ...(addToPast ? { add_to_past: true } : {}) }),
 
-  // Edits a visit kept — its site and revision are its key. Refused when it starts or closes an imported deployment, or when the change makes it or a later visit impossible.
+  // Edits a visit kept — its site and revision are its key. Refused when it is part of an imported deployment, or when the change makes it or a later visit impossible.
   updateVisit: (researchProjectId: string, visit: StoredVisit) =>
     post<StoredVisit & { collection_folders?: CollectionFoldersResult }>('/api/visits/update', { research_project_id: researchProjectId, location_id: visit.location_id, session: visit.session, visit }),
 
@@ -250,6 +250,7 @@ export const api = {
     const body = {
       research_project_id: researchProjectId, csv, save, format, mapping: mapping ?? null,
       ...(options?.create ? { create: options.create } : {}), ...(options?.defaults ? { defaults: options.defaults } : {}), ...(options?.close_revisions ? { close_revisions: true } : {}), ...(options?.close_revisions && options.close_after ? { close_after: options.close_after } : {}),
+      ...(options?.add_to_past ? { add_to_past: true } : {}),
       ...(options?.coordinates_from_location === false ? { coordinates_from_location: false } : {}), ...(options?.photos_not_counted ? { photos_not_counted: true } : {}),
     }
     if (!onProgress) return post<VisitsCsvResult>('/api/visits/import-csv', body)

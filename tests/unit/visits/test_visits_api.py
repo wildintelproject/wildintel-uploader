@@ -2457,3 +2457,134 @@ def test_the_check_of_a_file_tells_how_far_it_is_and_ends_with_the_same_answer(t
 def test_a_file_that_cannot_be_kept_ends_its_stream_with_the_error(tmp_path: Path):
     events = _stream(tmp_path, CSV + "NOWHERE,Revision,2026-12-01,08:00\n", save=True)
     assert events[-1]["type"] == "error" and "nothing is kept" in events[-1]["detail"] and events[-1]["problem"]["type"].endswith("#visits-failed")
+
+
+# ── visits added to a past revision (#309) ──
+
+_PAST_FIELDS = "location_id,session,date,time,actions,num_photos,camera_id,sd"
+
+
+def _past_file(rows: list[str], add: bool = True, save: bool = True) -> dict:
+    mapping = {c: c for c in _PAST_FIELDS.split(",")}
+    return _client().post("/api/visits/import-csv", json={"research_project_id": "DONA", "csv": "\n".join([_PAST_FIELDS, *rows]) + "\n", "format": "mapped",
+                                                          "mapping": mapping, "close_revisions": True, "add_to_past": add, "save": save}).json()
+
+
+def _revisions(count: int) -> None:
+    """R0001 to `count` of DONA_01 and DONA_02, and then DONA_04, a location that has not started."""
+    _past_file(["DONA_01,R0001,2026-01-10,08:00,Installation,,1,1", "DONA_02,R0001,2026-01-10,09:00,Installation,,2,2"])
+    for n in range(2, count + 1):
+        _past_file([f"DONA_01,R000{n},2026-0{n * 2 - 1}-01,08:00,Revision,5,,{3 if n % 2 == 0 else 1}",
+                    f"DONA_02,R000{n},2026-0{n * 2 - 1}-01,09:00,Revision,5,,{4 if n % 2 == 0 else 2}"])
+    _client().post("/api/deployment-import/locations/save", json={"research_project_id": "DONA", "location": {
+        "location_id": "DONA_04", "name": "Site 4", "timezone": "UTC", "ignore_dst": False, "latitude": 37.04, "longitude": -6.5, "status": "pending"}})
+
+
+def _of_site_4() -> list[tuple[str, bool]]:
+    found = _client().post("/api/visits/list", json={"research_project_id": "DONA", "location_id": "DONA_04"}).json()["results"]
+    return sorted((v["session"], v.get("camera_status") == "Not revised") for v in found)
+
+
+_LATE = "DONA_04,R0001,2026-01-10,12:00,Installation,,6,6"
+
+
+def test_a_visit_to_a_past_revision_is_added_only_when_asked_to(tmp_path: Path):
+    with _in(tmp_path):
+        _project(archived=(3,))
+        _revisions(2)
+        asked = _past_file([_LATE], add=False, save=False)
+        added = _past_file([_LATE], save=False)
+
+    assert asked["past"] == added["past"] == [{"row": 2, "location_id": "DONA_04", "session": "R0001"}]
+    assert "turn on Add visits to past revisions" in asked["problems"][0]["message"]
+    assert added["problems"] == [] and len(added["visits"]) == 1
+
+
+def test_a_site_added_to_a_past_revision_is_marked_as_not_visited_in_every_revision_after_it_that_is_complete(tmp_path: Path):
+    with _in(tmp_path):
+        _project(archived=(3,))
+        _revisions(3)
+        answer = _past_file([_LATE])
+        kept = _of_site_4()
+
+    assert answer["problems"] == [] and [(m["location_id"], m["session"]) for m in answer["closed"]] == [("DONA_04", "R0002"), ("DONA_04", "R0003")]
+    assert kept == [("R0001", False), ("R0002", True), ("R0003", True)]
+
+
+def test_the_visits_of_the_file_to_the_revisions_after_are_taken_and_the_last_one_is_left_open_while_others_are_to_be_visited_in_it(tmp_path: Path):
+    with _in(tmp_path):
+        _project(archived=(3,))
+        _revisions(2)
+        _past_file(["DONA_01,R0003,2026-05-01,08:00,Revision,5,,1"])          # DONA_02 is still to be visited in R0003
+        answer = _past_file([_LATE, "DONA_04,R0002,2026-03-01,12:00,Revision,5,,7"])
+        kept = _of_site_4()
+
+    assert answer["problems"] == [] and answer["closed"] == []
+    assert kept == [("R0001", False), ("R0002", False)]
+
+
+def test_a_visit_added_to_a_past_revision_follows_the_rules_of_a_visit(tmp_path: Path):
+    with _in(tmp_path):
+        _project(archived=(3,))
+        _revisions(2)
+        late_day = _past_file(["DONA_04,R0001,2026-04-10,12:00,Installation,,6,6"], save=False)     # after the visits of R0002
+        camera = _past_file(["DONA_04,R0001,2026-01-10,12:00,Installation,,1,6"], save=False)       # the camera is out at DONA_01
+
+    assert "has to be before R0002" in late_day["problems"][0]["message"]
+    assert "DONA_01" in camera["problems"][0]["message"]
+
+
+def test_a_visit_added_to_a_past_revision_does_not_change_what_a_later_one_says_of_a_card(tmp_path: Path):
+    """The SD card 9 is left at DONA_01 in R0003; the visits of DONA_04 added after, older, put it in a camera and take it away before that."""
+    def card(label: str) -> str:
+        return next(c["status"] for c in _client().get("/api/catalog/projects/DONA/sd-cards").json() if c["label"] == label)
+
+    with _in(tmp_path):
+        _project(archived=(3,))
+        assert _client().put("/api/catalog/projects/DONA/sd-cards", json=[{"label": "9", "brand": "SanDisk", "status": "ready"}]).status_code == 200
+        _revisions(1)
+        _past_file(["DONA_01,R0002,2026-03-01,08:00,Revision,5,,3", "DONA_02,R0002,2026-03-01,09:00,Revision,5,,4"])
+        _past_file(["DONA_01,R0003,2026-05-01,08:00,Revision,5,,9", "DONA_02,R0003,2026-05-01,09:00,Revision,5,,2"])
+        before = card("9")
+        answer = _past_file(["DONA_04,R0001,2026-01-10,12:00,Installation,,6,9", "DONA_04,R0002,2026-02-28,12:00,Desinstallation,5,,"])
+        after = card("9")
+
+    assert answer.get("problems") == [], answer
+    assert (before, after) == ("active", "active")
+
+
+def test_a_revision_the_file_has_a_refused_row_of_is_not_marked(tmp_path: Path):
+    with _in(tmp_path):
+        _project(archived=(3,))
+        _revisions(2)
+        answer = _past_file([_LATE, "DONA_04,R0002,2026-03-01,12:00,Installation,,8,7"], save=False)   # DONA_04 has a camera already
+
+    assert "already has a camera" in answer["problems"][0]["message"] and answer["closed"] == []
+
+
+def _by_hand(add: bool, **more):
+    visit = {"location_id": "DONA_04", "session": "R0001", "date": "2026-01-10", "time": "12:00:00", "actions": ["Installation"], "camera_id": "6", "sd": "6",
+             "latitude": 37.04, "longitude": -6.5, **more}
+    return _client().post("/api/visits/save", json={"research_project_id": "DONA", "visit": visit, "add_to_past": add})
+
+
+def test_a_visit_by_hand_to_a_past_revision_is_added_only_when_asked_to_and_marks_the_later_ones(tmp_path: Path):
+    with _in(tmp_path):
+        _project(archived=(3,))
+        _revisions(3)
+        asked = _by_hand(False)
+        added = _by_hand(True)
+        kept = _of_site_4()
+
+    assert asked.status_code == 422 and "confirm that the visit is added to a past revision" in asked.json()["detail"]
+    assert added.status_code == 200 and kept == [("R0001", False), ("R0002", True), ("R0003", True)]
+
+
+def test_a_visit_by_hand_to_a_past_revision_cannot_be_after_the_later_ones(tmp_path: Path):
+    with _in(tmp_path):
+        _project(archived=(3,))
+        _revisions(2)
+        refused = _by_hand(True, date="2026-04-10")
+        kept = _of_site_4()
+
+    assert refused.status_code == 422 and "has to be before R0002" in refused.json()["detail"] and kept == []

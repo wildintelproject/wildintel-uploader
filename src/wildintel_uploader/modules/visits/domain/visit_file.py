@@ -298,6 +298,7 @@ ERROR_LABELS: dict[str, str] = {
     "revision_not_finished": "Revision started before the one before is finished",
     "revision_without_previous": "Revision before it has no visit",
     "revision_closed": "Revision closed",
+    "deployment_fixed": "Splits an imported deployment",
     "revision_order": "Revision out of order",
     "visit_repeated": "Location visited twice in a revision",
     "visit_refused": "Breaks the rules of a visit",

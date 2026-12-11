@@ -638,6 +638,9 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   const [csvLocationCoordinates, setCsvLocationCoordinates] = useState(true)
   // The photos on the cards were not counted (an old datasheet): a Revision or a Desinstallation with no count is accepted as it is.
   const [csvPhotosNotCounted, setCsvPhotosNotCounted] = useState(false)
+  // The visits of past revisions are added: said by the person for the file read, from the notice that tells which they are.
+  const [csvAddPast, setCsvAddPast] = useState(false)
+  const [pastAndRead, setPastAndRead] = useState(false)
   const [closeAndRead, setCloseAndRead] = useState(false)   // the revision before is to be closed and the file read again, once the option is on
   // A location that is created starts as UTC, following summer time, unless the file or the defaults say otherwise.
   useEffect(() => {
@@ -650,7 +653,16 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   // A camera put up while it is somewhere else, or a card left while it is in another camera, cannot be kept — said as soon as it is chosen.
   // The revision of the next visit to the location: the latest, when the location is still planned in it, and the one after it otherwise (see nextRevision).
   const nextOne = allVisits && visit.site.trim() ? nextRevision(allVisits, visit.site.trim()) : null
-  const nextSession = nextOne?.session ?? (kept ? sessionOf(kept.length) : undefined)
+  // A past revision can be chosen for a location that has nothing in it (#309): one forgotten, or a location added since.
+  const [pastChoice, setPastChoice] = useState<{ site: string; session: string } | null>(null)
+  const siteName = visit.site.trim().toLowerCase()
+  const numbers = [...new Set((allVisits ?? []).map((w) => revisionNumber(w.session)).filter((n): n is number => n !== null))].sort((a, b) => a - b)
+  const latestNumber = numbers.length ? numbers[numbers.length - 1] : 0
+  const siteHas = (n: number) => (allVisits ?? []).some((w) => w.location_id.toLowerCase() === siteName && revisionNumber(w.session) === n)
+  const pastRevisions = siteName ? numbers.filter((n) => n < latestNumber && !siteHas(n)).map((n) => `R${String(n).padStart(4, '0')}`) : []
+  const past = pastChoice && pastChoice.site === siteName && pastRevisions.includes(pastChoice.session) ? pastChoice.session : ''
+  const currentSession = nextOne?.session ?? (kept ? sessionOf(kept.length) : undefined)
+  const nextSession = past || currentSession
   const cardOptions = { cards: allSdCards, session: visit.session || nextSession }
   const conflicts = allVisits ? availabilityErrors(allVisits, visit, cardOptions) : {}
   // Only the cards that are ready — the settings say so: not planned (they are only there), not archived, not active (in a camera) —, and that no visit puts in another camera, not collected by this revision. The one already chosen stays, to show why it cannot be.
@@ -817,8 +829,8 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   const defaultsGiven = source === 'wildintel-new' && !csvCreate.locations ? {} : Object.fromEntries(Object.entries(csvDefaults).filter(([, v]) => v.trim()).map(([f, v]) => [f, v.trim()]))
   // the day of its last visit is what the server does with none: nothing is sent for it
   const closeAfter: CloseAfter | null = csvCloseOn.anchor === 'after_last' && csvCloseOn.amount === 0 ? null : csvCloseOn
-  const csvOptions: ImportCsvOptions | undefined = (source === 'csv' || source === 'wildintel-new') && (Object.values(csvCreate).some(Boolean) || Object.keys(defaultsGiven).length > 0 || csvClose || !csvLocationCoordinates || csvPhotosNotCounted)
-    ? { ...(Object.values(csvCreate).some(Boolean) ? { create: csvCreate } : {}), ...(Object.keys(defaultsGiven).length > 0 ? { defaults: defaultsGiven } : {}), ...(csvClose ? { close_revisions: true, ...(closeAfter ? { close_after: closeAfter } : {}) } : {}), ...(csvLocationCoordinates ? {} : { coordinates_from_location: false }), ...(csvPhotosNotCounted ? { photos_not_counted: true } : {}) } : undefined
+  const csvOptions: ImportCsvOptions | undefined = (source === 'csv' || source === 'wildintel-new') && (Object.values(csvCreate).some(Boolean) || Object.keys(defaultsGiven).length > 0 || csvClose || csvAddPast || !csvLocationCoordinates || csvPhotosNotCounted)
+    ? { ...(Object.values(csvCreate).some(Boolean) ? { create: csvCreate } : {}), ...(Object.keys(defaultsGiven).length > 0 ? { defaults: defaultsGiven } : {}), ...(csvClose ? { close_revisions: true, ...(closeAfter ? { close_after: closeAfter } : {}) } : {}), ...(csvAddPast ? { add_to_past: true } : {}), ...(csvLocationCoordinates ? {} : { coordinates_from_location: false }), ...(csvPhotosNotCounted ? { photos_not_counted: true } : {}) } : undefined
   // What follows the mapping in the call that reads the file: the options, when there are any (so none is sent when none is given)
   const readTail: [options?: ImportCsvOptions] = csvOptions ? [csvOptions] : []
   const csvReading = useRef(0)
@@ -836,7 +848,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   function forgetCsv() {
     csvReading.current++ // what an older file is still being answered is left out
     setChecking(false); setSavedOpen(false); setCsvConfirming(false); setNotesOpen(false)
-    setCsvResult(null); setCsvError(null); setCsvSaved(null); setCsvColumns(null); setCsvMapping({}); setFileConfirmed(false); setFileReady(false)
+    setCsvResult(null); setCsvError(null); setCsvSaved(null); setCsvColumns(null); setCsvMapping({}); setFileConfirmed(false); setFileReady(false); setCsvAddPast(false)
   }
 
   async function readCsv(file: File | undefined) {
@@ -948,6 +960,13 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
     if (source !== 'wildintel-new') setCloseAndRead(true)   // the file of the new form is read again by itself when the option changes
   }
   useEffect(() => { if (closeAndRead) { setCloseAndRead(false); void recheckCsv() } }, [closeAndRead]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The rows of past revisions that wait to be confirmed.
+  const pastWaiting = csvAddPast ? [] : (csvResult?.past ?? [])
+  function addPastAndRead() {
+    setCsvAddPast(true)
+    if (source !== 'wildintel-new') setPastAndRead(true)   // the file of the new form is read again by itself when the option changes
+  }
+  useEffect(() => { if (pastAndRead) { setPastAndRead(false); void recheckCsv() } }, [pastAndRead]) // eslint-disable-line react-hooks/exhaustive-deps
   // What is odd in the visits is told in the rows it is about; the notice keeps what no row has.
   const noticeWarnings = (csvResult?.rows?.length ?? 0) > 0 ? (csvResult?.loose_warnings ?? []) : (csvResult?.warnings ?? [])
   // The rows of the file are told by the row-by-row results; when there are none, the problems are listed.
@@ -957,7 +976,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   useEffect(() => {
     if (source !== 'wildintel-new' || !csvText || !csvResult) return
     if (readWith.current !== JSON.stringify(csvOptions ?? null)) void recheckCsv()
-  }, [csvCreate, csvDefaults, csvClose, csvCloseOn, csvLocationCoordinates, csvPhotosNotCounted]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [csvCreate, csvDefaults, csvClose, csvCloseOn, csvAddPast, csvLocationCoordinates, csvPhotosNotCounted]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** From another CSV file: reads the visits with the columns as they are mapped. */
   async function readMapped() {
@@ -1059,9 +1078,12 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   ].filter(Boolean) as string[]
 
   // The revision of the visit is the next of its location; it cannot start while the one before it has locations still to be visited.
-  const revisionBlock = allVisits && location && !editingWhere && nextOne?.starts && nextOne.latest !== null
+  const revisionBlock = !past && allVisits && location && !editingWhere && nextOne?.starts && nextOne.latest !== null
     ? unfinishedRevision(nextOne.latest + 1, allVisits, projectLocations, visit.when.slice(0, 10)) : null
   const whereDone = !!project && !!location && !editingWhere && !revisionBlock
+  // What a visit of a past revision marks as not visited: the later ones its location lacks — the last only when every other location has been visited in it.
+  const lastIsOpen = Boolean(past) && unfinishedRevision(latestNumber + 1, (allVisits ?? []).filter((w) => w.location_id.toLowerCase() !== siteName), projectLocations.filter((l) => l.location_id.toLowerCase() !== siteName)) !== null
+  const pastMarks = past ? numbers.filter((n) => n > revisionNumber(past)! && !siteHas(n) && !(n === latestNumber && lastIsOpen)).map((n) => `R${String(n).padStart(4, '0')}`) : []
   const [marking, setMarking] = useState(false)
   // Marking the locations as not visited finishes the revision before: it is asked again before it is done.
   const [confirmingMark, setConfirmingMark] = useState(false)
@@ -1159,7 +1181,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
     // The session is worked out from the visits kept to the location, as its coordinates come from the location.
     const complete: Visit = { ...visit, session: nextSession ?? sessionOf(kept.length), site: visit.site.trim() }
     try {
-      await api.saveVisit(project.acronym, toStored(complete))
+      await api.saveVisit(project.acronym, toStored(complete), ...(past ? [true] as const : []))
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : 'Could not save the visit.')
       return
@@ -1189,6 +1211,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
     setJustAdded(true)
     setJustClosed([])
     setAllVisits((list) => (list ? [...list, toStored(complete)] : list))
+    if (past) { setPastChoice(null); setAllVisits((await api.listVisits(project.acronym)).results) }   // the marks of the later revisions are there too
     void findClosed([toStored(complete)])
     // The next visit is usually of the same trip: keep who went.
     // The research project stays too; the next visit is to another site, so the location is asked again.
@@ -1259,6 +1282,18 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
             )}
             {project && <LocationPicker researchProjectId={project.acronym} trapperPk={project.trapper_pk} value={visit.site} onSelect={selectLocation} onCreateInSettings={onOpenSettings && (() => onOpenSettings('locations'))} />}
           </WizardStep>
+
+          {whereDone && pastRevisions.length > 0 && !confirming && (
+            <Notice kind="info" className="mb-3 !items-start">
+              <label className="flex flex-wrap items-center gap-3">
+                <span><strong>{visit.site}</strong> has no visit in {pastRevisions.join(', ')}. Revision of this visit:</span>
+                <select aria-label="Revision of this visit" className="rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-3 py-1.5" value={past} onChange={(e) => setPastChoice(e.target.value ? { site: siteName, session: e.target.value } : null)}>
+                  <option value="">{currentSession}</option>
+                  {pastRevisions.map((r) => <option key={r} value={r}>{r} (past)</option>)}
+                </select>
+              </label>
+            </Notice>
+          )}
 
           <WizardStep
             n={3} title="Who went, and when?" status={!whereDone ? 'locked' : whenDone ? 'done' : 'open'} canEdit onEdit={() => setWhenConfirmed(false)}
@@ -1612,6 +1647,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
               <div>
                 <p className="text-lg font-semibold">A visit cannot be changed once it is created</p>
                 <p className="text-base leading-relaxed">Do you want to add the {notVisited ? 'visit that could not be made' : 'visit'} to <strong>{visit.site}</strong> ({nextSession ?? ''}, {formatLocal(visit.when, location?.timezone)})?</p>
+                {past && <p className="text-base leading-relaxed">{past} is a past revision.{pastMarks.length > 0 && <> {visit.site} is marked as not visited in <strong>{pastMarks.join(', ')}</strong>.</>}</p>}
               </div>
             </div>
             <div className="flex items-center justify-between gap-3">
@@ -1895,6 +1931,12 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
                     {' '}Marking {unfinishedBefore.sites.length === 1 ? 'it' : 'them'} as not visited closes {unfinishedBefore.revisions.length === 1 ? 'that revision' : 'those revisions'}, which cannot be changed afterwards. Or correct the file and read it again.
                   </Notice>
                 )}
+                {pastWaiting.length > 0 && (
+                  <Notice kind="warning" role="alert" className="mt-4 !items-start" action={<button type="button" className={btnPrimary} disabled={rechecking} onClick={addPastAndRead}>Add them and read again</button>}>
+                    {pastWaiting.length === 1 ? 'A visit is' : `${pastWaiting.length} visits are`} of a past revision: <strong>{pastWaiting.map((v) => `${v.location_id} (${v.session})`).join(', ')}</strong>.
+                    {' '}Adding {pastWaiting.length === 1 ? 'it' : 'them'} also marks as not visited the later revisions the file says nothing of for {pastWaiting.length === 1 ? 'that location' : 'those locations'}.
+                  </Notice>
+                )}
                 {csvResult.problems.length > 0 && (csvResult.blocking?.errors.length ?? 0) > 0 && (
                   <Notice kind="error" role="alert" className="mt-4 !items-start !rounded-2xl !px-6 !py-5 !text-base leading-relaxed">
                     <div aria-label="What stops the file">
@@ -1984,7 +2026,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
               ['Revisions', sessions.join(', ') || '—'],
               ['Locations', `${sites.length}${sites.length > 0 && sites.length <= 6 ? ` · ${sites.join(', ')}` : ''}`],
               ...(csvResult.skipped > 0 ? [['Already kept — left as they are', csvResult.skipped] as [string, ReactNode]] : []),
-              ...((csvResult.closed?.length ?? 0) > 0 ? [['Marked as not visited — to close the revision before', csvResult.closed!.map((m) => `${m.location_id} (${m.session})`).join(', ')] as [string, ReactNode]] : []),
+              ...((csvResult.closed?.length ?? 0) > 0 ? [['Marked as not visited', csvResult.closed!.map((m) => `${m.location_id} (${m.session})`).join(', ')] as [string, ReactNode]] : []),
               ...(csvResult.problems.length > 0 ? [['Rows with a problem — not added', csvResult.problems.length] as [string, ReactNode]] : []),
               ...((made?.locations.length ?? 0) > 0 ? [[csvSaved === null ? 'Locations to create' : 'Locations created', madeLine('locations', 'location_id')] as [string, ReactNode]] : []),
               ...((made?.cameras.length ?? 0) > 0 ? [[csvSaved === null ? 'Cameras to create' : 'Cameras created', (made?.cameras ?? []).map((c) => String(c.label ?? c.camera_id)).join(', ')] as [string, ReactNode]] : []),

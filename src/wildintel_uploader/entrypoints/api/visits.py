@@ -73,12 +73,12 @@ def save_visit(req: SaveVisitRequest, visits: FromDishka[VisitsByHand]) -> dict:
     Raises:
         HTTPException: 422 a visit the rules refuse; 409 one that can't be changed now; 404 one that is not there; 400 what can't be read.
     """
-    return _http(lambda: visits.save(req.research_project_id, req.visit.model_dump(mode="json")))
+    return _http(lambda: visits.save(req.research_project_id, req.visit.model_dump(mode="json"), req.add_to_past))
 
 
 @router.post("/update", response_model=UpdateVisitAnswer, response_model_exclude_unset=True)
 def update_visit(req: UpdateVisitRequest, visits: FromDishka[VisitsByHand]) -> dict:
-    """Edits a visit kept — its key, the site and the revision, does not change. One that starts or closes an imported deployment can't be (409);
+    """Edits a visit kept — its key, the site and the revision, does not change. One that is part of an imported deployment can't be (409);
     what the edit would make wrong is told, and nothing is changed (422).\f
 
     Args:
@@ -138,7 +138,7 @@ def _import_options(req: ImportVisitsCsvRequest, progress: Callable[[str, int, i
     return ImportOptions(research_project_id=req.research_project_id, csv=req.csv, save=req.save, format=req.format, mapping=req.mapping,
                          create=req.create, close_revisions=req.close_revisions, close_after=req.close_after.model_dump() if req.close_after else None,
                          coordinates_from_location=req.coordinates_from_location, photos_not_counted=req.photos_not_counted, defaults=req.defaults,
-                         progress=progress)
+                         add_to_past=req.add_to_past, progress=progress)
 
 
 @router.post("/import-csv", response_model=ImportVisitsCsvAnswer, response_model_exclude_unset=True)

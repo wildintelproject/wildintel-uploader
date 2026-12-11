@@ -2533,7 +2533,7 @@ export interface paths {
         put?: never;
         /**
          * Update Visit
-         * @description Edits a visit kept — its key, the site and the revision, does not change. One that starts or closes an imported deployment can't be (409);
+         * @description Edits a visit kept — its key, the site and the revision, does not change. One that is part of an imported deployment can't be (409);
          *     what the edit would make wrong is told, and nothing is changed (422).
          */
         post: operations["update_visit_api_visits_update_post"];
@@ -5408,6 +5408,7 @@ export interface components {
          *         unknown: The visits not known the file gives.
          *         closed: The revisions it closes.
          *         blocking: What stops it being kept.
+         *         past: The rows of revisions that are past, added only when asked to.
          *         saved: How many visits were kept; None when nothing was asked to be.
          *         collection_folders: The folders of the collections made, or None.
          *         report: The id of the report, or None.
@@ -5424,6 +5425,8 @@ export interface components {
             new_sites: components["schemas"]["NewSite"][];
             /** Notes */
             notes: string[];
+            /** Past */
+            past: components["schemas"]["PastVisit"][];
             /** Problems */
             problems: components["schemas"]["ProblemOfRow"][];
             /** Report */
@@ -5454,11 +5457,17 @@ export interface components {
          *         create: What may be made of what the file names: ``{locations, cameras, sd_cards}``.
          *         close_revisions: Whether the revisions of the file are closed.
          *         close_after: When they are closed.
+         *         add_to_past: Whether visits are added to past revisions.
          *         coordinates_from_location: Whether a visit with no coordinates takes those of its location.
          *         photos_not_counted: Whether a missing count of photos is taken as not counted.
          *         defaults: The value of a field a row leaves blank.
          */
         ImportVisitsCsvRequest: {
+            /**
+             * Add To Past
+             * @default false
+             */
+            add_to_past: boolean;
             close_after?: components["schemas"]["CloseAfter"] | null;
             /**
              * Close Revisions
@@ -6342,6 +6351,23 @@ export interface components {
              * @enum {string}
              */
             rule: "first" | "before_start" | "after_end";
+        };
+        /**
+         * PastVisit
+         * @description A row that is of a revision that is past, whose site has nothing in it (#309).
+         *
+         *     Attributes:
+         *         row: The row.
+         *         location_id: The location.
+         *         session: The revision.
+         */
+        PastVisit: {
+            /** Location Id */
+            location_id: string;
+            /** Row */
+            row: number;
+            /** Session */
+            session: string;
         };
         /**
          * Period
@@ -7814,8 +7840,14 @@ export interface components {
          *     Attributes:
          *         research_project_id: The research project.
          *         visit: The visit.
+         *         add_to_past: Whether it may be of a past revision.
          */
         SaveVisitRequest: {
+            /**
+             * Add To Past
+             * @default false
+             */
+            add_to_past: boolean;
             /** Research Project Id */
             research_project_id: string;
             visit: components["schemas"]["VisitRecord"];

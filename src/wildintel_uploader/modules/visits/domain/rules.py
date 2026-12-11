@@ -1317,7 +1317,8 @@ def order_errors(visit: Visit, kept: list[Visit]) -> list[str]:
     return errors
 
 
-def _replay(visit: Visit, others: list[Visit], locations: list[Location], cards: list[SdCard] | None, unknown: list[UnknownVisit] | None, touched: set[str]) -> list[tuple[tuple[str, str] | None, str]]:
+def _replay(visit: Visit, others: list[Visit], locations: list[Location], cards: list[SdCard] | None, unknown: list[UnknownVisit] | None, touched: set[str], gate: bool = True,
+            to_come: list[Visit] | None = None) -> list[tuple[tuple[str, str] | None, str]]:
     """Why `visit` could not be where its instant puts it among `others`: what its own rules refuse, given the visits before it, and what the visits after it
     that it touches (those to its site, with its camera or with its card) would refuse once it is there — each with the visit it is about (None for its own).
 
@@ -1328,6 +1329,8 @@ def _replay(visit: Visit, others: list[Visit], locations: list[Location], cards:
         cards: The SD cards of the research project, or None.
         unknown: The visits not known, or None.
         touched: The visits already told of.
+        gate: Whether a revision is asked that the one before it is finished.
+        to_come: Visits being added after it, there for the others but not checked here.
 
     Returns:
         ``[(the key of the visit it is about or None, why), …]``.
@@ -1339,7 +1342,7 @@ def _replay(visit: Visit, others: list[Visit], locations: list[Location], cards:
     if same:
         found.append((None, make_reason("visit_repeated", repeated_visit(str(visit["location_id"]), f"R{number:04d}",
                                                                         [*(str(v.get("date") or "") for v in same), str(visit.get("date") or "")]))))
-    found += [(None, why) for why in refusals(visit, [v for v in others if visit_stamp(v) < stamp], locations, cards, unknown)]
+    found += [(None, why) for why in refusals(visit, [v for v in others if visit_stamp(v) < stamp], locations, cards, unknown, gate=gate)]
     # a site starts once, with its first visit: the visits after this one say it, or this one is before the visit that says it
     site_later = [v for v in others if _same(v["location_id"], visit["location_id"]) and visit_stamp(v) > stamp]
     if SITE_START in (visit.get("actions") or []) and any(SITE_START in (v.get("actions") or []) for v in others if _same(v["location_id"], visit["location_id"])):
@@ -1361,14 +1364,15 @@ def _replay(visit: Visit, others: list[Visit], locations: list[Location], cards:
     for other in sorted(others, key=visit_stamp):
         if not ({str(other["location_id"]).lower(), str(other.get("camera_id") or ""), str(other.get("sd") or "")} - {""}) & touched:
             continue
-        earlier = [v for v in [*others, visit] if v is not other and visit_stamp(v) < visit_stamp(other)]
+        earlier = [v for v in [*others, *(to_come or []), visit] if v is not other and visit_stamp(v) < visit_stamp(other)]
         key = (str(other["location_id"]).lower(), str(other.get("session") or "").upper())
         found += [(key, make_reason(getattr(why, "code", "visit_refused"), f"{other.get('session')} {other['location_id']} on {other['date']} at {other['time']} would no longer be possible: {why}"))
-                  for why in refusals(other, earlier, locations, cards, unknown)]
+                  for why in refusals(other, earlier, locations, cards, unknown, gate=gate)]
     return found
 
 
-def edit_errors(old: Visit | None, new: Visit, others: list[Visit], locations: list[Location], cards: list[SdCard] | None = None, unknown: list[UnknownVisit] | None = None) -> list[str]:
+def edit_errors(old: Visit | None, new: Visit, others: list[Visit], locations: list[Location], cards: list[SdCard] | None = None, unknown: list[UnknownVisit] | None = None,
+                gate: bool = True, to_come: list[Visit] | None = None) -> list[str]:
     """What stops a visit from being edited — or, with no `old`, from filling the place of an unknown one — to `new`, among the other visits `others`: it has to pass
     the rules of a visit where it will be, and the visits after it that it touches have to pass them with it there. What was wrong already, in `old` and in the
     visits after it, is not said again: only what the edit makes wrong.
@@ -1380,14 +1384,16 @@ def edit_errors(old: Visit | None, new: Visit, others: list[Visit], locations: l
         locations: The locations of the research project.
         cards: The SD cards of the research project, or None.
         unknown: The visits not known, or None.
+        gate: Whether a revision is asked that the one before it is finished.
+        to_come: Visits after it that are being added too: the others are checked with them there; they are checked on their own turn.
 
     Returns:
         Why not; none when it can.
     """
     # the site is read whatever its case; a camera and an SD card as written (7b and 7B are two)
     touched = {str(x).lower() for v in (old, new) if v for x in (v.get("location_id"),) if x} | {str(x) for v in (old, new) if v for x in (v.get("camera_id"), v.get("sd")) if x}
-    now = _replay(new, others, locations, cards, unknown, touched)
-    before = set(_replay(old, others, locations, cards, unknown, touched)) if old else set()
+    now = _replay(new, others, locations, cards, unknown, touched, gate, to_come)
+    before = set(_replay(old, others, locations, cards, unknown, touched, gate)) if old else set()
     return list(dict.fromkeys(why for key, why in now if (key, why) not in before))
 
 
@@ -1484,6 +1490,34 @@ def not_visited_records(previous: int, visits: list[Visit], locations: list[Loca
         records.append({"location_id": site, "session": f"R{previous:04d}", "date": day, "time": time, "actions": [], "camera_status": "Not revised",
                         "camera_id": camera["camera"] if camera else None, "comments": "Marked as not visited when the next revision was started."})
     return records
+
+
+def late_marks(added: dict[str, int], latest: int, visits: list[Visit], locations: list[Location], unknown: list[UnknownVisit] | None = None) -> list[Visit]:
+    """The visits not made that locations with a visit added to a past revision lack in the revisions after it (#309). The last revision is marked only when
+    every other location has been visited in it: else their visit may still be to be made.
+
+    Args:
+        added: The first revision each location (in lower case) has a visit added to.
+        latest: The last revision with visits.
+        visits: The visits kept and the ones being added, told.
+        locations: The locations, with those given up archived.
+        unknown: The visits not known, or None.
+
+    Returns:
+        The visits not made, with no instant yet.
+    """
+    if not added:
+        return []
+    others = [l for l in locations if str(l.get("location_id", "")).lower() not in added]
+    marks: list[Visit] = []
+    for number in range(min(added.values()) + 1, latest + 1):
+        if number == latest and revision_missing(number, visits, others, "", unknown):
+            continue
+        for mark in not_visited_records(number, [*visits, *marks], locations, unknown):
+            if added.get(str(mark["location_id"]).lower(), number) < number:
+                mark["comments"] = "Marked as not visited when a visit to a revision before was added."
+                marks.append(mark)
+    return marks
 
 
 def shifted(day: str, amount: int, unit: str) -> str:
