@@ -549,7 +549,7 @@ export function StrictnessTable<T extends string>({ options, enabled, required, 
             const status = runs && running && states ? (states[opt.value] ?? 'waiting') : checkStatus(runs, running, result ? !failed : null)
             return (
               <Fragment key={opt.value}>
-              <tr className={TABLE.row(false)}>
+              <tr className={`${TABLE.row(false)} ${failed && current === 'must' ? 'bg-red-50 dark:bg-red-950/30' : ''}`}>
                 {results && onOpen && <OpenCell open={opened === opt.value} available={failed} onToggle={() => onOpen(opt.value)}
                                                 label={`${opened === opt.value ? 'Close' : 'Open'} the failures of ${opt.label}`} />}
                 {results && <td className="pl-4 py-3 text-center align-middle"><CheckStatusIcon status={status} required={current === 'must'} label={opt.label} /></td>}
@@ -575,8 +575,8 @@ export function StrictnessTable<T extends string>({ options, enabled, required, 
                 {results && <td className="px-4 py-3 text-right">
                   {!runs ? <span className="text-xs text-zinc-400 dark:text-zinc-500">Skipped</span> : result && (
                     <span className="inline-flex flex-col items-end gap-0.5">
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${failed ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300' : 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'}`}>
-                        {failed ? 'Failed' : 'Passed'}
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${!failed ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300' : current === 'must' ? 'bg-red-600 text-white' : 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300'}`}>
+                        {!failed ? 'Passed' : current === 'must' ? 'Failed · must pass' : 'Failed'}
                       </span>
                       {failed && <span className="text-xs text-zinc-500 dark:text-zinc-400">{unit ? `${result.failed.toLocaleString('en-US')} ${result.failed === 1 ? unit.one : unit.many}` : result.images === null ? 'Whole folder' : `${result.failed.toLocaleString('en-US')} ${result.failed === 1 ? 'image' : 'images'}`}</span>}
                     </span>

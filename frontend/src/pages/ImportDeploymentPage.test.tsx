@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event'
 import { api } from '../api'
 import AvailableFixes from '../components/AvailableFixes'
-import ImportDeploymentPage, { CameraComparison, deploymentFixes, stoppedEarlyText, DEFAULT_CHECK_SETTINGS, resizeSummaryText, revisionOfVisit, startingChecks } from './ImportDeploymentPage'
+import ImportDeploymentPage, { StrictnessTable, CameraComparison, deploymentFixes, stoppedEarlyText, DEFAULT_CHECK_SETTINGS, resizeSummaryText, revisionOfVisit, startingChecks } from './ImportDeploymentPage'
 import { EMPTY_RESEARCH_PROJECT } from '../types'
 import type { ClosedVisit, DeploymentCheckResult, LocalLocation, LocalResearchProject, Report } from '../types'
 import { APP_SETTINGS, DETAILED_SESSION, SESSION } from '../test/fixtures'
@@ -2908,5 +2908,21 @@ describe('revisionOfVisit', () => {
 
   it('works it out from the sessions for one put together here, with no collection', () => {
     expect(revisionOfVisit(closed('R0012', 'R0013'))).toBe(12)
+  })
+})
+
+
+describe('StrictnessTable of results', () => {
+  it('tells a check that must pass and failed from one that only warns (#307)', () => {
+    const options = [{ value: 'a', label: 'Dates in range' }, { value: 'b', label: 'Readable images' }]
+    render(<StrictnessTable options={options} enabled={new Set(['a', 'b'])} required={new Set(['a'])} running={false} results
+                            outcome={() => ({ failed: 2, images: null })} />)
+
+    const must = screen.getByText('Dates in range').closest('tr')!
+    const warn = screen.getByText('Readable images').closest('tr')!
+    expect(within(must).getByText('Failed · must pass')).toBeInTheDocument()
+    expect(must.className).toContain('bg-red-50')
+    expect(within(warn).getByText('Failed')).toBeInTheDocument()
+    expect(warn.className).not.toContain('bg-red-50')
   })
 })
