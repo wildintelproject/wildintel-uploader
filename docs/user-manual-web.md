@@ -563,6 +563,9 @@ Any spreadsheet with a row per visit. Press **Register the visits › From a fil
    (its date has to be before the later revisions, its camera and SD card free…), and the later revisions the file has no visit of that location for are marked as
    **Not revised** — the last one only when every other location has been visited in it.
 
+   **By hand** it can be done too: when the location chosen has nothing in a past revision, **Revision of this visit** offers it, and the last step says in which
+   later revisions the location is marked as **Not revised**.
+
    When the rows of a revision are refused because the revision before is not finished — *R0043 cannot start: R0042 is not finished, 3 location(s) still to be visited in it: …* —, a notice above the metrics says which revision and which locations, and has the button **Mark them as not visited and read again**: those locations get a visit *Not revised*, the revision before is closed — it cannot be changed afterwards —, and the file is read again. The other way out is to correct the file and read it again. The switch of the second step, *Mark the locations with no visit as not visited*, does the same beforehand.
 
    **All or nothing.** A file with rows that cannot be added keeps **nothing** — not even its good rows — until they are corrected and the file is read again: *Continue to the review* is off, and a box says, first, each row with an **error of its own** and why — *Row 460 (R0013, DONA_0026_B): Camera 4 is installed at DONA_0026…* —, and then how many rows only **wait** for them — *812 more rows of R0014 to R0043 only wait for them: a revision is added when the one before it is finished*. So the history is never kept in part, and what has to be corrected is said once, not in every row after it.

@@ -222,8 +222,8 @@ export const api = {
   exportVisitsCsv: (researchProjectId: string) =>
     post<{ csv: string; filename: string; count: number }>('/api/visits/export-csv', { research_project_id: researchProjectId }),
 
-  saveVisit: (researchProjectId: string, visit: StoredVisit) =>
-    post<StoredVisit & { collection_folders?: CollectionFoldersResult }>('/api/visits/save', { research_project_id: researchProjectId, visit }),
+  saveVisit: (researchProjectId: string, visit: StoredVisit, addToPast?: boolean) =>
+    post<StoredVisit & { collection_folders?: CollectionFoldersResult }>('/api/visits/save', { research_project_id: researchProjectId, visit, ...(addToPast ? { add_to_past: true } : {}) }),
 
   // Edits a visit kept — its site and revision are its key. Refused when it is part of an imported deployment, or when the change makes it or a later visit impossible.
   updateVisit: (researchProjectId: string, visit: StoredVisit) =>

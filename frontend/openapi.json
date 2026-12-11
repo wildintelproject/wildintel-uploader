@@ -12737,8 +12737,13 @@
         "type": "object"
       },
       "SaveVisitRequest": {
-        "description": "A visit typed by hand, to register it.\n\nAttributes:\n    research_project_id: The research project.\n    visit: The visit.",
+        "description": "A visit typed by hand, to register it.\n\nAttributes:\n    research_project_id: The research project.\n    visit: The visit.\n    add_to_past: Whether it may be of a past revision.",
         "properties": {
+          "add_to_past": {
+            "default": false,
+            "title": "Add To Past",
+            "type": "boolean"
+          },
           "research_project_id": {
             "minLength": 1,
             "title": "Research Project Id",

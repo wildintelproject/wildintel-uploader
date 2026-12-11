@@ -59,8 +59,10 @@ class SaveVisitRequest(LocalLocationsRequest):
     Attributes:
         research_project_id: The research project.
         visit: The visit.
+        add_to_past: Whether it may be of a past revision.
     """
     visit: VisitRecord
+    add_to_past: bool = False
 
 
 class UpdateVisitRequest(LocalLocationsRequest):

@@ -7840,8 +7840,14 @@ export interface components {
          *     Attributes:
          *         research_project_id: The research project.
          *         visit: The visit.
+         *         add_to_past: Whether it may be of a past revision.
          */
         SaveVisitRequest: {
+            /**
+             * Add To Past
+             * @default false
+             */
+            add_to_past: boolean;
             /** Research Project Id */
             research_project_id: string;
             visit: components["schemas"]["VisitRecord"];

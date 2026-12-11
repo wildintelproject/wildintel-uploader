@@ -2560,3 +2560,31 @@ def test_a_revision_the_file_has_a_refused_row_of_is_not_marked(tmp_path: Path):
         answer = _past_file([_LATE, "DONA_04,R0002,2026-03-01,12:00,Installation,,8,7"], save=False)   # DONA_04 has a camera already
 
     assert "already has a camera" in answer["problems"][0]["message"] and answer["closed"] == []
+
+
+def _by_hand(add: bool, **more):
+    visit = {"location_id": "DONA_04", "session": "R0001", "date": "2026-01-10", "time": "12:00:00", "actions": ["Installation"], "camera_id": "6", "sd": "6",
+             "latitude": 37.04, "longitude": -6.5, **more}
+    return _client().post("/api/visits/save", json={"research_project_id": "DONA", "visit": visit, "add_to_past": add})
+
+
+def test_a_visit_by_hand_to_a_past_revision_is_added_only_when_asked_to_and_marks_the_later_ones(tmp_path: Path):
+    with _in(tmp_path):
+        _project(archived=(3,))
+        _revisions(3)
+        asked = _by_hand(False)
+        added = _by_hand(True)
+        kept = _of_site_4()
+
+    assert asked.status_code == 422 and "confirm that the visit is added to a past revision" in asked.json()["detail"]
+    assert added.status_code == 200 and kept == [("R0001", False), ("R0002", True), ("R0003", True)]
+
+
+def test_a_visit_by_hand_to_a_past_revision_cannot_be_after_the_later_ones(tmp_path: Path):
+    with _in(tmp_path):
+        _project(archived=(3,))
+        _revisions(2)
+        refused = _by_hand(True, date="2026-04-10")
+        kept = _of_site_4()
+
+    assert refused.status_code == 422 and "has to be before R0002" in refused.json()["detail"] and kept == []

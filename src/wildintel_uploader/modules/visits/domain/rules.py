@@ -1492,6 +1492,34 @@ def not_visited_records(previous: int, visits: list[Visit], locations: list[Loca
     return records
 
 
+def late_marks(added: dict[str, int], latest: int, visits: list[Visit], locations: list[Location], unknown: list[UnknownVisit] | None = None) -> list[Visit]:
+    """The visits not made that locations with a visit added to a past revision lack in the revisions after it (#309). The last revision is marked only when
+    every other location has been visited in it: else their visit may still be to be made.
+
+    Args:
+        added: The first revision each location (in lower case) has a visit added to.
+        latest: The last revision with visits.
+        visits: The visits kept and the ones being added, told.
+        locations: The locations, with those given up archived.
+        unknown: The visits not known, or None.
+
+    Returns:
+        The visits not made, with no instant yet.
+    """
+    if not added:
+        return []
+    others = [l for l in locations if str(l.get("location_id", "")).lower() not in added]
+    marks: list[Visit] = []
+    for number in range(min(added.values()) + 1, latest + 1):
+        if number == latest and revision_missing(number, visits, others, "", unknown):
+            continue
+        for mark in not_visited_records(number, [*visits, *marks], locations, unknown):
+            if added.get(str(mark["location_id"]).lower(), number) < number:
+                mark["comments"] = "Marked as not visited when a visit to a revision before was added."
+                marks.append(mark)
+    return marks
+
+
 def shifted(day: str, amount: int, unit: str) -> str:
     """The day `amount` days, weeks or months after `day` (YYYY-MM-DD): a month is a month of the calendar, and the 31st of a month that has fewer days is its last day.
 

@@ -420,21 +420,14 @@ def parse_visits(file: VisitFile, text: str, locations: list[Location], kept: li
             site = visit["location_id"].lower()
             late_from[site] = min(visit_rules.session_number(visit["session"]) or 0, late_from.get(site, latest))
     gaps: list[Visit] = []
-    if late_from:
-        in_use = rules.archived_by(all_locations, accepted)
-        others = [l for l in in_use if str(l.get("location_id", "")).lower() not in late_from]
-        for later in range(min(late_from.values()) + 1, latest + 1):
-            if later == latest and visit_rules.revision_missing(later, accepted, others, "", unknown_kept):
-                continue
-            for mark in visit_rules.not_visited_records(later, accepted, in_use, unknown_kept):
-                # nor one the file has a row of, even refused: the row is what is to be corrected
-                if late_from.get(mark["location_id"].lower(), later) >= later or (mark["session"].upper(), mark["location_id"].lower()) in in_file:
-                    continue
-                location = next((l for l in all_locations if str(l.get("location_id", "")).lower() == mark["location_id"].lower()), None)
-                mark["when"] = visit_time.to_when(mark["date"], mark["time"], location)
-                mark["comments"] = "Marked as not visited when a visit to a revision before was added from a file."
-                accepted.append(mark)
-                gaps.append(mark)
+    for mark in visit_rules.late_marks(late_from, latest, accepted, rules.archived_by(all_locations, accepted), unknown_kept):
+        # a revision the file has a row of, even refused, is not marked: the row is what is to be corrected
+        if (str(mark["session"]).upper(), mark["location_id"].lower()) in in_file:
+            continue
+        location = next((l for l in all_locations if str(l.get("location_id", "")).lower() == mark["location_id"].lower()), None)
+        mark["when"] = visit_time.to_when(mark["date"], mark["time"], location)
+        accepted.append(mark)
+        gaps.append(mark)
     refused_ids = {id(v) for v in visits} - {id(v) for v in accepted}
     visits = [v for v in visits if id(v) not in refused_ids]
     new_sites = [visit_rules.new_site(site, records, locations) for site, records in sorted(held.items())]

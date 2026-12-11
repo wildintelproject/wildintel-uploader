@@ -72,19 +72,20 @@ class VisitsByHand(ABC):
     """A visit typed by hand, saved or edited — all or nothing."""
 
     @abstractmethod
-    def save(self, project: str, visit: Visit) -> SavedVisit:
+    def save(self, project: str, visit: Visit, add_to_past: bool = False) -> SavedVisit:
         """Registers a visit, if it keeps to the rules: what it does to the locations, the cameras and the SD cards is done, and the folders of the
         collections it changes are made — all or nothing.
 
         Args:
             project: The research project.
             visit: The visit, told.
+            add_to_past: Whether it may be of a past revision: its location is then marked as not visited in the later ones it lacks.
 
         Returns:
             The visit kept, with ``"collection_folders"``.
 
         Raises:
-            VisitRefused: It breaks a rule — each said, for the person.
+            VisitRefused: It breaks a rule — each said, for the person —, or it is of a past revision and that was not asked.
             VisitLocked: A save is running.
             VisitsFailed: The research project is not there, or not active.
 

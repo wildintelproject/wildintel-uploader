@@ -13,6 +13,7 @@ from typing import TypeVar, cast
 from wildintel_uploader.modules.sources.domain.models import SourceError
 from wildintel_uploader.modules.sources.domain.ports import SourcesVisits
 from wildintel_uploader.modules.visits.application.visit_file import VisitFiles
+from wildintel_uploader.modules.visits.domain.visit_file import archived_by
 from wildintel_uploader.modules.visits.domain import deployments as visit_deployments, rules, wall_clock
 from wildintel_uploader.modules.visits.domain.models import ImportOptions, VisitLocked, VisitMissing, VisitRefused, VisitsError, VisitsFailed
 from wildintel_uploader.modules.visits.domain.ports import (
@@ -304,7 +305,7 @@ class VisitsUseCases(VisitsService):
         """See VisitsKept.replace_all."""
         self._visits.replace_all(project, visits)
 
-    def save(self, project: str, visit: Visit) -> SavedVisit:
+    def save(self, project: str, visit: Visit, add_to_past: bool = False) -> SavedVisit:
         """See VisitsByHand.save."""
         self._catalog.require_project(project, active=True)
         visit = cast(Visit, dict(visit))
@@ -318,11 +319,29 @@ class VisitsUseCases(VisitsService):
         unknown = self._visits.unknown(project)
         # a visit that takes the place of an unknown one is put where its instant says, among the visits that are kept
         fills = any(u["location_id"].lower() == visit["location_id"].lower() and u["session"].upper() == str(visit["session"]).upper() for u in unknown)
-        reasons = self._not_entities(project, None, visit) + (rules.edit_errors(None, visit, kept_visits, locations, cards, unknown) if fills
+        # one of a past revision, whose location has nothing in it (#309): added only when asked to, and checked with the visits after it
+        number, site = rules.session_number(visit.get("session")), visit["location_id"].lower()
+        latest = max((n for n in (rules.session_number(v.get("session")) for v in kept_visits) if n is not None), default=0)
+        late = (not fills and number is not None and number < latest
+                and not any(v["location_id"].lower() == site and rules.session_number(v.get("session")) == number for v in kept_visits))
+        if late and not add_to_past:
+            raise VisitRefused(f"{visit['session']} has revisions after it: confirm that the visit is added to a past revision.")
+        reasons = self._not_entities(project, None, visit) + (rules.edit_errors(None, visit, kept_visits, locations, cards, unknown, gate=not late) if fills or late
                                                                else rules.refusals(visit, kept_visits, locations, cards, unknown))
+        split = visit_deployments.split_by(kept_visits, visit) if late else None
+        if split:
+            reasons.append(f"The visit is in the middle of {split}, which is imported or has no images: it would split it in two.")
         if reasons:
             raise VisitRefused(" ".join(reasons))
+        marks: list[Visit] = []
+        if late and number is not None:
+            everything = [*kept_visits, visit]
+            marks = rules.late_marks({site: number}, latest, everything, archived_by(locations, everything), unknown)
+            for mark in marks:
+                mark["when"] = wall_clock.to_when(mark["date"], mark["time"], location)
         def write() -> SavedVisit:
+            if marks:
+                self._visits.add_many(project, [self._file.normalized(m) for m in marks])
             kept = self._visits.add(project, visit)
             self._archive_locations(project, [kept])
             self._apply_to_entities(project, [kept], kept_visits)

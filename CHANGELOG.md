@@ -8,8 +8,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## Upcoming release
 
 ### Added
-- **A visit can be added to a past revision from a file** (#309): one of a location that has nothing in that revision — closed, or with revisions after it. The
-  app says which they are and asks; it is checked as any other visit, and the later revisions the file says nothing of for that location are marked as not visited.
+- **A visit can be added to a past revision, from a file or by hand** (#309): one of a location that has nothing in that revision — closed, or with revisions after it. The
+  app says which they are and asks; it is checked as any other visit, and the later revisions with no visit of that location are marked as not visited.
 
 ### Fixed
 - **A visit that was not made, in the middle of a deployment imported or with no images, can no longer be edited** (#309): made a real visit, it split the

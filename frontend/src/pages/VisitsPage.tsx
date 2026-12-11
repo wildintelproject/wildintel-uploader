@@ -653,7 +653,16 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   // A camera put up while it is somewhere else, or a card left while it is in another camera, cannot be kept — said as soon as it is chosen.
   // The revision of the next visit to the location: the latest, when the location is still planned in it, and the one after it otherwise (see nextRevision).
   const nextOne = allVisits && visit.site.trim() ? nextRevision(allVisits, visit.site.trim()) : null
-  const nextSession = nextOne?.session ?? (kept ? sessionOf(kept.length) : undefined)
+  // A past revision can be chosen for a location that has nothing in it (#309): one forgotten, or a location added since.
+  const [pastChoice, setPastChoice] = useState<{ site: string; session: string } | null>(null)
+  const siteName = visit.site.trim().toLowerCase()
+  const numbers = [...new Set((allVisits ?? []).map((w) => revisionNumber(w.session)).filter((n): n is number => n !== null))].sort((a, b) => a - b)
+  const latestNumber = numbers.length ? numbers[numbers.length - 1] : 0
+  const siteHas = (n: number) => (allVisits ?? []).some((w) => w.location_id.toLowerCase() === siteName && revisionNumber(w.session) === n)
+  const pastRevisions = siteName ? numbers.filter((n) => n < latestNumber && !siteHas(n)).map((n) => `R${String(n).padStart(4, '0')}`) : []
+  const past = pastChoice && pastChoice.site === siteName && pastRevisions.includes(pastChoice.session) ? pastChoice.session : ''
+  const currentSession = nextOne?.session ?? (kept ? sessionOf(kept.length) : undefined)
+  const nextSession = past || currentSession
   const cardOptions = { cards: allSdCards, session: visit.session || nextSession }
   const conflicts = allVisits ? availabilityErrors(allVisits, visit, cardOptions) : {}
   // Only the cards that are ready — the settings say so: not planned (they are only there), not archived, not active (in a camera) —, and that no visit puts in another camera, not collected by this revision. The one already chosen stays, to show why it cannot be.
@@ -1069,9 +1078,12 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   ].filter(Boolean) as string[]
 
   // The revision of the visit is the next of its location; it cannot start while the one before it has locations still to be visited.
-  const revisionBlock = allVisits && location && !editingWhere && nextOne?.starts && nextOne.latest !== null
+  const revisionBlock = !past && allVisits && location && !editingWhere && nextOne?.starts && nextOne.latest !== null
     ? unfinishedRevision(nextOne.latest + 1, allVisits, projectLocations, visit.when.slice(0, 10)) : null
   const whereDone = !!project && !!location && !editingWhere && !revisionBlock
+  // What a visit of a past revision marks as not visited: the later ones its location lacks — the last only when every other location has been visited in it.
+  const lastIsOpen = Boolean(past) && unfinishedRevision(latestNumber + 1, (allVisits ?? []).filter((w) => w.location_id.toLowerCase() !== siteName), projectLocations.filter((l) => l.location_id.toLowerCase() !== siteName)) !== null
+  const pastMarks = past ? numbers.filter((n) => n > revisionNumber(past)! && !siteHas(n) && !(n === latestNumber && lastIsOpen)).map((n) => `R${String(n).padStart(4, '0')}`) : []
   const [marking, setMarking] = useState(false)
   // Marking the locations as not visited finishes the revision before: it is asked again before it is done.
   const [confirmingMark, setConfirmingMark] = useState(false)
@@ -1169,7 +1181,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
     // The session is worked out from the visits kept to the location, as its coordinates come from the location.
     const complete: Visit = { ...visit, session: nextSession ?? sessionOf(kept.length), site: visit.site.trim() }
     try {
-      await api.saveVisit(project.acronym, toStored(complete))
+      await api.saveVisit(project.acronym, toStored(complete), ...(past ? [true] as const : []))
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : 'Could not save the visit.')
       return
@@ -1199,6 +1211,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
     setJustAdded(true)
     setJustClosed([])
     setAllVisits((list) => (list ? [...list, toStored(complete)] : list))
+    if (past) { setPastChoice(null); setAllVisits((await api.listVisits(project.acronym)).results) }   // the marks of the later revisions are there too
     void findClosed([toStored(complete)])
     // The next visit is usually of the same trip: keep who went.
     // The research project stays too; the next visit is to another site, so the location is asked again.
@@ -1269,6 +1282,18 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
             )}
             {project && <LocationPicker researchProjectId={project.acronym} trapperPk={project.trapper_pk} value={visit.site} onSelect={selectLocation} onCreateInSettings={onOpenSettings && (() => onOpenSettings('locations'))} />}
           </WizardStep>
+
+          {whereDone && pastRevisions.length > 0 && !confirming && (
+            <Notice kind="info" className="mb-3 !items-start">
+              <label className="flex flex-wrap items-center gap-3">
+                <span><strong>{visit.site}</strong> has no visit in {pastRevisions.join(', ')}. Revision of this visit:</span>
+                <select aria-label="Revision of this visit" className="rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-3 py-1.5" value={past} onChange={(e) => setPastChoice(e.target.value ? { site: siteName, session: e.target.value } : null)}>
+                  <option value="">{currentSession}</option>
+                  {pastRevisions.map((r) => <option key={r} value={r}>{r} (past)</option>)}
+                </select>
+              </label>
+            </Notice>
+          )}
 
           <WizardStep
             n={3} title="Who went, and when?" status={!whereDone ? 'locked' : whenDone ? 'done' : 'open'} canEdit onEdit={() => setWhenConfirmed(false)}
@@ -1622,6 +1647,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
               <div>
                 <p className="text-lg font-semibold">A visit cannot be changed once it is created</p>
                 <p className="text-base leading-relaxed">Do you want to add the {notVisited ? 'visit that could not be made' : 'visit'} to <strong>{visit.site}</strong> ({nextSession ?? ''}, {formatLocal(visit.when, location?.timezone)})?</p>
+                {past && <p className="text-base leading-relaxed">{past} is a past revision.{pastMarks.length > 0 && <> {visit.site} is marked as not visited in <strong>{pastMarks.join(', ')}</strong>.</>}</p>}
               </div>
             </div>
             <div className="flex items-center justify-between gap-3">

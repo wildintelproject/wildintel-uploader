@@ -73,7 +73,7 @@ def save_visit(req: SaveVisitRequest, visits: FromDishka[VisitsByHand]) -> dict:
     Raises:
         HTTPException: 422 a visit the rules refuse; 409 one that can't be changed now; 404 one that is not there; 400 what can't be read.
     """
-    return _http(lambda: visits.save(req.research_project_id, req.visit.model_dump(mode="json")))
+    return _http(lambda: visits.save(req.research_project_id, req.visit.model_dump(mode="json"), req.add_to_past))
 
 
 @router.post("/update", response_model=UpdateVisitAnswer, response_model_exclude_unset=True)

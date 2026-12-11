@@ -789,6 +789,32 @@ describe('VisitsPage', () => {
 
 const BLANK = { trappers: '', session: '', when: '', site: '', actions: [] as string[], status: '', card: '' as const, batteries: '' as const, numPhotos: '', sd: '', dateTimeOK: '', longitude: '', latitude: '', details: EMPTY_DEPLOYMENT_FIELDS }
 
+describe('a visit by hand of a past revision', () => {
+  const other = (session: string, when: string, actions: string[], sd: string) => toStored({ ...BLANK, session, when, site: 'TATR_0002', actions, sd, details: { ...EMPTY_DEPLOYMENT_FIELDS, camera_id: 'X1' } })
+
+  it('offers the past revisions the location has nothing in, says what is marked as not visited, and saves asking for it', async () => {
+    mockedApi.listVisits.mockImplementation(async (_rp, site) => ({ results: site ? [] : [other('R0001', '2026-01-10T09:00:00', ['Installation'], 'B2'), other('R0002', '2026-03-10T09:00:00', ['Revision'], 'B2')] }))
+    await chooseByHand()
+    await pickWhere()
+    const revision = await screen.findByLabelText('Revision of this visit')
+    expect(revision).toHaveDisplayValue('R0002')
+    await userEvent.selectOptions(revision, 'R0001')
+    await pickWhen('2026-01-11T08:00:00')
+    await pickTrapper('Luis')
+    await pickCamera()
+    await fillInstallation()
+    await openSection('SD card')
+    await userEvent.click(screen.getByLabelText('SD card left in the camera'))
+    await userEvent.click(await screen.findByRole('option', { name: /^A13/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Review the visit' }))
+
+    expect(await screen.findByText(/is a past revision/)).toHaveTextContent('R0001 is a past revision. TATR_0001 is marked as not visited in R0002.')
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, add the visit' }))
+
+    await waitFor(() => expect(mockedApi.saveVisit).toHaveBeenCalledWith('TATR', expect.objectContaining({ session: 'R0001' }), true))
+  })
+})
+
 describe('batteryStatus and cardStatus', () => {
   it('say each of the batteries and the card in a field of its own — nothing when it is not said', () => {
     expect([batteryStatus(''), batteryStatus('OK'), batteryStatus('Missing')]).toEqual([null, 'OK', 'NoBatteries'])
