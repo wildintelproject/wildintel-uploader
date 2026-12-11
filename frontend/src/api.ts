@@ -250,6 +250,7 @@ export const api = {
     const body = {
       research_project_id: researchProjectId, csv, save, format, mapping: mapping ?? null,
       ...(options?.create ? { create: options.create } : {}), ...(options?.defaults ? { defaults: options.defaults } : {}), ...(options?.close_revisions ? { close_revisions: true } : {}), ...(options?.close_revisions && options.close_after ? { close_after: options.close_after } : {}),
+      ...(options?.add_to_past ? { add_to_past: true } : {}),
       ...(options?.coordinates_from_location === false ? { coordinates_from_location: false } : {}), ...(options?.photos_not_counted ? { photos_not_counted: true } : {}),
     }
     if (!onProgress) return post<VisitsCsvResult>('/api/visits/import-csv', body)

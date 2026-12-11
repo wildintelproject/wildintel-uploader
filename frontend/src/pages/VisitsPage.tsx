@@ -638,6 +638,9 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   const [csvLocationCoordinates, setCsvLocationCoordinates] = useState(true)
   // The photos on the cards were not counted (an old datasheet): a Revision or a Desinstallation with no count is accepted as it is.
   const [csvPhotosNotCounted, setCsvPhotosNotCounted] = useState(false)
+  // The visits of past revisions are added: said by the person for the file read, from the notice that tells which they are.
+  const [csvAddPast, setCsvAddPast] = useState(false)
+  const [pastAndRead, setPastAndRead] = useState(false)
   const [closeAndRead, setCloseAndRead] = useState(false)   // the revision before is to be closed and the file read again, once the option is on
   // A location that is created starts as UTC, following summer time, unless the file or the defaults say otherwise.
   useEffect(() => {
@@ -817,8 +820,8 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   const defaultsGiven = source === 'wildintel-new' && !csvCreate.locations ? {} : Object.fromEntries(Object.entries(csvDefaults).filter(([, v]) => v.trim()).map(([f, v]) => [f, v.trim()]))
   // the day of its last visit is what the server does with none: nothing is sent for it
   const closeAfter: CloseAfter | null = csvCloseOn.anchor === 'after_last' && csvCloseOn.amount === 0 ? null : csvCloseOn
-  const csvOptions: ImportCsvOptions | undefined = (source === 'csv' || source === 'wildintel-new') && (Object.values(csvCreate).some(Boolean) || Object.keys(defaultsGiven).length > 0 || csvClose || !csvLocationCoordinates || csvPhotosNotCounted)
-    ? { ...(Object.values(csvCreate).some(Boolean) ? { create: csvCreate } : {}), ...(Object.keys(defaultsGiven).length > 0 ? { defaults: defaultsGiven } : {}), ...(csvClose ? { close_revisions: true, ...(closeAfter ? { close_after: closeAfter } : {}) } : {}), ...(csvLocationCoordinates ? {} : { coordinates_from_location: false }), ...(csvPhotosNotCounted ? { photos_not_counted: true } : {}) } : undefined
+  const csvOptions: ImportCsvOptions | undefined = (source === 'csv' || source === 'wildintel-new') && (Object.values(csvCreate).some(Boolean) || Object.keys(defaultsGiven).length > 0 || csvClose || csvAddPast || !csvLocationCoordinates || csvPhotosNotCounted)
+    ? { ...(Object.values(csvCreate).some(Boolean) ? { create: csvCreate } : {}), ...(Object.keys(defaultsGiven).length > 0 ? { defaults: defaultsGiven } : {}), ...(csvClose ? { close_revisions: true, ...(closeAfter ? { close_after: closeAfter } : {}) } : {}), ...(csvAddPast ? { add_to_past: true } : {}), ...(csvLocationCoordinates ? {} : { coordinates_from_location: false }), ...(csvPhotosNotCounted ? { photos_not_counted: true } : {}) } : undefined
   // What follows the mapping in the call that reads the file: the options, when there are any (so none is sent when none is given)
   const readTail: [options?: ImportCsvOptions] = csvOptions ? [csvOptions] : []
   const csvReading = useRef(0)
@@ -836,7 +839,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   function forgetCsv() {
     csvReading.current++ // what an older file is still being answered is left out
     setChecking(false); setSavedOpen(false); setCsvConfirming(false); setNotesOpen(false)
-    setCsvResult(null); setCsvError(null); setCsvSaved(null); setCsvColumns(null); setCsvMapping({}); setFileConfirmed(false); setFileReady(false)
+    setCsvResult(null); setCsvError(null); setCsvSaved(null); setCsvColumns(null); setCsvMapping({}); setFileConfirmed(false); setFileReady(false); setCsvAddPast(false)
   }
 
   async function readCsv(file: File | undefined) {
@@ -948,6 +951,13 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
     if (source !== 'wildintel-new') setCloseAndRead(true)   // the file of the new form is read again by itself when the option changes
   }
   useEffect(() => { if (closeAndRead) { setCloseAndRead(false); void recheckCsv() } }, [closeAndRead]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The rows of past revisions that wait to be confirmed.
+  const pastWaiting = csvAddPast ? [] : (csvResult?.past ?? [])
+  function addPastAndRead() {
+    setCsvAddPast(true)
+    if (source !== 'wildintel-new') setPastAndRead(true)   // the file of the new form is read again by itself when the option changes
+  }
+  useEffect(() => { if (pastAndRead) { setPastAndRead(false); void recheckCsv() } }, [pastAndRead]) // eslint-disable-line react-hooks/exhaustive-deps
   // What is odd in the visits is told in the rows it is about; the notice keeps what no row has.
   const noticeWarnings = (csvResult?.rows?.length ?? 0) > 0 ? (csvResult?.loose_warnings ?? []) : (csvResult?.warnings ?? [])
   // The rows of the file are told by the row-by-row results; when there are none, the problems are listed.
@@ -957,7 +967,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   useEffect(() => {
     if (source !== 'wildintel-new' || !csvText || !csvResult) return
     if (readWith.current !== JSON.stringify(csvOptions ?? null)) void recheckCsv()
-  }, [csvCreate, csvDefaults, csvClose, csvCloseOn, csvLocationCoordinates, csvPhotosNotCounted]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [csvCreate, csvDefaults, csvClose, csvCloseOn, csvAddPast, csvLocationCoordinates, csvPhotosNotCounted]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** From another CSV file: reads the visits with the columns as they are mapped. */
   async function readMapped() {
@@ -1895,6 +1905,12 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
                     {' '}Marking {unfinishedBefore.sites.length === 1 ? 'it' : 'them'} as not visited closes {unfinishedBefore.revisions.length === 1 ? 'that revision' : 'those revisions'}, which cannot be changed afterwards. Or correct the file and read it again.
                   </Notice>
                 )}
+                {pastWaiting.length > 0 && (
+                  <Notice kind="warning" role="alert" className="mt-4 !items-start" action={<button type="button" className={btnPrimary} disabled={rechecking} onClick={addPastAndRead}>Add them and read again</button>}>
+                    {pastWaiting.length === 1 ? 'A visit is' : `${pastWaiting.length} visits are`} of a past revision: <strong>{pastWaiting.map((v) => `${v.location_id} (${v.session})`).join(', ')}</strong>.
+                    {' '}Adding {pastWaiting.length === 1 ? 'it' : 'them'} also marks as not visited the later revisions the file says nothing of for {pastWaiting.length === 1 ? 'that location' : 'those locations'}.
+                  </Notice>
+                )}
                 {csvResult.problems.length > 0 && (csvResult.blocking?.errors.length ?? 0) > 0 && (
                   <Notice kind="error" role="alert" className="mt-4 !items-start !rounded-2xl !px-6 !py-5 !text-base leading-relaxed">
                     <div aria-label="What stops the file">
@@ -1984,7 +2000,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
               ['Revisions', sessions.join(', ') || '—'],
               ['Locations', `${sites.length}${sites.length > 0 && sites.length <= 6 ? ` · ${sites.join(', ')}` : ''}`],
               ...(csvResult.skipped > 0 ? [['Already kept — left as they are', csvResult.skipped] as [string, ReactNode]] : []),
-              ...((csvResult.closed?.length ?? 0) > 0 ? [['Marked as not visited — to close the revision before', csvResult.closed!.map((m) => `${m.location_id} (${m.session})`).join(', ')] as [string, ReactNode]] : []),
+              ...((csvResult.closed?.length ?? 0) > 0 ? [['Marked as not visited', csvResult.closed!.map((m) => `${m.location_id} (${m.session})`).join(', ')] as [string, ReactNode]] : []),
               ...(csvResult.problems.length > 0 ? [['Rows with a problem — not added', csvResult.problems.length] as [string, ReactNode]] : []),
               ...((made?.locations.length ?? 0) > 0 ? [[csvSaved === null ? 'Locations to create' : 'Locations created', madeLine('locations', 'location_id')] as [string, ReactNode]] : []),
               ...((made?.cameras.length ?? 0) > 0 ? [[csvSaved === null ? 'Cameras to create' : 'Cameras created', (made?.cameras ?? []).map((c) => String(c.label ?? c.camera_id)).join(', ')] as [string, ReactNode]] : []),

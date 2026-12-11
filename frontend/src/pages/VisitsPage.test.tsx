@@ -1632,6 +1632,24 @@ describe('VisitsPage from a CSV file', () => {
     expect(screen.queryByText(/is not finished, so the rows/)).not.toBeInTheDocument()
   })
 
+  it('lists the visits of past revisions that are waiting, and adds them and reads the file again with one button', async () => {
+    const past = [{ row: 2, location_id: 'TATR_0004', session: 'R0001' }]
+    mockedApi.importVisitsCsv
+      .mockResolvedValueOnce({ visits: [], problems: [{ row: 2, message: 'R0001 is closed.' }], skipped: 0, saved: null, new_sites: [], warnings: [], past })
+      .mockResolvedValueOnce({ visits: [visit()], problems: [], skipped: 0, saved: null, new_sites: [], warnings: [], past })
+    await start()
+    await userEvent.selectOptions(await screen.findByLabelText('Photos on the card collected'), 'Fotos')
+    await userEvent.click(screen.getByRole('button', { name: 'Read the visits' }))
+
+    const notice = await screen.findByRole('alert')
+    expect(notice).toHaveTextContent('A visit is of a past revision: TATR_0004 (R0001)')
+    await userEvent.click(within(notice).getByRole('button', { name: 'Add them and read again' }))
+
+    expect(await screen.findByRole('button', { name: /Continue to the review/ })).toBeEnabled()
+    expect(mockedApi.importVisitsCsv).toHaveBeenLastCalledWith('TATR', expect.any(String), false, 'mapped', MAPPING, expect.objectContaining({ add_to_past: true }), expect.any(Function))
+    expect(screen.queryByText(/of a past revision/)).not.toBeInTheDocument()
+  })
+
   it('waits while the visits are saved: the button says so and cannot be pressed again', async () => {
     let finish: (value: unknown) => void = () => {}
     mockedApi.importVisitsCsv.mockResolvedValueOnce({ visits: [visit(), visit({ session: 'R0002', date: '2026-11-05' })], problems: [], skipped: 0, saved: null, new_sites: [], warnings: [] })

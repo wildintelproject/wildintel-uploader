@@ -138,7 +138,7 @@ def _import_options(req: ImportVisitsCsvRequest, progress: Callable[[str, int, i
     return ImportOptions(research_project_id=req.research_project_id, csv=req.csv, save=req.save, format=req.format, mapping=req.mapping,
                          create=req.create, close_revisions=req.close_revisions, close_after=req.close_after.model_dump() if req.close_after else None,
                          coordinates_from_location=req.coordinates_from_location, photos_not_counted=req.photos_not_counted, defaults=req.defaults,
-                         progress=progress)
+                         add_to_past=req.add_to_past, progress=progress)
 
 
 @router.post("/import-csv", response_model=ImportVisitsCsvAnswer, response_model_exclude_unset=True)

@@ -54,6 +54,7 @@ class ImportOptions:
         coordinates_from_location: Whether a visit with no coordinates takes those of its location.
         photos_not_counted: Whether a missing count of photos is taken as not counted.
         defaults: The value of a field a row leaves blank.
+        add_to_past: Whether visits are added to revisions that are past (#309).
         progress: Told ``progress(step, done, total)`` as the file is read (``rows``) and its visits are checked (``visits``); None to tell nothing.
     """
     research_project_id: str
@@ -67,4 +68,5 @@ class ImportOptions:
     coordinates_from_location: bool = True
     photos_not_counted: bool = False
     defaults: dict[str, str] | None = field(default=None)
+    add_to_past: bool = False
     progress: Callable[[str, int, int], None] | None = field(default=None, compare=False, repr=False)

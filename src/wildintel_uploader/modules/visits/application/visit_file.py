@@ -8,6 +8,7 @@ import re
 from typing import Any, cast
 
 from wildintel_uploader.modules.visits.domain import created
+from wildintel_uploader.modules.visits.domain import deployments as visit_deployments
 from wildintel_uploader.modules.visits.domain import rules as visit_rules
 from wildintel_uploader.modules.visits.domain import visit_file as rules
 from wildintel_uploader.modules.visits.domain import wall_clock as visit_time
@@ -143,6 +144,10 @@ def parse_visits(file: VisitFile, text: str, locations: list[Location], kept: li
     problems: list[dict] = []
     parsed: list[tuple[int, dict[str, Any]]] = []   # each visit, with whether the row said its revision (_given)
     skipped = 0
+    # a visit to a revision that is past — closed, or with revisions after it — whose site has nothing in it (#309): added only when asked to
+    latest = max((n for n in (visit_rules.session_number(v.get("session")) for v in kept) if n is not None), default=0)
+    unknown_keys = {(str(u["location_id"]).lower(), str(u["session"]).upper()) for u in options.get("unknown") or []}
+    past: dict[int, dict] = {}   # by row
     held: dict[str, list[Visit]] = {}  # the visits to sites that are not locations of the research project, by site
     row_warnings: list[tuple[int, str]] = []  # what is odd in a row by itself: its row, and what
     took_location_coordinates: list[int] = []  # the rows that have no coordinates of the visit: they take those of their location
@@ -256,11 +261,16 @@ def parse_visits(file: VisitFile, text: str, locations: list[Location], kept: li
             is_closed = visit_rules.is_closed_revision(record["session"], kept, locations)
             report[n] |= {"result": "already_kept", "label": "Already kept", "message": (f"A visit to {record['location_id']} on {record['date']} at {record['time']} is already kept: it is not imported again." if "session" not in row
                                                               else f"The {record['session']} visit of {record['location_id']} is already kept: it is not imported again."
-                                                                 + (f" {record['session']} is closed — every location has its visit — so nothing new can be imported in it." if is_closed else ""))}
+                                                                 + (f" {record['session']} is closed: every location has its visit." if is_closed else ""))}
             continue
-        if visit_rules.is_closed_revision(record["session"], kept, locations):
-            problem(n, f"{record['session']} is closed: every location has its visit in it, so nothing new can be imported in it.", "revision_closed")
-            continue
+        number = visit_rules.session_number(record["session"])
+        closed_revision = visit_rules.is_closed_revision(record["session"], kept, locations)
+        if "session" in row and number is not None and (record["location_id"].lower(), str(record["session"]).upper()) not in unknown_keys and (closed_revision or number < latest):
+            past[n] = {"row": n, "location_id": record["location_id"], "session": record["session"]}
+            if not options.get("add_to_past"):
+                why = "is closed: every location has its visit in it" if closed_revision else "has revisions after it"
+                problem(n, f"{record['session']} {why}. To add this visit to it, turn on Add visits to past revisions.", "revision_closed")
+                continue
         # the key of a visit is its site and its revision: a site is visited once in a revision, whatever the day
         if "session" in row and again in in_file:
             first_row, first_date = in_file[again]
@@ -325,12 +335,14 @@ def parse_visits(file: VisitFile, text: str, locations: list[Location], kept: li
     # the visits that fill an unknown one come last: each is checked with the visits after it that it touches, and those need the other visits of its revision to be there
     # at the same instant, a visit that takes a camera away is taken first: the camera it takes can be put up at another site at that same minute
     progress("rows", len(rows), len(rows))
-    in_order = sorted(visits, key=lambda v: (fills_unknown(v), *visit_rules.by_time_takings_first(v)))
+    # so do those added to a past revision, for the same reason
+    in_order = sorted(visits, key=lambda v: (fills_unknown(v) or row_of[id(v)] in past, *visit_rules.by_time_takings_first(v)))
     for done, visit in enumerate(in_order):
         progress("visits", done, len(in_order))
         number = visit_rules.session_number(visit.get("session"))
         fills = fills_unknown(visit)
-        if number is not None and number not in gate and not fills:
+        late = row_of[id(visit)] in past
+        if number is not None and number not in gate and not fills and not late:
             # a revision starts when the one before it is finished — said once for the revision, with the visits that were kept before it
             day = min(str(v["date"]) for v in visits if visit_rules.session_number(v.get("session")) == number)
             # a site given up by a visit taken so far (an Archive) is out of use from then on, as if the revisions had come in one file each: archiving is only kept when saving
@@ -372,10 +384,15 @@ def parse_visits(file: VisitFile, text: str, locations: list[Location], kept: li
             if number not in gate:
                 gate[number] = visit_rules.unfinished_revision(number, accepted, in_use, floor, day, [*unknown_kept, *unknown], visits)
         n = row_of[id(visit)]
-        reasons: list[str] = [cast(str, gate[number])] if number is not None and not fills and gate.get(number) else []   # a Reason: its code says its kind
+        reasons: list[str] = [cast(str, gate[number])] if number is not None and not fills and not late and gate.get(number) else []   # a Reason: its code says its kind
         # a visit that takes the place of an unknown one is put where its instant says, among the visits kept (as in the form)
-        if fills:
-            reasons += visit_rules.edit_errors(None, visit, accepted, all_locations, options.get("cards"), [*unknown_kept, *unknown])
+        if fills or late:
+            # one added to a past revision is not asked that the revisions before the later ones are finished: what its site lacks in them is marked below
+            reasons += visit_rules.edit_errors(None, visit, accepted, all_locations, options.get("cards"), [*unknown_kept, *unknown], gate=not late,
+                                               to_come=[v for v in in_order[done + 1:] if row_of[id(v)] in past] if late else None)
+            split = visit_deployments.split_by(accepted, visit) if late else None
+            if split:
+                reasons.append(visit_rules.make_reason("deployment_fixed", f"The visit is in the middle of {split}, which is imported or has no images: it would split it in two."))
         else:
             reasons += visit_rules.refusals(visit, accepted, all_locations, options.get("cards"), [*unknown_kept, *unknown], gate=False, first_may_be_any=True, photos_optional=bool(options.get("photos_not_counted")))
         # what the visit says that is not an entity (a camera, a card, a trapper) is refused, as in the form, unless the import creates it
@@ -395,6 +412,29 @@ def parse_visits(file: VisitFile, text: str, locations: list[Location], kept: li
         else:
             accepted.append(visit)
     progress("visits", len(in_order), len(in_order))
+    # a site with a visit added to a past revision has something in every revision after it: its visit, or the mark that it was not visited — the last one
+    # only when every other site has been visited in it, as its visit may still be to be made
+    late_from: dict[str, int] = {}
+    for visit in accepted:
+        if row_of.get(id(visit)) in past:
+            site = visit["location_id"].lower()
+            late_from[site] = min(visit_rules.session_number(visit["session"]) or 0, late_from.get(site, latest))
+    gaps: list[Visit] = []
+    if late_from:
+        in_use = rules.archived_by(all_locations, accepted)
+        others = [l for l in in_use if str(l.get("location_id", "")).lower() not in late_from]
+        for later in range(min(late_from.values()) + 1, latest + 1):
+            if later == latest and visit_rules.revision_missing(later, accepted, others, "", unknown_kept):
+                continue
+            for mark in visit_rules.not_visited_records(later, accepted, in_use, unknown_kept):
+                # nor one the file has a row of, even refused: the row is what is to be corrected
+                if late_from.get(mark["location_id"].lower(), later) >= later or (mark["session"].upper(), mark["location_id"].lower()) in in_file:
+                    continue
+                location = next((l for l in all_locations if str(l.get("location_id", "")).lower() == mark["location_id"].lower()), None)
+                mark["when"] = visit_time.to_when(mark["date"], mark["time"], location)
+                mark["comments"] = "Marked as not visited when a visit to a revision before was added from a file."
+                accepted.append(mark)
+                gaps.append(mark)
     refused_ids = {id(v) for v in visits} - {id(v) for v in accepted}
     visits = [v for v in visits if id(v) not in refused_ids]
     new_sites = [visit_rules.new_site(site, records, locations) for site, records in sorted(held.items())]
@@ -421,6 +461,9 @@ def parse_visits(file: VisitFile, text: str, locations: list[Location], kept: li
     closed_now = [m for m in closing if any(visit_rules.session_number(v.get("session")) == (visit_rules.session_number(m["session"]) or 0) + 1 for v in visits)]
     for session in sorted({m["session"] for m in closed_now}):
         notes.append(f"{session} is closed to start the revision after it: {', '.join(m['location_id'] for m in closed_now if m['session'] == session)} still planned in it, marked as not visited.")
+    for session in sorted({m["session"] for m in gaps}):
+        notes.append(f"{', '.join(m['location_id'] for m in gaps if m['session'] == session)} is added to a past revision and has no visit in {session}: marked as not visited in it.")
+    closed_now = [*closed_now, *gaps]
     # a site that has no visit in a revision the file gives was not there: the revision after it has to put its camera up
     upwards = visit_rules.unknown_installation_warnings(visits, kept, [*unknown_kept, *unknown])
     warnings += [m for m in upwards if m not in warnings]
@@ -493,7 +536,7 @@ def parse_visits(file: VisitFile, text: str, locations: list[Location], kept: li
                 "waiting": {"rows": len(waiting), "from": waiting_sessions[0] if waiting_sessions else None, "to": waiting_sessions[-1] if waiting_sessions else None}}
     return {"visits": visits, "problems": problems, "rows": [report[n] for n in sorted(report)], "skipped": skipped, "new_sites": new_sites,
             "create": create_out, "warnings": warnings, "loose_warnings": list(dict.fromkeys(loose)), "notes": notes, "unknown": unknown, "closed": closed_now,
-            "blocking": blocking}
+            "blocking": blocking, "past": [past[n] for n in sorted(past)]}
 
 
 def create_out_locations(new_locations: dict[str, Location], visits: list[Visit]) -> list[Location]:

@@ -490,6 +490,29 @@ def locked(visits: list[Visit], keep_seconds: bool = True) -> set[tuple[str, str
 
 
 
+def split_by(visits: list[Visit], visit: Visit, keep_seconds: bool = True) -> str | None:
+    """The deployment imported, or closed with no images, that a visit not kept yet would be in the middle of (#309), or None.
+
+    Args:
+        visits: The visits, told.
+        visit: The visit to be added.
+        keep_seconds: Whether the seconds are kept.
+
+    Returns:
+        The id of the deployment.
+
+    Examples:
+        >>> visits = [{"location_id": "DONA_01", "session": "R0001", "when": "2026-06-01T09:00:00Z", "actions": ["Installation"], "deployment_id": "R0002-DONA_01"},
+        ...           {"location_id": "DONA_01", "session": "R0003", "when": "2026-08-01T09:00:00Z", "actions": ["Revision"], "num_photos": 900}]
+        >>> split_by(visits, {"location_id": "dona_01", "when": "2026-07-01T09:00:00Z"})
+        'R0002-DONA_01'
+    """
+    site, when = str(visit["location_id"]).lower(), str(visit.get("when") or "")
+    return next((d["deployment_id"] for d in deployments(visits, keep_seconds)
+                 if d["end_visit"] and str(d["site"]).lower() == site and (d["start_visit"].get("deployment_id") or (d["no_images"] and d["no_images"] != "stolen"))
+                 and str(d["start_visit"].get("when") or "") < when < str(d["end_visit"].get("when") or "")), None)
+
+
 def visit_book(visits: list[Visit], keep_seconds: bool = True, locations: list[Location] | None = None, unknown: list[UnknownVisit] | None = None, planned: list[str] | None = None) -> list[dict]:
     """The visits as the visit book shows them, each with the deployment it started — ``deployment`` (its id) and ``deployment_status`` (``closed``
     once a later visit collected its card, ``open`` while the camera is out) —, neither for a visit that left no camera.

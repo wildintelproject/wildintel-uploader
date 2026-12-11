@@ -220,6 +220,15 @@ class VisitsUseCases(VisitsService):
         for visit in sorted(new, key=rules.visit_stamp):
             changes += [(visit, c) for c in rules.entity_changes(visit, history)]
             history.append(visit)
+        # a visit older than some kept (one added to a past revision, #309) does not change what a later one has said already
+        if new and any(rules.visit_stamp(v) > min(map(rules.visit_stamp, new)) for v in before):
+            ordered = sorted(before, key=rules.visit_stamp)
+            said: dict[tuple[str, str], str] = {}   # the last instant a visit kept changes each of them
+            for i, visit in enumerate(ordered):
+                for c in rules.entity_changes(visit, ordered[:i]):
+                    said[(c["kind"], c["name"].strip().lower() if c["kind"] == "locations" else c["name"].strip())] = rules.visit_stamp(visit)
+            changes = [(v, c) for v, c in changes
+                       if said.get((c["kind"], c["name"].strip().lower() if c["kind"] == "locations" else c["name"].strip()), "") <= rules.visit_stamp(v)]
         for visit, change in [(v, c) for v, c in changes if c["kind"] == "locations"]:
             site = _location_of(self._catalog.locations(project), change["name"])
             if site is not None and site.get("status") in (None, "pending", "ready", "active") and site.get("status") != change["status"]:
@@ -449,7 +458,7 @@ class VisitsUseCases(VisitsService):
         trappers = self._catalog.trappers()
         result = self._file.parse(text, locations, kept, mapping, {
             "time_source": time_source, "cards": cards, "cameras": cameras, "create": options.create, "close_revisions": options.close_revisions,
-            "close_after": options.close_after, "coordinates_from_location": options.coordinates_from_location,
+            "close_after": options.close_after, "add_to_past": options.add_to_past, "coordinates_from_location": options.coordinates_from_location,
             "photos_not_counted": options.photos_not_counted, "defaults": defaults, "new_site_makes_location": from_epicollect, "progress": options.progress,
             "trappers": self._catalog.trapper_names(), "trapper_usernames": [t.get("username", "") for t in trappers], "unknown": self._visits.unknown(project)})
         saved = collection_folders = report = None
