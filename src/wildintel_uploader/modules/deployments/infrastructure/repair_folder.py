@@ -14,6 +14,7 @@ from typing import Any
 
 from wildintel_uploader.modules.deployments.domain import repair as rules
 from wildintel_uploader.modules.deployments.domain.ports import Deployment, RepairFolder
+from wildintel_uploader.modules.deployments.domain.shapes import FileStatus
 from wildintel_uploader.modules.deployments.infrastructure import collections as layout
 from wildintel_uploader.modules.deployments.infrastructure.sealed_folder import images_of
 from wildintel_uploader.modules.fileinfo.domain.ports import FileInfoMetadata
@@ -94,7 +95,7 @@ class RepairFolderOnDisk(RepairFolder):
         """See RepairFolder.images."""
         return images_of(folder)
 
-    def file_state(self, folder: Path, name: str) -> str:
+    def file_state(self, folder: Path, name: str) -> FileStatus:
         """See RepairFolder.file_state: a file that is there and is not JSON is ``"unreadable"``."""
         path = folder / name
         return "missing" if not path.is_file() else ("ok" if self.read_json(folder, name) is not None else "unreadable")
