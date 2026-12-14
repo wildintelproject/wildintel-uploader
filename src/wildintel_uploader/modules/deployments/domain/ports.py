@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from pathlib import Path
 
-from wildintel_uploader.modules.deployments.domain.shapes import Inspection, RepairableCollection, RepairEvent, SealCheck
+from wildintel_uploader.modules.deployments.domain.shapes import FileStatus, Inspection, RepairableCollection, RepairEvent, SealCheck
 from wildintel_uploader.modules.deployments.domain.statistics import KeptDeployment
 from wildintel_uploader.shared.revision_statistics import DeploymentTimes
 from wildintel_uploader.shared.deployment_record import DeploymentRecord
@@ -1573,7 +1573,7 @@ class RepairFolder(ABC):
         """
 
     @abstractmethod
-    def file_state(self, folder: Path, name: str) -> str:
+    def file_state(self, folder: Path, name: str) -> FileStatus:
         """The state of a metadata file of a deployment.
 
         Args:
