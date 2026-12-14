@@ -13,6 +13,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   app says which they are and asks; it is checked as any other visit, and the later revisions with no visit of that location are marked as not visited.
 
 ### Changed
+- **The state of a metadata file in the inspection of a deployment is typed** (#336): `ok`, `missing` or `unreadable`.
 - **A timezone is read by its name in the shared kernel** (#322): `deployments` no longer asks `preprocessing` for it, nor catches its error.
 
 ### Fixed

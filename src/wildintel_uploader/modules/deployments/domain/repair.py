@@ -16,7 +16,7 @@ from datetime import datetime
 from wildintel_uploader.modules.deployments.domain.models import DeploymentImportError
 from wildintel_uploader.modules.deployments.domain.naming import DEPLOYMENT_METADATA_FILE, IMAGES_FILE
 from wildintel_uploader.modules.deployments.domain.seal import SEAL_FILE
-from wildintel_uploader.modules.deployments.domain.shapes import Inspection, InspectionStatus, SealCheck
+from wildintel_uploader.modules.deployments.domain.shapes import FileStatus, Inspection, InspectionStatus, SealCheck
 from wildintel_uploader.modules.preprocessing.domain import models as pre
 from wildintel_uploader.shared import timezones
 
@@ -112,7 +112,7 @@ def zone(name: str):
         raise DeploymentImportError(str(exc)) from exc
 
 
-def inspection(deployment_id: str, files: dict[str, str], images: int, log: str, synced: bool, seal: SealCheck | None) -> Inspection:
+def inspection(deployment_id: str, files: dict[str, FileStatus], images: int, log: str, synced: bool, seal: SealCheck | None) -> Inspection:
     """The state of a deployment kept in the collections folder: whether it is valid, and what is wrong with it.
 
     Valid is what its seal says — nothing else decides it.
