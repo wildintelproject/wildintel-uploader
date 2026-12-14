@@ -229,12 +229,6 @@ Every error of the web API is a **problem detail** ([RFC 9457](https://www.rfc-e
 
 <small>Raised as `CatalogError`.</small>
 
-### `repair-refused`
-
-**The deployment can't be repaired.** The deployment can't be inspected or repaired; the detail says why.
-
-<small>Raised as `RepairError`.</small>
-
 ### `report-format`
 
 **The report is not had in that format.** A report is had as `json` or `csv`.
