@@ -8,6 +8,8 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from wildintel_uploader.shared.camtrap_ranges import HEADING, LATITUDE, LONGITUDE, TILT
+
 
 # Camtrap DP's own "featureType" enum — deployments-table-schema.json.
 FeatureType = Literal[
@@ -29,8 +31,8 @@ class DeploymentFields(BaseModel):
     location_id: Optional[str] = None
     location_name: Optional[str] = None
 
-    latitude: float = Field(ge=-90, le=90)
-    longitude: float = Field(ge=-180, le=180)
+    latitude: float = Field(ge=LATITUDE.low, le=LATITUDE.high)
+    longitude: float = Field(ge=LONGITUDE.low, le=LONGITUDE.high)
     coordinate_uncertainty: Optional[int] = Field(default=None, ge=1)
 
     # ISO 8601 with timezone designator — deploymentStart/deploymentEnd.
@@ -44,8 +46,8 @@ class DeploymentFields(BaseModel):
     # cameraHeight and cameraDepth are mutually exclusive in the standard.
     camera_height: Optional[float] = Field(default=None, ge=0)
     camera_depth: Optional[float] = Field(default=None, ge=0)
-    camera_tilt: Optional[int] = Field(default=None, ge=-90, le=90)
-    camera_heading: Optional[int] = Field(default=None, ge=0, le=360)
+    camera_tilt: Optional[int] = Field(default=None, ge=TILT.low, le=TILT.high)
+    camera_heading: Optional[int] = Field(default=None, ge=HEADING.low, le=HEADING.high)
     detection_distance: Optional[float] = Field(default=None, ge=0)
 
     timestamp_issues: Optional[bool] = None

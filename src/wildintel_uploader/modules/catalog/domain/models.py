@@ -11,6 +11,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from dataclasses import dataclass, field
 from typing import Any
 
+from wildintel_uploader.shared.camtrap_ranges import LATITUDE, LONGITUDE
+
 
 class CatalogError(ValueError):
     """A record of the catalog that cannot be.
@@ -452,7 +454,7 @@ class Location:
                 ZoneInfo(self.timezone)
             except (ZoneInfoNotFoundError, ValueError, TypeError):
                 raise CatalogError("timezone", "is not a known IANA timezone") from None
-        for name, low, high in (("latitude", -90, 90), ("longitude", -180, 180)):
+        for name, (low, high) in (("latitude", LATITUDE), ("longitude", LONGITUDE)):
             if getattr(self, name) is not None:
                 _number(name, getattr(self, name), low, high)
         if self.coordinate_uncertainty is not None and (isinstance(self.coordinate_uncertainty, bool) or not isinstance(self.coordinate_uncertainty, int)

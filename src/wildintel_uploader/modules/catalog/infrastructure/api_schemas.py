@@ -18,6 +18,7 @@ from dataclasses import asdict, replace
 
 from wildintel_uploader.modules.catalog.domain.models import Audit, Role, Trapper, is_utc
 from wildintel_uploader.modules.catalog.domain.ports import Fieldwork
+from wildintel_uploader.shared.camtrap_ranges import LATITUDE, LONGITUDE
 from wildintel_uploader.modules.catalog.infrastructure.mapping import (
     equipment_from_record, equipment_to_record, role_to_record, trapper_from_record, trapper_to_record,
 )
@@ -134,8 +135,8 @@ class LocationRecord(BaseModel):
     timezone: str = Field(min_length=1)
     ignore_dst: bool
     # Where it is — WGS84 decimal degrees, as in Camtrap DP's deployments table. Always said.
-    latitude: float = Field(ge=-90, le=90)
-    longitude: float = Field(ge=-180, le=180)
+    latitude: float = Field(ge=LATITUDE.low, le=LATITUDE.high)
+    longitude: float = Field(ge=LONGITUDE.low, le=LONGITUDE.high)
     coordinate_uncertainty: Optional[int] = Field(default=None, ge=1)
     # The day it was put into production (YYYY-MM-DD).
     in_service: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
@@ -251,8 +252,8 @@ class UpdateLocationRequest(LocalLocationsRequest):
 
     location_id: str = Field(min_length=1)
     name: Optional[str] = None
-    latitude: Optional[float] = Field(default=None, ge=-90, le=90)
-    longitude: Optional[float] = Field(default=None, ge=-180, le=180)
+    latitude: Optional[float] = Field(default=None, ge=LATITUDE.low, le=LATITUDE.high)
+    longitude: Optional[float] = Field(default=None, ge=LONGITUDE.low, le=LONGITUDE.high)
     coordinate_uncertainty: Optional[int] = Field(default=None, ge=1)
     timezone: Optional[str] = None
     ignore_dst: Optional[bool] = None
