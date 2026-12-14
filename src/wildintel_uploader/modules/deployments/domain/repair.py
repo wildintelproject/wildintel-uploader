@@ -18,6 +18,7 @@ from wildintel_uploader.modules.deployments.domain.naming import DEPLOYMENT_META
 from wildintel_uploader.modules.deployments.domain.seal import SEAL_FILE
 from wildintel_uploader.modules.deployments.domain.shapes import Inspection, InspectionStatus, SealCheck
 from wildintel_uploader.modules.preprocessing.domain import models as pre
+from wildintel_uploader.shared import timezones
 
 METADATA_FILES = (DEPLOYMENT_METADATA_FILE, IMAGES_FILE, pre.PREPROCESSING_LOG_FILE, SEAL_FILE)
 _COLLECTION = re.compile(r"^R\d{4}(_.+)?$")
@@ -106,8 +107,8 @@ def zone(name: str):
         'Europe/Madrid'
     """
     try:
-        return pre.zone_of(name)
-    except pre.PreprocessingError as exc:
+        return timezones.zone_of(name)
+    except timezones.UnknownTimezone as exc:
         raise DeploymentImportError(str(exc)) from exc
 
 

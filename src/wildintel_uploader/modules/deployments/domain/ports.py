@@ -8,7 +8,7 @@ from pathlib import Path
 
 from wildintel_uploader.modules.deployments.domain.shapes import Inspection, RepairableCollection, RepairEvent, SealCheck
 from wildintel_uploader.modules.deployments.domain.statistics import KeptDeployment
-from wildintel_uploader.modules.postvalidation.domain.statistics import DeploymentTimes
+from wildintel_uploader.shared.revision_statistics import DeploymentTimes
 from wildintel_uploader.shared.deployment_record import DeploymentRecord
 from typing import Any, Protocol
 
