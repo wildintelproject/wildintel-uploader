@@ -16,13 +16,14 @@ from wildintel_uploader.modules.deployments.domain.seal import SEAL_FILE  # noqa
 from wildintel_uploader.modules.fileinfo.domain import models as fileinfo
 from wildintel_uploader.modules.fileinfo.domain.models import common_value
 from wildintel_uploader.modules.preprocessing.domain.models import PREPROCESSING_LOG_FILE  # noqa: F401 — what makes it pending
+from wildintel_uploader.shared.revision_names import DIGITS, REVISION
 
 IMAGE_EXTENSIONS = set(fileinfo.IMAGE_EXTENSIONS)
 TIMESTAMP_LOG_SUFFIX = "_FileTimestampLog.csv"
 
 _PATH_SEGMENT = re.compile(r"^[0-9A-Za-z_.-]+$")
-_REVISION_PREFIX = re.compile(r"^r\d{4}-")
-_REVISION = re.compile(r"^R(\d{4})-", re.IGNORECASE)
+_REVISION_PREFIX = re.compile(f"^{REVISION}-", re.IGNORECASE)   # a log may be written in lower case
+_REVISION = re.compile(f"^R({DIGITS})-", re.IGNORECASE)
 _LOG_DATE = "%Y:%m:%d %H:%M:%S"
 
 

@@ -296,7 +296,7 @@ def test_a_cell_that_is_not_what_its_field_takes_is_refused_with_the_code_of_the
 
 def test_a_cell_is_read_as_its_field_takes_it():
     mapping = {"location_id": "site", "actions": "what", "date": "day", "time": "hour", "camera_id": "cam", "card_batteries_ok": "card", "bait_use": "bait", "tags": "tags", "camera_tilt": "tilt", "session": "rev", "sd": "sd"}
-    text = "site,what,day,hour,cam,card,bait,tags,tilt,rev,sd\nWICP_0001,Install+Revision,2026-10-14,11:40,12.0,carfull,SI,a;b,-15.0,1,5\n"
+    text = "site,what,day,hour,cam,card,bait,tags,tilt,rev,sd\nWICP_0001,Install+Revision,2026-10-14,11:40,12.0,carfull,SI,a;b,-15.0,R0001,5\n"
     visit = _parse(text, [{"location_id": "WICP_0001", "timezone": "UTC"}], [], mapping)["visits"]
     assert visit == [] or True   # "Install" is not an action: the row is refused
     text = text.replace("Install+Revision", "Installation")   # R0001: the first visit of a site puts its camera up

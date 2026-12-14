@@ -4,7 +4,6 @@ of the network, or the words of what the uploads refuse. And the research projec
 from __future__ import annotations
 
 import logging
-import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypeVar
@@ -19,6 +18,7 @@ from wildintel_uploader.modules.uploaders.infrastructure.failures import UploadF
 from wildintel_uploader.modules.uploaders.infrastructure.packages import UPLOAD_LOG_FILE, read_json, size_of
 from wildintel_uploader.modules.preprocessing.domain.models import PREPROCESSING_LOG_FILE
 from wildintel_uploader.shared.storage import StorageError, valid_project_id
+from wildintel_uploader.shared.revision_names import COLLECTION_RE, DEPLOYMENT_RE
 from wildintel_uploader.modules.uploaders.domain.ports import Deployment, KeptCollections, Trapper, TrapperSite, UploadPlaces, UploadReports
 from wildintel_uploader.modules.catalog.domain.models import CatalogError
 from wildintel_uploader.modules.catalog.domain.ports import CatalogService
@@ -256,8 +256,6 @@ class SavedUploadReports(UploadReports):
         return self._reports.save_upload(collection, project, items, started_at, finished_at)
 
 
-_COLLECTION_RE = re.compile(r"^R\d{4}(_.+)?$")
-_DEPLOYMENT_RE = re.compile(r"^R\d{4}-.+$")
 
 
 def list_collections(collections_dir: Path, research_project_id: str) -> list[dict]:
@@ -279,11 +277,11 @@ def list_collections(collections_dir: Path, research_project_id: str) -> list[di
         return []
     collections = []
     for collection in sorted(project.iterdir()):
-        if not (collection.is_dir() and _COLLECTION_RE.match(collection.name)):
+        if not (collection.is_dir() and COLLECTION_RE.match(collection.name)):
             continue
         deployments = []
         for folder in sorted(collection.iterdir()):
-            metadata = read_json(folder / DEPLOYMENT_METADATA_FILE) if folder.is_dir() and _DEPLOYMENT_RE.match(folder.name) else None
+            metadata = read_json(folder / DEPLOYMENT_METADATA_FILE) if folder.is_dir() and DEPLOYMENT_RE.match(folder.name) else None
             if not isinstance(metadata, dict):
                 continue
             log = read_json(folder / PREPROCESSING_LOG_FILE)

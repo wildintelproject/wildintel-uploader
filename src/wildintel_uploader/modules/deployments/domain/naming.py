@@ -7,8 +7,8 @@ import re
 from pathlib import Path
 
 from wildintel_uploader.modules.deployments.domain.models import BadDeploymentName
+from wildintel_uploader.shared.revision_names import STARTS_THE_DEPLOYMENT_RE
 
-_COLLECTION_PREFIX = re.compile(r"^(R\d{4})-")
 
 # What a collection and a deployment keep beside their images.
 COLLECTION_METADATA_FILE = "collection.json"
@@ -62,7 +62,7 @@ def collection_code(deployment_id: str) -> str:
         ...
         wildintel_uploader.modules.deployments.domain.models.BadDeploymentName: The deployment id 'DONA_01' must start with its collection, R + four digits + a hyphen (e.g. R0003-DONA_01).
     """
-    match = _COLLECTION_PREFIX.match(deployment_id)
+    match = STARTS_THE_DEPLOYMENT_RE.match(deployment_id)
     if not match:
         raise BadDeploymentName(
             f"The deployment id '{deployment_id}' must start with its collection, R + four digits + a hyphen (e.g. R0003-DONA_01)."

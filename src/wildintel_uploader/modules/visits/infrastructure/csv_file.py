@@ -104,7 +104,7 @@ class CsvVisit(BaseModel):
     @field_validator("session", mode="before")
     @classmethod
     def _session(cls, value):
-        """The revision of a cell: ``R0013``, or its number.
+        """The revision of a cell: ``R`` and four digits (``R0013``).
 
         Raises:
             PydanticCustomError: It is not one.

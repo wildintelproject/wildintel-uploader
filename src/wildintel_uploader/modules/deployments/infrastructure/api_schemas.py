@@ -11,6 +11,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from wildintel_uploader.shared.camtrap import DeploymentFields
+from wildintel_uploader.shared.revision_names import COLLECTION_PATTERN, DEPLOYMENT_PATTERN
 
 
 class ScanFolderRequest(BaseModel):
@@ -228,7 +229,7 @@ class StatisticsRequest(BaseModel):
     """
 
     research_project_id: str = Field(min_length=1)
-    collection: str = Field(pattern=r"^R\d{4}(_.+)?$")
+    collection: str = Field(pattern=COLLECTION_PATTERN)
 
 
 class RepairRequest(BaseModel):
@@ -245,8 +246,8 @@ class RepairRequest(BaseModel):
     """
 
     research_project_id: str = Field(min_length=1)
-    collection: str = Field(pattern=r"^R\d{4}(_.+)?$")
-    deployment_id: str = Field(pattern=r"^R\d{4}-.+$")
+    collection: str = Field(pattern=COLLECTION_PATTERN)
+    deployment_id: str = Field(pattern=DEPLOYMENT_PATTERN)
 
 
 # ── the sessions of the wizard ──

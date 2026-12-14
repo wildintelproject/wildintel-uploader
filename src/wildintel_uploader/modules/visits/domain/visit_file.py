@@ -15,6 +15,7 @@ from typing import Any, cast
 from wildintel_uploader.modules.visits.domain import wall_clock
 from wildintel_uploader.modules.visits.domain.models import VisitsFailed
 from wildintel_uploader.modules.visits.domain.shapes import Location, Visit
+from wildintel_uploader.shared.revision_names import is_revision
 
 # What each column of a CSV may be called, to suggest a mapping — compared without case, spaces, dashes, underscores or a number in front.
 COLUMN_NAMES: dict[str, tuple[str, ...]] = {
@@ -66,7 +67,7 @@ FIELDS: tuple[tuple[str, str, bool], ...] = (
     ("time", "Time (HH:MM[:SS])", False),
     ("when", "Date and time in one column (YYYY-MM-DD HH:MM:SS)", False),
     ("created_at", "Created at (UTC, as Epicollect writes it)", False),
-    ("session", "Revision (R0013, or its number)", False),
+    ("session", "Revision (R and four digits: R0013)", False),
     ("trappers", "Who went", False),
     ("camera_status", "Status of the camera", False),
     ("battery_status", "Batteries (OK, NoBatteries)", False),
@@ -177,7 +178,7 @@ def card_code(value) -> str | None:
 
 CELL_ERRORS: dict[str, str] = {
     "actions_invalid": "The actions '{value}' are not Installation, Revision, Desinstallation, Stolen or Archive.",
-    "session_invalid": "'{value}' is not a revision (R0013, or its number).",
+    "session_invalid": "'{value}' is not a revision (R and four digits, like R0013).",
     "card_batteries_invalid": "'{value}' is not OK, Card full, No batteries or Card full and no batteries (CarFull, NoBatteries and CarFullNoBatteries are the codes).",
     "battery_status_invalid": "'{value}' is not OK or No batteries (OK and NoBatteries are the codes).",
     "card_status_invalid": "'{value}' is not OK or Card full (OK and CardFull are the codes).",
@@ -205,36 +206,42 @@ def actions_of(value) -> list[str] | None:
 
 
 def session_of(value) -> str | None:
-    """The revision a cell says — ``R0013``, or its number.
+    """The revision a cell says: ``R`` and four digits, as it is named (``R0013``) — nothing else.
 
     Args:
         value: What the cell says.
 
     Returns:
-        ``R`` and four digits; None when it says none.
+        The revision; None when the cell is not one — a number alone, a text with a revision in it, more or fewer digits.
 
     Examples:
-        >>> session_of("13"), session_of("r0013")
+        >>> session_of("R0013"), session_of(" R0013 ")
         ('R0013', 'R0013')
+        >>> session_of("13"), session_of("r0013"), session_of("abc13xyz"), session_of("R12345"), session_of("R13")
+        (None, None, None, None, None)
     """
-    m = re.search(r"\d+", str(value))
-    return f"R{int(m.group(0)):04d}" if m else None
+    text = str(value).strip()
+    return text if is_revision(text) else None
 
 
 def whole_of(value) -> int | None:
-    """A cell as a whole number.
+    """A cell as a whole number: ``12`` and ``12.0`` are 12; ``1.9`` is not a whole number.
 
     Args:
         value: What the cell says.
 
     Returns:
-        The number; None when it is empty.
+        The number; None when it is not a whole number (empty, text, with a fraction).
 
-    Raises:
-        RowError: It is not a whole number.
+    Examples:
+        >>> whole_of("12"), whole_of("12.0"), whole_of(7)
+        (12, 12, 7)
+        >>> whole_of("1.9"), whole_of("x"), whole_of(None), whole_of("nan")
+        (None, None, None, None)
     """
     try:
-        return int(float(value))
+        number = float(value)
+        return int(number) if number.is_integer() else None
     except (TypeError, ValueError, OverflowError):
         return None
 

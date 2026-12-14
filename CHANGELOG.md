@@ -16,6 +16,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A timezone is read by its name in the shared kernel** (#322): `deployments` no longer asks `preprocessing` for it, nor catches its error.
 
 ### Fixed
+- **A file of visits is read strictly** (#349): a revision is `R` and four digits — `abc13xyz` was read as `R0013`, and `13` or `r0013` are no longer taken —, and a whole number (`num_photos`, `camera_interval`, `camera_tilt`, `camera_heading`) with a fraction is refused, not cut (`1.9` was saved as `1`). The entries of Epicollect5 still give the collection as a number: it is made `R0001` when they are read.
+- **What a revision, a collection and a deployment id look like is said once** (#349), in `shared.revision_names`: the checks, the schemas of the API and the readers of files take it from there, and a test keeps it so.
 - **`RepairError` is no kind of problem of the web API** (#334): it never leaves the deployments (it comes out as `DeploymentsFailed` or `DeploymentMissing`), so `repair-refused` could never be answered.
 - **`wucli package build` names the macOS `.dmg` by the architecture it was built on** (#332), `arm64` or `x86_64`, not always `arm64`.
 - **An empty tags cell is no tags** (#320): a `None` or a NaN was read as the tag "None" or "nan".

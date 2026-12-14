@@ -7,10 +7,20 @@ from wildintel_uploader.modules.visits.domain.models import VisitsFailed
 
 def test_what_a_cell_says():
     assert rules.actions_of("i + R") == ["Installation", "Revision"] and rules.actions_of("Installation+Dance") is None
-    assert rules.session_of("13") == "R0013" and rules.session_of("R0002") == "R0002" and rules.session_of("none") is None
+    assert rules.session_of("R0013") == "R0013" and rules.session_of("R0002") == "R0002" and rules.session_of("none") is None
     assert (rules.yes_no_of("Sí"), rules.yes_no_of("no"), rules.yes_no_of("maybe")) == (True, False, None)
     assert rules.card_code("Card full and no batteries") == "CarFullNoBatteries" and rules.card_code("SinPilas") == "NoBatteries"
     assert rules.whole_of("12.0") == 12 and rules.number_of("x") is None and rules.tags_of("a| b;") == ["a", "b"]
+
+
+@pytest.mark.parametrize("text", ["13", "r0013", "R13", "R12345", "abc13xyz", "R12-bis", "2024-05", "13.0", "", "R００１３"])
+def test_a_revision_is_r_and_four_digits_and_nothing_else(text):
+    assert rules.session_of(text) is None
+
+
+@pytest.mark.parametrize("text", ["1.9", "0.5", "-2.1", "nan", "inf", "x", ""])
+def test_a_whole_number_has_no_fraction(text):
+    assert rules.whole_of(text) is None
 
 
 def test_when_a_visit_was():
