@@ -6,6 +6,7 @@ from typing import Literal, TypedDict
 
 
 InspectionStatus = Literal["valid", "broken", "unsealed", "synced"]
+FileStatus = Literal["ok", "missing", "unreadable"]
 StepStatus = Literal["running", "done", "skipped"]
 
 
@@ -39,7 +40,7 @@ class Inspection(TypedDict):
     deployment_id: str
     status: InspectionStatus
     seal: SealCheck | None
-    files: dict[str, str]             # "ok", "missing" or "unreadable"
+    files: dict[str, FileStatus]      # the state of each metadata file
     images: int
     log: str                          # "row", "no row", "no log", or what is wrong with the log
     problems: list[str]

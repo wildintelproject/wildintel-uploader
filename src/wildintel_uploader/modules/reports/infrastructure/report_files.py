@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import io
 import json
+import os
+import tempfile
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -11,6 +13,29 @@ from pathlib import Path
 from wildintel_uploader.modules.deployments.domain.naming import natural_key
 from wildintel_uploader.modules.fileinfo.domain.models import IMAGE_EXTENSIONS
 from wildintel_uploader.modules.reports.domain.ports import FolderImages, KeptReports, ReportMissing
+
+
+def _publish(tmp: Path, final: Path) -> bool:
+    """Puts a file written whole where it is read, without overwriting what is there.
+
+    Args:
+        tmp: The file, written.
+        final: Where it goes.
+
+    Returns:
+        False when ``final`` exists already (it is not touched).
+    """
+    try:
+        os.link(tmp, final)   # atomic, and it fails if the name is taken
+    except FileExistsError:
+        return False
+    except OSError:           # a folder with no hard links (some external disks): the name is taken by creating it, which fails if it is there
+        try:
+            with open(final, "x", encoding="utf-8") as out:
+                out.write(tmp.read_text(encoding="utf-8"))
+        except FileExistsError:
+            return False
+    return True
 
 
 class ReportFiles(KeptReports):
@@ -28,14 +53,22 @@ class ReportFiles(KeptReports):
         root = self._root()
         root.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        report_id, n = f"{stamp}_{kind}_{name}", 1
-        while (root / f"{report_id}.json").exists():   # two reports in the same second do not overwrite each other
-            n += 1
-            report_id = f"{stamp}_{kind}_{name}-{n}"
-        tmp = root / f"{report_id}.json.tmp"
-        tmp.write_text(json.dumps({**report, "id": report_id}, indent=2, ensure_ascii=False), encoding="utf-8")
-        tmp.replace(root / f"{report_id}.json")
-        return report_id
+        base = f"{stamp}_{kind}_{name}"
+        # written whole to a file of its own, then published under a name nobody has: a hard link does not overwrite, so two saves at once never
+        # choose the same id
+        fd, tmp_name = tempfile.mkstemp(dir=root, prefix=".keep-", suffix=".tmp")
+        os.close(fd)
+        tmp = Path(tmp_name)
+        try:
+            n = 1
+            while True:
+                report_id = base if n == 1 else f"{base}-{n}"
+                tmp.write_text(json.dumps({**report, "id": report_id}, indent=2, ensure_ascii=False), encoding="utf-8")
+                if _publish(tmp, root / f"{report_id}.json"):
+                    return report_id
+                n += 1
+        finally:
+            tmp.unlink(missing_ok=True)
 
     def _path(self, report_id: str) -> Path:
         """The file of a report.

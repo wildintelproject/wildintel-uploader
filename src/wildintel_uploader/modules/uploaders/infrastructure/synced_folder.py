@@ -29,6 +29,25 @@ class SyncedCollections(SyncedFolder):
         """See SyncedFolder.project_folder."""
         return self._root() / storage.valid_project_id(project)
 
+    def _inside(self, project: str, *names: str) -> Path:
+        """A folder of a research project, by the names of what holds it — what TRAPPER names, so it is checked that it stays in the project.
+
+        Args:
+            project: The research project.
+            *names: The collection, and the deployment.
+
+        Returns:
+            The folder.
+
+        Raises:
+            ValueError: It would be outside the folder of the research project.
+        """
+        base = self.project_folder(project)
+        path = base.joinpath(*names)
+        if not path.resolve().is_relative_to(base.resolve()):
+            raise ValueError(f"'{'/'.join(names)}' would be outside the folder of the research project.")
+        return path
+
     def _deployment(self, project: str, collection: str, deployment_id: str) -> Path:
         """The folder of a deployment.
 
@@ -40,15 +59,15 @@ class SyncedCollections(SyncedFolder):
         Returns:
             The folder.
         """
-        return self.project_folder(project) / collection / deployment_id
+        return self._inside(project, collection, deployment_id)
 
     def has_collection(self, project: str, collection: str) -> bool:
         """See SyncedFolder.has_collection."""
-        return (self.project_folder(project) / collection / COLLECTION_METADATA_FILE).is_file()
+        return (self._inside(project, collection) / COLLECTION_METADATA_FILE).is_file()
 
     def add_collection(self, project: str, collection: str) -> None:
         """See SyncedFolder.add_collection."""
-        self._layout().write_collection_metadata(self.project_folder(project) / collection, collection)
+        self._layout().write_collection_metadata(self._inside(project, collection), collection)
 
     def has_deployment(self, project: str, collection: str, deployment_id: str) -> bool:
         """See SyncedFolder.has_deployment."""
