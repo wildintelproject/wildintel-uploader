@@ -8,7 +8,9 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone as datetime_timezone
 from pathlib import Path
 from typing import Any, Protocol
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo
+
+from wildintel_uploader.shared import timezones
 
 # What records, beside the images, what was done to each one.
 PREPROCESSING_LOG_FILE = "preprocessing.json"
@@ -139,9 +141,9 @@ def zone_of(name: str) -> ZoneInfo:
         'Europe/Madrid'
     """
     try:
-        return ZoneInfo(name)
-    except (ZoneInfoNotFoundError, ValueError) as exc:
-        raise PreprocessingError(f"Unknown timezone: {name}") from exc
+        return timezones.zone_of(name)
+    except timezones.UnknownTimezone as exc:
+        raise PreprocessingError(str(exc)) from exc
 
 
 def localize(naive: datetime, zone: ZoneInfo, *, ignore_dst: bool) -> datetime:
