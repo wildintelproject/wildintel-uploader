@@ -11,6 +11,7 @@ from wildintel_uploader.modules.catalog.domain.ports import CatalogEquipment
 from wildintel_uploader.modules.deployments.application.statistics import RevisionStatistics
 from wildintel_uploader.modules.deployments.domain import seal as rules
 from wildintel_uploader.modules.deployments.domain.ports import CheckSettings, Deployment, SealedFolder
+from wildintel_uploader.modules.deployments.domain.shapes import SealCheck
 from wildintel_uploader.modules.postvalidation.domain.models import CatalogCamera, Deployment as CheckedDeployment, DeploymentContext, StatisticsParameters
 from wildintel_uploader.modules.postvalidation.domain.ports import PostvalidationService
 from wildintel_uploader.modules.prevalidation.domain.ports import PrevalidationService
@@ -122,12 +123,12 @@ class Sealing:
         self._folder.write_seal(dest, written)
         return written
 
-    def verify(self, dest: Path) -> dict:
+    def verify(self, dest: Path) -> SealCheck:
         """See DeploymentSealer.verify: ``"none"`` is a deployment never sealed; a seal.json that can't be read is ``"broken"``, with ``seal_changed``."""
         try:
             seal = self._folder.read_seal(dest)
             if seal is None:
-                return dict(rules.NOT_SEALED)
+                return {**rules.NOT_SEALED}
             images, metadata_hash, seal_changed = rules.recorded(seal)
         except (ValueError, KeyError, TypeError):
             return {**rules.NOT_SEALED, "status": "broken", "seal_changed": True}

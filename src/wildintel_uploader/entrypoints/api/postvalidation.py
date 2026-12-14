@@ -10,7 +10,8 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
 from wildintel_uploader.entrypoints.api import streaming
-from wildintel_uploader.modules.postvalidation.domain.models import Deployment, DeploymentContext, PostvalidationError, StatisticsParameters
+from wildintel_uploader.modules.postvalidation.domain.models import Deployment, DeploymentContext, StatisticsParameters
+from wildintel_uploader.shared.errors import StatisticsError
 from wildintel_uploader.modules.postvalidation.domain.ports import PostvalidationService
 from wildintel_uploader.modules.postvalidation.infrastructure.api_schemas import ValidateDeploymentRequest
 from wildintel_uploader.modules.postvalidation.infrastructure.api_schemas import (  # what its routes answer
@@ -65,7 +66,7 @@ def validate_deployment(req: ValidateDeploymentRequest, postvalidation: Postvali
     """
     try:
         return postvalidation.check_deployment(Path(req.path).expanduser(), _context(req), _checks(req))
-    except PostvalidationError as exc:
+    except StatisticsError as exc:   # PostvalidationError is one
         raise HTTPException(400, str(exc)) from exc
 
 

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TypedDict
 
 from wildintel_uploader.modules.fileinfo.domain.models import DEFAULT_CAMERA_LEVELS
+from wildintel_uploader.shared.errors import StatisticsError
 
 DEFAULT_TOLERANCE_HOURS = 1.0
 
@@ -17,7 +18,7 @@ DEPLOYMENT_ID_RE = re.compile(r"^R[0-9]{4}-([0-9A-Za-z_-]+)(_.+)?$")
 COLLECTION_NAME_RE = re.compile(r"^R[0-9]{4}(_.+)?$")
 
 
-class PostvalidationError(ValueError):
+class PostvalidationError(StatisticsError):
     """What can't be checked at all: a folder that isn't one, a negative tolerance, a method of comparing that is not one."""
 
 

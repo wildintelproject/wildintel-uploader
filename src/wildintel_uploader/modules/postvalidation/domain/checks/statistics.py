@@ -7,7 +7,7 @@ from datetime import timezone
 
 from wildintel_uploader.modules.fileinfo.domain.folder import MediaFolder
 from wildintel_uploader.modules.postvalidation.domain.models import DeploymentContext
-from wildintel_uploader.modules.postvalidation.domain.statistics import DeploymentTimes, judge
+from wildintel_uploader.shared.revision_statistics import DeploymentTimes, judge
 from wildintel_uploader.modules.postvalidation.domain.validators import DeploymentValidator
 
 class _Statistic(DeploymentValidator):

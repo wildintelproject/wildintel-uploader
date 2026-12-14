@@ -3,7 +3,8 @@ import doctest
 
 import pytest
 
-from wildintel_uploader.modules.postvalidation.domain import models, settings, statistics
+from wildintel_uploader.modules.postvalidation.domain import models, settings
+from wildintel_uploader.shared import revision_statistics as statistics
 
 
 @pytest.mark.parametrize("module", [models, settings, statistics], ids=lambda m: m.__name__.rsplit(".", 1)[-1])

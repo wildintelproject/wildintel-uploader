@@ -3,7 +3,7 @@
 A location is visited again and again — R0001-DONA_0006_B, R0002-DONA_0006_B… — so what the previous revisions of it looked like says what
 this one should: about as many photos, about as many sequences, sequences about as long. A revision that departs a lot (a camera that fired
 nonstop, one that died early) is worth a look before it's uploaded. What is a sequence and what is similar are parameters (see
-modules.postvalidation.domain.statistics, which judges them)."""
+shared.revision_statistics, which judges them)."""
 from __future__ import annotations
 
 import collections
@@ -12,7 +12,7 @@ import statistics
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-from wildintel_uploader.modules.postvalidation.domain.statistics import DeploymentTimes, metrics as compared_metrics
+from wildintel_uploader.shared.revision_statistics import DeploymentTimes, metrics as compared_metrics
 
 _DEPLOYMENT_RE = re.compile(r"^R(\d{4})-(.+)$")
 _COLLECTION_RE = re.compile(r"^R\d{4}(_.+)?$")
@@ -224,7 +224,7 @@ def deployment_metrics(times: DeploymentTimes, gap_seconds: float) -> dict:
         ``sequence_lengths`` and ``longest_sequence``.
 
     Examples:
-        >>> from wildintel_uploader.modules.postvalidation.domain.statistics import DeploymentTimes
+        >>> from wildintel_uploader.shared.revision_statistics import DeploymentTimes
         >>> m = deployment_metrics(DeploymentTimes(image_count=3, times=[0.0, 10.0, 86400.0]), gap_seconds=60)
         >>> m["sequence_count"], m["days"], m["sequence_lengths"]
         (2.0, 1.0, [[1, 1], [2, 1]])

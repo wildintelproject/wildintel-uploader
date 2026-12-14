@@ -280,8 +280,14 @@ def tags_of(value) -> list[str]:
         value: What the cell says.
 
     Returns:
-        The tags.
+        The tags: none when the cell is empty (None, or the NaN of a table).
+
+    Examples:
+        >>> tags_of("a| b;"), tags_of(None), tags_of(float("nan"))
+        (['a', 'b'], [], [])
     """
+    if value is None or value != value:  # NaN is the one value that is not equal to itself
+        return []
     return [t.strip() for t in re.split(r"[|;]", str(value)) if t.strip()]
 
 

@@ -6,9 +6,9 @@ from __future__ import annotations
 from wildintel_uploader.modules.deployments.domain import statistics as rules
 from wildintel_uploader.modules.deployments.domain.models import DeploymentMissing, DeploymentsFailed
 from wildintel_uploader.modules.deployments.domain.ports import RevisionFolders, StatisticsSettings
-from wildintel_uploader.modules.postvalidation.domain import statistics as judging
-from wildintel_uploader.modules.postvalidation.domain.models import PostvalidationError
-from wildintel_uploader.modules.postvalidation.domain.statistics import Revision
+from wildintel_uploader.shared import revision_statistics as judging
+from wildintel_uploader.shared.errors import StatisticsError
+from wildintel_uploader.shared.revision_statistics import Revision
 
 
 class RevisionStatistics:
@@ -114,7 +114,7 @@ class RevisionStatistics:
             for key in judging.STATISTIC_CHECKS:
                 try:
                     result = judging.compare(now[key], [m[key] for _, m in history], method=method, tolerance_percent=tolerances[key], min_revisions=least)
-                except PostvalidationError as exc:
+                except StatisticsError as exc:
                     raise DeploymentMissing(str(exc)) from exc
                 result["message"] = judging.describe(judging.LABELS[key], judging.UNITS[key], result, method=method, tolerance_percent=tolerances[key],
                                                      min_revisions=least, location=deployment.location)

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from wildintel_uploader.modules.postvalidation.domain.models import CatalogCamera
 from wildintel_uploader.modules.postvalidation.domain.ports import CameraLevels, CameraRecords, PostvalidationReports, PreviousRevisions
-from wildintel_uploader.modules.postvalidation.domain.statistics import DeploymentTimes, Revision
+from wildintel_uploader.shared.revision_statistics import DeploymentTimes, Revision
 from wildintel_uploader.modules.reports.domain.ports import ReportsService
 
 logger = logging.getLogger(__name__)
