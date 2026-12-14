@@ -13,6 +13,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   app says which they are and asks; it is checked as any other visit, and the later revisions with no visit of that location are marked as not visited.
 
 ### Fixed
+- **`RepairError` is no kind of problem of the web API** (#334): it never leaves the deployments (it comes out as `DeploymentsFailed` or `DeploymentMissing`), so `repair-refused` could never be answered.
 - **A visit that was not made, in the middle of a deployment imported or with no images, can no longer be edited** (#309): made a real visit, it split the
   deployment in two, and the images imported were no longer those of the deployment the visits said.
 

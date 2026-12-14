@@ -31,7 +31,6 @@ from wildintel_uploader.modules.catalog.application.migration import TargetNotEm
 from wildintel_uploader.modules.catalog.domain import models as catalog
 from wildintel_uploader.modules.deployments.domain import models as deployments
 from wildintel_uploader.modules.deployments.domain.cards import CardCopyError
-from wildintel_uploader.modules.deployments.domain.repair import RepairError
 from wildintel_uploader.modules.deployments.domain.sessions import InvalidTaskId
 from wildintel_uploader.modules.postvalidation.domain.models import PostvalidationError
 from wildintel_uploader.modules.preprocessing.domain.models import PreprocessingError
@@ -115,7 +114,6 @@ KINDS: dict[type[BaseException], Kind] = {
     deployments.BadDeploymentName: Kind("bad-deployment-name", "The deployment id is not valid"),
     deployments.DeploymentImportError: Kind("import-refused", "The images can't be imported"),
     CardCopyError: Kind("card-copy-failed", "The SD card could not be copied"),
-    RepairError: Kind("repair-refused", "The deployment can't be repaired"),
     InvalidTaskId: Kind("unknown-session", "No such session of the wizard"),
     # the checks and the preprocessing
     PrevalidationError: Kind("images-not-checked", "The images can't be checked"),
