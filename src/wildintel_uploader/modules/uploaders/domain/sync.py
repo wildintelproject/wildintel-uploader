@@ -29,8 +29,10 @@ def revisions(names: list[str]) -> list[str]:
     Examples:
         >>> revisions(["R0002", "photos", "r0001", "R0002"])
         ['r0001', 'R0002']
+        >>> revisions(["R0002", "R/../../x", "R"])   # a name that would leave the folder of the project is not one
+        ['R', 'R0002']
     """
-    return sorted({n for n in names if n and n.upper().startswith("R")}, key=str.lower)
+    return sorted({n for n in names if n and n.upper().startswith("R") and plain_name(n)}, key=str.lower)
 
 
 def deployments_of(deployments: list[dict], collection: str) -> list[tuple[str, dict]]:
@@ -46,10 +48,14 @@ def deployments_of(deployments: list[dict], collection: str) -> list[tuple[str, 
     Examples:
         >>> [i for i, _ in deployments_of([{"deployment_id": "r0003-dona_01"}, {"deployment_id": "r0004-dona_01"}], "R0003")]
         ['R0003-DONA_01']
+        >>> deployments_of([{"deployment_id": "R0003-../../X"}], "R0003")   # an id that would leave the folder of its collection is not one
+        []
     """
     found = []
     for deployment in deployments:
         deployment_id = (deployment["deployment_id"] or "").upper()
+        if not plain_name(deployment_id):
+            continue
         try:
             code = collection_code(deployment_id)
         except BadDeploymentName:

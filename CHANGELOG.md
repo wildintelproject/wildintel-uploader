@@ -17,6 +17,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A timezone is read by its name in the shared kernel** (#322): `deployments` no longer asks `preprocessing` for it, nor catches its error.
 
 ### Fixed
+- **A sync with TRAPPER no longer makes folders outside the research project** (#346): a collection or a deployment whose name had separators or `..` is left out, and the synced folder refuses any path that is not inside the folder of the project.
 - **A sync of only some collections no longer lists the deployments of the others as unassigned** (#345): a deployment is unassigned when no collection of the project claims it, whether it is synced now or not.
 - **A report exported as CSV no longer carries formulas** (#342): a value that starts with `=`, `+`, `-` or `@` is written after an apostrophe, so a spreadsheet reads it as text.
 - **Two reports saved at once no longer choose the same id** (#341): each is written to a temporary file of its own and published under a name nobody has, so both are kept whole.
