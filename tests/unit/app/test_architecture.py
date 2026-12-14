@@ -237,7 +237,7 @@ def test_no_file_reaches_for_a_private_name_of_another_module(path: Path):
 # the adapters and the entry points.
 SHARED_KERNEL = {"wildintel_uploader.shared", "wildintel_uploader.shared.ids", "wildintel_uploader.shared.identity", "wildintel_uploader.shared.audit",
                  "wildintel_uploader.shared.errors", "wildintel_uploader.shared.deployment_record", "wildintel_uploader.shared.three_way",
-                 "wildintel_uploader.shared.timezones", "wildintel_uploader.shared.revision_statistics"}
+                 "wildintel_uploader.shared.timezones", "wildintel_uploader.shared.revision_statistics", "wildintel_uploader.shared.camtrap_ranges"}
 
 
 @pytest.mark.parametrize("path", _files("domain") + _files("application"), ids=lambda p: str(p.relative_to(SRC / "modules")))
@@ -336,3 +336,10 @@ def test_a_port_a_class_of_the_app_implements_is_an_abc_and_a_protocol_is_only_a
                           for base in (ast.unparse(b) for b in node.bases) if base in protocols})
     assert not implemented, f"Protocols a class implements by name — make them ABCs: {implemented}"
 
+
+
+def test_the_ranges_of_a_place_and_of_the_angles_of_a_camera_are_said_once():
+    """The latitude, the longitude, the tilt and the heading have the range Camtrap DP gives them in shared.camtrap_ranges: no other file writes it again."""
+    literal = re.compile(r"(ge|le)=(-90|90|-180|180|360)\b|\(-90, 90\)|\(-180, 180\)|\(0, 360\)")
+    again = [str(p.relative_to(SRC)) for p in SRC.rglob("*.py") if p.name != "camtrap_ranges.py" and literal.search(p.read_text(encoding="utf-8"))]
+    assert not again, f"{again} write a range again: take it from wildintel_uploader.shared.camtrap_ranges"

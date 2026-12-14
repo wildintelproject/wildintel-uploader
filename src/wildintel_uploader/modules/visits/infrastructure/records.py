@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from wildintel_uploader.modules.visits.domain import integrity
 from wildintel_uploader.modules.visits.domain.shapes import Visit
 from wildintel_uploader.modules.visits.domain.wall_clock import is_utc
+from wildintel_uploader.shared.camtrap_ranges import HEADING, LATITUDE, LONGITUDE, TILT
 from wildintel_uploader.modules.visits.domain.rules import CAMERA_STATUSES, battery_status_code, camera_status_code, card_status_code, split_card_batteries
 
 # The kinds of place a deployment is at, as Camtrap DP names them (featureType).
@@ -50,8 +51,8 @@ class VisitRecord(BaseModel):
     date_time_ok: Optional[str] = None
     # Whether the camera was calibrated at the visit (a check of the field flow that Camtrap DP does not have) — asked where a camera is left or put up.
     calibration: Optional[bool] = None
-    latitude: Optional[float] = Field(default=None, ge=-90, le=90)
-    longitude: Optional[float] = Field(default=None, ge=-180, le=180)
+    latitude: Optional[float] = Field(default=None, ge=LATITUDE.low, le=LATITUDE.high)
+    longitude: Optional[float] = Field(default=None, ge=LONGITUDE.low, le=LONGITUDE.high)
     # The deployment this visit started — the images of the card it left, once they are imported (see KeptVisits.closed).
     deployment_id: Optional[str] = None
     # Where the visit is in its life: deployed (it left a camera that is still out), collected (its card was collected), stolen, no images (closed so by the person), or not visited (it could not be made).
@@ -75,8 +76,8 @@ class VisitRecord(BaseModel):
     camera_interval: Optional[int] = Field(default=None, ge=0)
     camera_height: Optional[float] = Field(default=None, ge=0)
     camera_depth: Optional[float] = Field(default=None, ge=0)
-    camera_tilt: Optional[int] = Field(default=None, ge=-90, le=90)
-    camera_heading: Optional[int] = Field(default=None, ge=0, le=360)
+    camera_tilt: Optional[int] = Field(default=None, ge=TILT.low, le=TILT.high)
+    camera_heading: Optional[int] = Field(default=None, ge=HEADING.low, le=HEADING.high)
     detection_distance: Optional[float] = Field(default=None, ge=0)
     timestamp_issues: Optional[bool] = None
     bait_use: Optional[bool] = None
@@ -168,8 +169,8 @@ class NewLocationRecord(BaseModel):
     timezone: str = Field(min_length=1)
     ignore_dst: bool
     # Where it is — WGS84 decimal degrees, as in Camtrap DP's deployments table. Always said.
-    latitude: float = Field(ge=-90, le=90)
-    longitude: float = Field(ge=-180, le=180)
+    latitude: float = Field(ge=LATITUDE.low, le=LATITUDE.high)
+    longitude: float = Field(ge=LONGITUDE.low, le=LONGITUDE.high)
     coordinate_uncertainty: Optional[int] = Field(default=None, ge=1)
     # The day it was put into production (YYYY-MM-DD).
     in_service: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")

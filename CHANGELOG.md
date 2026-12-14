@@ -13,6 +13,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   app says which they are and asks; it is checked as any other visit, and the later revisions with no visit of that location are marked as not visited.
 
 ### Changed
+- **The ranges of the latitude, the longitude, the tilt and the heading are said once** (#351), in `shared.camtrap_ranges`: the records, the schemas, the deployment and the rule of the catalog take them from there, and a test keeps it so.
 - **A timezone is read by its name in the shared kernel** (#322): `deployments` no longer asks `preprocessing` for it, nor catches its error.
 
 ### Fixed
