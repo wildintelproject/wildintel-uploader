@@ -13,6 +13,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   app says which they are and asks; it is checked as any other visit, and the later revisions with no visit of that location are marked as not visited.
 
 ### Fixed
+- **`wucli package build` names the macOS `.dmg` by the architecture it was built on** (#332), `arm64` or `x86_64`, not always `arm64`.
 - **A visit that was not made, in the middle of a deployment imported or with no images, can no longer be edited** (#309): made a real visit, it split the
   deployment in two, and the images imported were no longer those of the deployment the visits said.
 

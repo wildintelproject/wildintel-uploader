@@ -14,6 +14,7 @@ Uso (o, equivalente, `uv run wildintel-uploader …`):
     uv run wucli dump-source [-o source.txt] [--split] [--max-kb 500]
 """
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -154,7 +155,7 @@ app.add_typer(backend_app, name="backend")
 @backend_app.command("serve")
 def backend_serve(
     mode: ServeMode = typer.Argument(ServeMode.dev, help="Modo de ejecución."),
-    port: int       = typer.Option(None, "--port", "-p", help="Puerto (por defecto: WILDINTEL_UPLOADER_WEB_PORT o 8769)."),
+    port: int | None = typer.Option(None, "--port", "-p", help="Puerto (por defecto: WILDINTEL_UPLOADER_WEB_PORT o 8769)."),
 ) -> None:
     """Arranca el servidor FastAPI en el modo indicado."""
     effective_port = port or settings.port
@@ -254,7 +255,7 @@ def frontend_lint() -> None:
 
 @app.command()
 def dev(
-    backend_port:  int = typer.Option(None, "--backend-port", "-b", help="Puerto del backend (por defecto: WILDINTEL_UPLOADER_WEB_PORT o 8769)."),
+    backend_port:  int | None = typer.Option(None, "--backend-port", "-b", help="Puerto del backend (por defecto: WILDINTEL_UPLOADER_WEB_PORT o 8769)."),
     frontend_port: int = typer.Option(FRONTEND_PORT, "--frontend-port", "-f", help="Puerto del frontend Vite."),
 ) -> None:
     """Arranca backend y frontend simultáneamente en modo desarrollo."""
@@ -392,7 +393,8 @@ def _build_macos(version: str) -> None:
     built = _pyinstaller(version, onedir=False)
     with tempfile.TemporaryDirectory() as tmp:
         shutil.copy(built, Path(tmp) / APP_NAME)
-        out = DIST_DIR / f"{PACKAGE_NAME}-{version}-macos-arm64.dmg"
+        arch = "arm64" if platform.machine() in ("arm64", "aarch64") else "x86_64"   # as the names the release workflow gives
+        out = DIST_DIR / f"{PACKAGE_NAME}-{version}-macos-{arch}.dmg"
         _run("hdiutil", "create", "-volname", f"{APP_TITLE} {version}", "-srcfolder", tmp,
              "-ov", "-format", "UDZO", str(out))
     _report(out)
