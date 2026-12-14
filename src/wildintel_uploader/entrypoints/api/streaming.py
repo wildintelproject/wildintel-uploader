@@ -7,7 +7,8 @@ import logging
 import queue
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
+from typing import Any
 
 from fastapi.responses import StreamingResponse
 
@@ -81,7 +82,7 @@ def checks_told(tell: Callable[[dict], None]) -> Callable[[str, str], None]:
     return lambda check, state: tell({"type": "check", "check": check, "state": state})
 
 
-def from_events(events: Iterator[dict], failure: str, detail: Callable[[Exception], str] = str) -> StreamingResponse:
+def from_events(events: Iterator[Mapping[str, Any]], failure: str, detail: Callable[[Exception], str] = str) -> StreamingResponse:
     """The events of an iterator, a line each; one that fails ends with {"type": "error", "detail"}.
 
     Args:

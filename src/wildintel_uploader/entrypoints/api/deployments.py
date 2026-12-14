@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException, Response
 from fastapi.responses import StreamingResponse
 
 from wildintel_uploader.entrypoints.api import streaming
+from wildintel_uploader.modules.deployments.domain.shapes import Inspection, SealCheck
 from wildintel_uploader.modules.deployments.domain.models import DeploymentMissing, DeploymentsError
 from wildintel_uploader.modules.deployments.domain.ports import DeploymentsCards, DeploymentsCollections, DeploymentsImporting, DeploymentsPhotos, DeploymentsRepairing, DeploymentsScanning, DeploymentsService, DeploymentsSessions, DeploymentsStatistics
 from wildintel_uploader.modules.deployments.infrastructure.api_schemas import (
@@ -173,7 +174,7 @@ def log_entry(research_project_id: str, deployment_id: str, deployments: FromDis
 
 
 @router.post("/seal", response_model=SealStatusAnswer, response_model_exclude_unset=True)
-def seal_status(req: CollectionPathRequest, deployments: FromDishka[DeploymentsCollections]) -> dict:
+def seal_status(req: CollectionPathRequest, deployments: FromDishka[DeploymentsCollections]) -> SealCheck:
     """Whether the deployment kept in the collections folder is still what its seal.json says:
     {"status": "none" | "valid" | "broken", "changed", "missing", "added", "deployment_changed", "seal_changed"}.\f
 
@@ -388,7 +389,7 @@ def repair_collections(req: UploadCollectionsRequest, deployments: FromDishka[De
 
 
 @repair_router.post("/inspect", response_model=InspectAnswer, response_model_exclude_unset=True)
-def inspect(req: RepairRequest, deployments: FromDishka[DeploymentsRepairing]) -> dict:
+def inspect(req: RepairRequest, deployments: FromDishka[DeploymentsRepairing]) -> Inspection:
     """The state of a deployment — valid, or not, as its seal.json says — and what is wrong with it.\f
 
     Args:
