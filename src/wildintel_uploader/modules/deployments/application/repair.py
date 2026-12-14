@@ -17,6 +17,7 @@ from wildintel_uploader.modules.deployments.domain.models import DeploymentMissi
 from wildintel_uploader.modules.deployments.domain.naming import DEPLOYMENT_METADATA_FILE, IMAGES_FILE
 from wildintel_uploader.modules.deployments.domain.ports import RepairFolder
 from wildintel_uploader.modules.deployments.domain.seal import SEAL_FILE
+from wildintel_uploader.modules.deployments.domain.shapes import Inspection, RepairableCollection, RepairableDeployment, RepairEvent, RepairStep, StepStatus
 from wildintel_uploader.modules.preprocessing.domain import models as pre
 from wildintel_uploader.modules.reports.domain.ports import ReportsService
 from wildintel_uploader.shared.errors import StorageError
@@ -24,7 +25,7 @@ from wildintel_uploader.shared.errors import StorageError
 logger = logging.getLogger(__name__)
 
 
-def _step(name: str, status: str, message: str) -> dict:
+def _step(name: str, status: StepStatus, message: str) -> RepairStep:
     """An event of a step of a repair.
 
     Args:
@@ -57,21 +58,21 @@ class Repairing:
 
     # ── what the contract asks: the errors as the deployments' ──
 
-    def collections(self, project: str) -> list[dict]:
+    def collections(self, project: str) -> list[RepairableCollection]:
         """See DeploymentsRepairing.repair_collections."""
         try:
             return self.list_collections(project)
         except rules.RepairError as exc:
             raise DeploymentsFailed(str(exc)) from exc
 
-    def inspect(self, project: str, collection: str, deployment_id: str) -> dict:
+    def inspect(self, project: str, collection: str, deployment_id: str) -> Inspection:
         """See DeploymentsRepairing.inspect."""
         try:
             return self.inspection(project, collection, deployment_id)
         except rules.RepairError as exc:
             raise DeploymentMissing(str(exc)) from exc
 
-    def repair(self, project: str, collection: str, deployment_id: str) -> Iterator[dict]:
+    def repair(self, project: str, collection: str, deployment_id: str) -> Iterator[RepairEvent]:
         """See DeploymentsRepairing.repair: what fails mid-way says so with its words — what the repair itself refuses as it was, anything else as
         "The repair failed: …".
         """
@@ -80,7 +81,7 @@ class Repairing:
         except rules.RepairError as exc:
             raise DeploymentsFailed(str(exc)) from exc
 
-        def told() -> Iterator[dict]:
+        def told() -> Iterator[RepairEvent]:
             try:
                 yield from events
             except DeploymentsFailed as exc:
@@ -113,7 +114,7 @@ class Repairing:
             raise rules.RepairError(f"{deployment_id} isn't in the collection {collection}.")
         return dest
 
-    def list_collections(self, project: str) -> list[dict]:
+    def list_collections(self, project: str) -> list[RepairableCollection]:
         """The collections of a research project and the folders in each that are deployments — whatever state they are in, even one with no metadata
         at all. Cheap: nothing is read but the names of the folders.
 
@@ -131,11 +132,11 @@ class Repairing:
             repairing.list_collections("DONA")[0]["name"]
             "R0003"
         """
-        out = []
+        out: list[RepairableCollection] = []
         for name, path in self._folder.collections(project):
             if not rules.is_collection(name):
                 continue
-            deployments = [{"deployment_id": f.name, "images": len(self._folder.images(f)),
+            deployments: list[RepairableDeployment] = [{"deployment_id": f.name, "images": len(self._folder.images(f)),
                             "files": {n: self._folder.file_state(f, n) != "missing" for n in rules.METADATA_FILES}, "synced": self._folder.synced(f)}
                            for f in self._folder.folders(path) if rules.is_deployment(f.name)]
             out.append({"name": name, "path": str(path), "deployments": deployments})
@@ -154,7 +155,7 @@ class Repairing:
         row, problem = self._folder.log_row(collection_dir, deployment_id)
         return row, problem or ("row" if row else ("no row" if self._folder.has_log(collection_dir) else "no log"))
 
-    def inspection(self, project: str, collection: str, deployment_id: str) -> dict:
+    def inspection(self, project: str, collection: str, deployment_id: str) -> Inspection:
         """The state of a deployment kept (domain.repair.inspection).
 
         Args:
@@ -181,7 +182,7 @@ class Repairing:
 
     # ── repairing ──
 
-    def repair_stream(self, project: str, collection: str, deployment_id: str) -> Iterator[dict]:
+    def repair_stream(self, project: str, collection: str, deployment_id: str) -> Iterator[RepairEvent]:
         """Repairs one deployment: its deployment.json, preprocessing.json and images.json written again from the images, and sealed again.
 
         Args:
@@ -206,7 +207,7 @@ class Repairing:
             raise rules.RepairError(f"{deployment_id} was synced from TRAPPER, so it can't be modified here.")
         return self._events(project, deployment_id, dest)
 
-    def _events(self, project: str, deployment_id: str, dest: Path) -> Iterator[dict]:
+    def _events(self, project: str, deployment_id: str, dest: Path) -> Iterator[RepairEvent]:
         """The steps of a repair, one after the other (see ``repair_stream``).
 
         Args:
