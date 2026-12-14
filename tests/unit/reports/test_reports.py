@@ -294,6 +294,14 @@ def test_the_use_cases_build_date_keep_and_refuse_reports_over_any_ports():
     assert reports.delete_older_than(30) == 1 and kept.reports == {}
 
 
+def test_a_csv_does_not_carry_formulas_for_a_spreadsheet():
+    entries = [{"identifier": "=HYPERLINK(\"http://x\")", "check": "+cmd", "status": "ok", "message": "@SUM(1)"},
+               {"identifier": "-2+3.jpg", "check": "corrupted", "status": "ok", "message": "can be read"}]
+    rows = list(csv.DictReader(io.StringIO(rules.to_csv({"entries": entries}))))
+    assert rows[0] == {"identifier": "'=HYPERLINK(\"http://x\")", "check": "'+cmd", "status": "ok", "message": "'@SUM(1)"}
+    assert rows[1]["identifier"] == "'-2+3.jpg" and rows[1]["message"] == "can be read"
+
+
 # ── two saves at once ─────────────────────────────────────────────────────────
 
 def _keep_at_once(files, count: int) -> list[str]:
