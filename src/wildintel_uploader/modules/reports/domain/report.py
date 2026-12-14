@@ -484,6 +484,25 @@ def summary(report: dict) -> dict:
     return {k: report.get(k) for k in ("id", "kind", "title", "created_at", "source_dir", "deployment_id", "checked", "totals")}
 
 
+FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_safe(value: object) -> object:
+    """A value as it is written in a CSV a spreadsheet may open: text that starts as a formula goes after an apostrophe, so it is read as text.
+
+    Args:
+        value: The value.
+
+    Returns:
+        The same, or the text with the apostrophe before it.
+
+    Examples:
+        >>> csv_safe("=1+1"), csv_safe("a.jpg"), csv_safe(3)
+        ("'=1+1", 'a.jpg', 3)
+    """
+    return f"'{value}" if isinstance(value, str) and value.startswith(FORMULA_STARTS) else value
+
+
 def to_csv(report: dict) -> str:
     """A report as CSV: one row per entry — an image or the deployment, a check, whether it passed and what it says.
 
@@ -491,7 +510,7 @@ def to_csv(report: dict) -> str:
         report: The report.
 
     Returns:
-        The CSV, with its header.
+        The CSV, with its header. What starts as a formula (``=``, ``+``, ``-``, ``@``) is written after an apostrophe (see ``csv_safe``).
 
     Examples:
         >>> to_csv({"entries": [{"identifier": "a.jpg", "check": "corrupted", "status": "ok", "message": "can be read"}]}).splitlines()
@@ -501,5 +520,5 @@ def to_csv(report: dict) -> str:
     writer = csv.writer(out)
     writer.writerow(CSV_COLUMNS)
     for entry in report["entries"]:
-        writer.writerow([entry[c] for c in CSV_COLUMNS])
+        writer.writerow([csv_safe(entry[c]) for c in CSV_COLUMNS])
     return out.getvalue()

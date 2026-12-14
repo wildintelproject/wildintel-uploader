@@ -1,5 +1,5 @@
 """The statistical checks: this revision against the previous ones of its location in the research project — the number of images, of sequences,
-and how long the sequences are (domain.statistics) —, the previous revisions given in the context. Without a research project, or with too few revisions, they say so and
+and how long the sequences are (shared.revision_statistics) —, the previous revisions given in the context. Without a research project, or with too few revisions, they say so and
 pass."""
 from __future__ import annotations
 
