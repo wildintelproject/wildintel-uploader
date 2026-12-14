@@ -7,6 +7,7 @@ from typing import Any
 import logging
 from pathlib import Path
 
+from wildintel_uploader.modules.postvalidation.domain.models import CatalogCamera
 from wildintel_uploader.modules.postvalidation.domain.ports import CameraLevels, CameraRecords, PostvalidationReports, PreviousRevisions
 from wildintel_uploader.modules.postvalidation.domain.statistics import DeploymentTimes, Revision
 from wildintel_uploader.modules.reports.domain.ports import ReportsService
@@ -24,7 +25,7 @@ class CatalogCameras(CameraRecords):
     def __init__(self, catalog) -> None:
         self._catalog = catalog
 
-    def camera(self, research_project_id: str | None, camera_id: str | None) -> dict | None:
+    def camera(self, research_project_id: str | None, camera_id: str | None) -> CatalogCamera | None:
         """See CameraRecords.camera."""
         camera = self._catalog().camera(research_project_id, camera_id) if research_project_id and camera_id else None
         if camera is None:

@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import TypedDict
 
 from wildintel_uploader.modules.fileinfo.domain.models import DEFAULT_CAMERA_LEVELS
 
@@ -73,6 +74,14 @@ class StatisticsParameters:
         """
         return float(getattr(self, f"{check}_tolerance"))
 
+
+class CatalogCamera(TypedDict):
+    """The camera of a deployment as the catalog keeps it, as the checks of the camera read it."""
+    label: str
+    camera_id: str | None             # its serial number
+    camera_make: str | None
+    camera_model: str | None
+
 @dataclass(frozen=True)
 class DeploymentContext:
     """What the wizard knows of a deployment, for the checks of it.
@@ -94,7 +103,7 @@ class DeploymentContext:
     expected_location_id: str | None = None
     tolerance_hours: float = DEFAULT_TOLERANCE_HOURS
     visit: dict | None = None
-    camera: dict | None = None
+    camera: CatalogCamera | None = None
     camera_levels: list[list[str]] = field(default_factory=lambda: [list(level) for level in DEFAULT_CAMERA_LEVELS])
     # the research project whose collections hold the previous revisions of the location, and what the statistical checks mean by a sequence and
     # by similar

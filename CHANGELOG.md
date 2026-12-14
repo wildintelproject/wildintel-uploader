@@ -17,6 +17,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   deployment in two, and the images imported were no longer those of the deployment the visits said.
 
 ### Changed
+- **The camera of the catalog that the checks read is a typed dict** (#328), `CatalogCamera`, instead of a `dict` whose keys were in a docstring.
 - **Backup and restore is the section *Backup* of the settings** (#312), and no longer one of the utilities. After a restoration the settings are read again, so
   that *Save* does not write the old ones over what was restored.
 

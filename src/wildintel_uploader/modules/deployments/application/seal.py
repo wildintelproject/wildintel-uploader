@@ -11,7 +11,7 @@ from wildintel_uploader.modules.catalog.domain.ports import CatalogEquipment
 from wildintel_uploader.modules.deployments.application.statistics import RevisionStatistics
 from wildintel_uploader.modules.deployments.domain import seal as rules
 from wildintel_uploader.modules.deployments.domain.ports import CheckSettings, Deployment, SealedFolder
-from wildintel_uploader.modules.postvalidation.domain.models import Deployment as CheckedDeployment, DeploymentContext, StatisticsParameters
+from wildintel_uploader.modules.postvalidation.domain.models import CatalogCamera, Deployment as CheckedDeployment, DeploymentContext, StatisticsParameters
 from wildintel_uploader.modules.postvalidation.domain.ports import PostvalidationService
 from wildintel_uploader.modules.prevalidation.domain.ports import PrevalidationService
 
@@ -36,7 +36,7 @@ class Sealing:
         self._folder, self._settings, self._prevalidation, self._postvalidation = folder, settings, prevalidation, postvalidation
         self._catalog_of, self._revisions_of, self._now = catalog_of, revisions_of, now
 
-    def _camera(self, collections_dir: Path, research_project_id: str, label: str | None) -> dict | None:
+    def _camera(self, collections_dir: Path, research_project_id: str, label: str | None) -> CatalogCamera | None:
         """The camera of a deployment in the catalog, as the checks of the camera read it.
 
         Args:
