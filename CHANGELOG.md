@@ -12,7 +12,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A visit can be added to a past revision, from a file or by hand** (#309): one of a location that has nothing in that revision — closed, or with revisions after it. The
   app says which they are and asks; it is checked as any other visit, and the later revisions with no visit of that location are marked as not visited.
 
+### Changed
+- **A timezone is read by its name in the shared kernel** (#322): `deployments` no longer asks `preprocessing` for it, nor catches its error.
+
 ### Fixed
+- **The command line logs the traceback of an unexpected error** (#318): a bug of the code (`KeyError`, `TypeError`…) was shown as a bare message; now it says it was unexpected and the traceback goes to the log.
 - **A visit that was not made, in the middle of a deployment imported or with no images, can no longer be edited** (#309): made a real visit, it split the
   deployment in two, and the images imported were no longer those of the deployment the visits said.
 
