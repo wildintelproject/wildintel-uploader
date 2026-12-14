@@ -97,6 +97,7 @@ development one:
 | Command | What it does |
 |---|---|
 | `uv run wucli dev` | Backend and frontend together, hot reload. |
+| `uv run wucli dump-source [-o FILE] [--split] [--max-kb 500]` | The app's source code (`src/wildintel_uploader`) in one text file, or with `--split` in `name-001.txt`, `name-002.txt`… of at most `--max-kb` (500 by default). |
 | `uv run wucli backend serve [dev\|prod\|debug] [-p PORT]` | The backend alone. `debug` waits for a debugger (debugpy) on port 5678. |
 | `uv run wucli backend test [-v] [-k …]` | Backend tests (pytest). |
 | `uv run wucli frontend dev\|build\|preview\|test\|lint` | Frontend via npm (installing its dependencies first if needed). |
