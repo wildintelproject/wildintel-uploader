@@ -10,6 +10,7 @@ from wildintel_uploader.modules.catalog.domain.models import CatalogError
 from wildintel_uploader.modules.catalog.domain.ports import CatalogLocations
 from wildintel_uploader.modules.deployments.domain.models import DeploymentsFailed
 from wildintel_uploader.modules.deployments.domain.ports import DeploymentSealer, Folders
+from wildintel_uploader.modules.deployments.domain.shapes import SealCheck
 from wildintel_uploader.modules.deployments.infrastructure import collections as layout
 from wildintel_uploader.shared.storage import StorageError
 
@@ -50,7 +51,7 @@ class CollectionFolders(Folders):
         except StorageError as exc:
             raise DeploymentsFailed(str(exc)) from exc
 
-    def seal_status(self, folder: Path) -> dict:
+    def seal_status(self, folder: Path) -> SealCheck:
         """See Folders.seal_status."""
         return self._sealing().verify(folder)
 

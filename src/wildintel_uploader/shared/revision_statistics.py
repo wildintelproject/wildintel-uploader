@@ -9,7 +9,7 @@ import statistics
 from dataclasses import dataclass
 from typing import Literal
 
-from wildintel_uploader.modules.postvalidation.domain.models import PostvalidationError
+from wildintel_uploader.shared.errors import StatisticsError
 
 Method = Literal["median", "mean", "last", "range"]
 METHODS: tuple[str, ...] = ("median", "mean", "last", "range")
@@ -117,7 +117,7 @@ def compare(value: float, previous: list[float], *, method: str, tolerance_perce
         ``min_revisions`` previous values.
 
     Raises:
-        PostvalidationError: The method is not one.
+        StatisticsError: The method is not one.
 
     Examples:
         >>> r = compare(312, [1150, 1200, 1310], method="median", tolerance_percent=50, min_revisions=2)
@@ -127,7 +127,7 @@ def compare(value: float, previous: list[float], *, method: str, tolerance_perce
         True
     """
     if method not in METHODS:
-        raise PostvalidationError(f"Unknown method '{method}' — use one of {', '.join(METHODS)}.")
+        raise StatisticsError(f"Unknown method '{method}' — use one of {', '.join(METHODS)}.")
     base = {"value": value, "previous": len(previous), "reference": None, "lower": None, "upper": None}
     if len(previous) < max(min_revisions, 1):
         return {**base, "ok": True, "skipped": True}

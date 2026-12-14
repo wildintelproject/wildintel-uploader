@@ -40,7 +40,7 @@ by its serial number, by its make and model, by its model — is said by the set
 | `image_count`, `sequence_count`, `sequence_length` | `ImageCount`, `SequenceCount`, `SequenceLength` | Like the previous revisions of the location | statistical |
 
 A check **of the visit** runs only in the wizard, where the visit is known — a seal or a repair has none. A **statistical** one compares this
-revision with the previous ones of its location (`domain/statistics.py`): a sequence starts when the gap to the image before is at least
+revision with the previous ones of its location (`shared/revision_statistics.py`): a sequence starts when the gap to the image before is at least
 `sequence_gap_seconds`; a value is similar when it is within its tolerance of the median, the mean or the last of the previous revisions — or,
 with `range`, of the range they span, each end widened —; with fewer than `min_revisions` of them it is not judged, and passes.
 
@@ -58,7 +58,7 @@ sequence, the revisions before to judge by, the method and the tolerance of each
 
 ## How it is made
 
-- `domain/` — the models (`DeploymentContext`), the settings, the statistics of a deployment's times (`statistics.py`, which the deployments
+- `domain/` — the models (`DeploymentContext`), the settings, the statistics of a deployment's times (`shared/revision_statistics.py`, which the deployments
   use too), the ports, the base of a check and the checks (`checks/`).
 - `application/use_cases.py` — the checks it is given, in their order, with the camera of the catalog and the revisions before.
 - `infrastructure/` — `adapters.py` (the camera of the catalog, how a camera is told, the report, the previous revisions — each through the

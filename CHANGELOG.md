@@ -12,12 +12,20 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A visit can be added to a past revision, from a file or by hand** (#309): one of a location that has nothing in that revision — closed, or with revisions after it. The
   app says which they are and asks; it is checked as any other visit, and the later revisions with no visit of that location are marked as not visited.
 
+### Changed
+- **A timezone is read by its name in the shared kernel** (#322): `deployments` no longer asks `preprocessing` for it, nor catches its error.
+
 ### Fixed
+- **An empty tags cell is no tags** (#320): a `None` or a NaN was read as the tag "None" or "nan".
+- **The command line logs the traceback of an unexpected error** (#318): a bug of the code (`KeyError`, `TypeError`…) was shown as a bare message; now it says it was unexpected and the traceback goes to the log.
 - **A visit that was not made, in the middle of a deployment imported or with no images, can no longer be edited** (#309): made a real visit, it split the
   deployment in two, and the images imported were no longer those of the deployment the visits said.
 
 ### Changed
 - **`uploaders` imports the errors it recognises at the top of its file** (#330), not inside a function.
+- **The camera of the catalog that the checks read is a typed dict** (#328), `CatalogCamera`, instead of a `dict` whose keys were in a docstring.
+- **The contract of the repair of the deployments is typed** (#326): the collections, the state of a deployment, its seal and the events of a repair are typed dicts (`deployments/domain/shapes.py`) instead of `dict`s told in the docstrings.
+- **The statistics of the times of a deployment are in the shared kernel** (#324): `deployments` no longer leans on the domain of `postvalidation` for them; `PostvalidationError` is a `StatisticsError` of the kernel.
 - **Backup and restore is the section *Backup* of the settings** (#312), and no longer one of the utilities. After a restoration the settings are read again, so
   that *Save* does not write the old ones over what was restored.
 
