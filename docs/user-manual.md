@@ -343,7 +343,7 @@ The following table sums up what a visit records and what is validated in each f
 
 | | Fields | What is validated |
 |---|---|---|
-| **Who and where** | `location_id`, `session`, `trappers`, `setup_by` | The site is a location id (1 to 100 characters); the revision is written `R` and its number (`R0003`); who went and who set the camera up are text (who went is then looked for in the settings: see below). |
+| **Who and where** | `location_id`, `session`, `trappers`, `setup_by` | The site is a location id (1 to 100 characters); the revision is written `R` and four digits (`R0003`), nothing else; a whole number has no fraction (`12` or `12.0`, not `1.9`); who went and who set the camera up are text (who went is then looked for in the settings: see below). |
 | **When** | `date`, `time`, `when` | The day and the time have to be a real date and a real time, as the clock of the location says them. `when` is the instant in UTC (ISO 8601, with a `Z`): it is worked out from them when it is left out. |
 | **What was done** | `actions` | Any of *Installation*, *Revision*, *Desinstallation*, *Stolen* and *Archive*, each one once. Only a visit that could not be made (its status is *Not revised*) has none. |
 | **The SD card** | `sd`, `num_photos`, `card_status` | The number of images counted is a whole number, zero or more. The state of the card (`card_status`) is *OK* or *CardFull*. With the card full its images are **not counted**, and their number **cannot be given**: a visit that says both is refused. |

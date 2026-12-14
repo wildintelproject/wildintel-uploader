@@ -4,16 +4,15 @@ is at least `sequence_gap_seconds`; a value is similar when it is within `tolera
 the previous revisions — or, with the "range" method, within the range they span, each end widened by the tolerance."""
 from __future__ import annotations
 
-import re
 import statistics
 from dataclasses import dataclass
 from typing import Literal
 
 from wildintel_uploader.shared.errors import StatisticsError
+from wildintel_uploader.shared.revision_names import DEPLOYMENT_PARTS_RE
 
 Method = Literal["median", "mean", "last", "range"]
 METHODS: tuple[str, ...] = ("median", "mean", "last", "range")
-_DEPLOYMENT_RE = re.compile(r"^R(\d{4})-(.+)$")
 
 
 @dataclass(frozen=True)
@@ -220,7 +219,7 @@ def judge(current: DeploymentTimes, previous: list[Revision], deployment_id: str
     wanted = [c for c in STATISTIC_CHECKS if c in checks]
     if not wanted:
         return {}
-    match = _DEPLOYMENT_RE.match(deployment_id)
+    match = DEPLOYMENT_PARTS_RE.match(deployment_id)
     location = match.group(2) if match else deployment_id
     histories = [(r, metrics(r.times, sequence_gap_seconds)) for r in previous if r.times.image_count > 0]
     now = metrics(current, sequence_gap_seconds)
