@@ -241,3 +241,27 @@ def test_the_download_is_asked_for_by_the_endpoint(tmp_path: Path):
         TestClient(app).post("/api/sync/collections", json={"research_project_pk": 2, "research_project_acronym": "DONA", "classification_project_pk": 10, "download_images": True})
 
     assert seen["download_images"] is True
+
+
+def test_a_collection_or_a_deployment_that_would_leave_the_folder_of_the_project_is_not_synced(tmp_path: Path):
+    hostile = [_deployment("R0003-../../OUT", "dona_01", "2024-07-01T08:00:00+00:00", "2024-07-31T10:00:00+00:00"),
+               *DEPLOYMENTS[:1]]
+    with patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.TrapperSdk.resources", return_value=RESOURCES), \
+         patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.TrapperSdk.locations", return_value=LOCATIONS), \
+         patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.TrapperSdk.deployments", return_value=hostile), \
+         patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.TrapperSdk.collection_names", return_value=["R0003", "R/../../OUT", "R..\\OUT"]):
+        result = built.synced(built.trapper_sync(tmp_path / "root").sync(CREDS, PROJECT, 10))
+
+    assert result["collections"] == ["R0003"]
+    assert result["created"]["deployments"] == ["R0003-DONA_01"]
+    assert {p.name for p in tmp_path.iterdir()} == {"root"}   # nothing was made beside the collections folder
+    assert not any("OUT" in str(p) for p in tmp_path.rglob("*"))
+
+
+def test_the_synced_folder_refuses_a_name_that_leaves_the_project_even_if_the_rules_let_it_pass(tmp_path: Path):
+    import pytest
+    folder = built.trapper_sync(tmp_path)._folder
+    with pytest.raises(ValueError, match="outside"):
+        folder.add_collection("DONA", "../../x")
+    with pytest.raises(ValueError, match="outside"):
+        folder.has_deployment("DONA", "R0003", "../../../x")

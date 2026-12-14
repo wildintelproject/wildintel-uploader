@@ -16,6 +16,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A timezone is read by its name in the shared kernel** (#322): `deployments` no longer asks `preprocessing` for it, nor catches its error.
 
 ### Fixed
+- **A sync with TRAPPER no longer makes folders outside the research project** (#346): a collection or a deployment whose name had separators or `..` is left out, and the synced folder refuses any path that is not inside the folder of the project.
 - **`RepairError` is no kind of problem of the web API** (#334): it never leaves the deployments (it comes out as `DeploymentsFailed` or `DeploymentMissing`), so `repair-refused` could never be answered.
 - **`wucli package build` names the macOS `.dmg` by the architecture it was built on** (#332), `arm64` or `x86_64`, not always `arm64`.
 - **An empty tags cell is no tags** (#320): a `None` or a NaN was read as the tag "None" or "nan".
