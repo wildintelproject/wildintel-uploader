@@ -15,7 +15,9 @@ PORT_SCAN_SPAN = 100
 def _find_free_port(start: int, end: int) -> int:
     for port in range(start, end + 1):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            if sys.platform == "win32":
+                # SO_REUSEADDR would let it bind a port where another process listens; this one does not
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
             try:
                 s.bind(("127.0.0.1", port))
                 return port

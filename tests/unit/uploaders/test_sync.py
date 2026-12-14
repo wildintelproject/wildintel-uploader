@@ -265,3 +265,15 @@ def test_the_synced_folder_refuses_a_name_that_leaves_the_project_even_if_the_ru
         folder.add_collection("DONA", "../../x")
     with pytest.raises(ValueError, match="outside"):
         folder.has_deployment("DONA", "R0003", "../../../x")
+
+
+def test_the_deployments_of_the_collections_left_out_are_not_called_unassigned(tmp_path: Path):
+    with patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.TrapperSdk.resources", return_value=RESOURCES), \
+         patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.TrapperSdk.locations", return_value=LOCATIONS), \
+         patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.TrapperSdk.deployments", return_value=DEPLOYMENTS), \
+         patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.TrapperSdk.collection_names", return_value=["R0003", "R0009"]):
+        result = built.synced(built.trapper_sync(tmp_path).sync(CREDS, PROJECT, 10, ["R0009"]))
+
+    assert result["collections"] == ["R0009"]
+    assert not (tmp_path / "DONA" / "R0003").exists()
+    assert result["unassigned"] == []   # r0003-* belong to R0003, which is left out, not to nobody

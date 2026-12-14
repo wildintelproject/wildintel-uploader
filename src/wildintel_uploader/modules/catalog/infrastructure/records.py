@@ -14,17 +14,18 @@ from wildintel_uploader.modules.catalog.infrastructure.mapping import (
     trapper_from_record, trapper_to_record,
 )
 from wildintel_uploader.shared import storage
+from wildintel_uploader.shared.storage.json_files import PROJECT_FILE, RECORD_FILES
 
 logger = logging.getLogger(__name__)
 
-RESEARCH_PROJECT_METADATA_FILE = "research_project.json"
-LOCATIONS_FILE = "locations.json"
-VISITS_FILE = "visits.json"
-UNKNOWN_FILE = "unknown_visits.json"
+RESEARCH_PROJECT_METADATA_FILE = PROJECT_FILE
+LOCATIONS_FILE = RECORD_FILES["locations"]
+VISITS_FILE = RECORD_FILES["visits"]
+UNKNOWN_FILE = RECORD_FILES["unknown_visits"]
 # The uploads that were tried and failed — one record for each deployment and destination: an upload is planned until it is done, and a failed one is tried again.
-UPLOAD_FAILURES_FILE = "upload_failures.json"
-CAMERAS_FILE = "cameras.json"
-SD_CARDS_FILE = "sd_cards.json"
+UPLOAD_FAILURES_FILE = RECORD_FILES["upload_failures"]
+CAMERAS_FILE = RECORD_FILES["cameras"]
+SD_CARDS_FILE = RECORD_FILES["sd_cards"]
 
 # What is kept of the research projects — the projects, their locations, visits, cameras and SD cards — goes through `storage` (see shared.storage): the JSON files of the
 # collections folder today, whatever backend is registered tomorrow. This module has the rules; the store only keeps. What is not a record — the images, and what is
