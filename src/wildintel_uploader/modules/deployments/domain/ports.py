@@ -6,6 +6,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from pathlib import Path
 
+from wildintel_uploader.modules.deployments.domain.shapes import Inspection, RepairableCollection, RepairEvent, SealCheck
 from wildintel_uploader.modules.deployments.domain.statistics import KeptDeployment
 from wildintel_uploader.modules.postvalidation.domain.statistics import DeploymentTimes
 from wildintel_uploader.shared.deployment_record import DeploymentRecord
@@ -420,7 +421,7 @@ class DeploymentsCollections(ABC):
         """
 
     @abstractmethod
-    def seal_status(self, project: str, deployment_id: str) -> dict:
+    def seal_status(self, project: str, deployment_id: str) -> SealCheck:
         """Whether a deployment kept is still what its seal says.
 
         Args:
@@ -570,7 +571,7 @@ class DeploymentsRepairing(ABC):
     """The deployments kept, checked against their seal and repaired."""
 
     @abstractmethod
-    def repair_collections(self, project: str) -> list[dict]:
+    def repair_collections(self, project: str) -> list[RepairableCollection]:
         """The collections of a research project and the folders in each that are deployments, whatever state they are in. Only their names are read.
 
         Args:
@@ -589,7 +590,7 @@ class DeploymentsRepairing(ABC):
         """
 
     @abstractmethod
-    def inspect(self, project: str, collection: str, deployment_id: str) -> dict:
+    def inspect(self, project: str, collection: str, deployment_id: str) -> Inspection:
         """The state of a deployment kept: whether it is valid, and what is wrong with it.
 
         Args:
@@ -610,7 +611,7 @@ class DeploymentsRepairing(ABC):
         """
 
     @abstractmethod
-    def repair(self, project: str, collection: str, deployment_id: str) -> Iterator[dict]:
+    def repair(self, project: str, collection: str, deployment_id: str) -> Iterator[RepairEvent]:
         """Writes the metadata files of a deployment again from what its folder holds, seals it again and reports it.
 
         Args:
@@ -1229,7 +1230,7 @@ class Folders(ABC):
         """
 
     @abstractmethod
-    def seal_status(self, folder: Path) -> dict:
+    def seal_status(self, folder: Path) -> SealCheck:
         """Whether the deployment kept in a folder is still what its seal says.
 
         Args:
@@ -2184,7 +2185,7 @@ class SessionFolder(ABC):
 class DeploymentSealer(Protocol):
     """What the adapters of the deployments ask of the seal (application.seal.Sealing): whether a deployment kept is still what it says."""
 
-    def verify(self, dest: Path) -> dict:
+    def verify(self, dest: Path) -> SealCheck:
         """Whether a deployment kept is still what its seal says.
 
         Args:

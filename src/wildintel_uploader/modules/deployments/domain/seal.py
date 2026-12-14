@@ -17,11 +17,12 @@ import hashlib
 import json
 
 from wildintel_uploader.modules.deployments.domain.check_messages import camera_problem, date_problem
+from wildintel_uploader.modules.deployments.domain.shapes import SealCheck
 
 SEAL_FILE = "seal.json"
 VERSION = 1
 IMAGE_CHECKS = frozenset({"corrupted", "sequence", "duplicates", "exif"})   # the checks of the images a seal says of each one
-NOT_SEALED = {"status": "none", "changed": [], "missing": [], "added": [], "deployment_changed": False, "seal_changed": False}
+NOT_SEALED: SealCheck = {"status": "none", "changed": [], "missing": [], "added": [], "deployment_changed": False, "seal_changed": False}
 
 
 def seal_of(body: dict) -> str:
@@ -207,7 +208,7 @@ def recorded(seal: dict) -> tuple[dict[str, str], str, bool]:
     return {e["name"]: e["sha256"] for e in seal["images"]}, seal["deployment"]["sha256"], seal_of(seal) != seal["seal"]
 
 
-def verdict(images: dict[str, str], now: dict[str, str], present: list[str], deployment_changed: bool, seal_changed: bool) -> dict:
+def verdict(images: dict[str, str], now: dict[str, str], present: list[str], deployment_changed: bool, seal_changed: bool) -> SealCheck:
     """Whether a deployment is still what its seal says.
 
     Args:

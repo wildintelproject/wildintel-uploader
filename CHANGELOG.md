@@ -17,6 +17,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   deployment in two, and the images imported were no longer those of the deployment the visits said.
 
 ### Changed
+- **The contract of the repair of the deployments is typed** (#326): the collections, the state of a deployment, its seal and the events of a repair are typed dicts (`deployments/domain/shapes.py`) instead of `dict`s told in the docstrings.
 - **Backup and restore is the section *Backup* of the settings** (#312), and no longer one of the utilities. After a restoration the settings are read again, so
   that *Save* does not write the old ones over what was restored.
 

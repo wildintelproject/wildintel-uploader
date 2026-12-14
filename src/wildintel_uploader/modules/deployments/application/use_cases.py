@@ -13,6 +13,7 @@ from wildintel_uploader.modules.deployments.domain.models import DeploymentMissi
 from wildintel_uploader.modules.deployments.domain.ports import (
     CollectionLayout, Deployment, DeploymentsService, Folders, ImportSessions, Photos,
 )
+from wildintel_uploader.modules.deployments.domain.shapes import Inspection, RepairableCollection, RepairEvent, SealCheck
 from wildintel_uploader.modules.preprocessing.domain.models import PreprocessingError, PreprocessOptions
 from wildintel_uploader.modules.preprocessing.domain.ports import PreprocessingService
 from wildintel_uploader.modules.visits.domain.models import VisitsError
@@ -110,7 +111,7 @@ class DeploymentsUseCases(DeploymentsService):
         """See DeploymentsCollections.log_entry."""
         return self._imports.log_entry(project, deployment_id)
 
-    def seal_status(self, project: str, deployment_id: str) -> dict:
+    def seal_status(self, project: str, deployment_id: str) -> SealCheck:
         """See DeploymentsCollections.seal_status."""
         dest = self._imports.kept(project, deployment_id)
         if dest is None:
@@ -186,15 +187,15 @@ class DeploymentsUseCases(DeploymentsService):
 
     # checking and repairing those kept, and the statistics of a revision
 
-    def repair_collections(self, project: str) -> list[dict]:
+    def repair_collections(self, project: str) -> list[RepairableCollection]:
         """See DeploymentsRepairing.repair_collections."""
         return self._repairs.collections(project)
 
-    def inspect(self, project: str, collection: str, deployment_id: str) -> dict:
+    def inspect(self, project: str, collection: str, deployment_id: str) -> Inspection:
         """See DeploymentsRepairing.inspect."""
         return self._repairs.inspect(project, collection, deployment_id)
 
-    def repair(self, project: str, collection: str, deployment_id: str) -> Iterator[dict]:
+    def repair(self, project: str, collection: str, deployment_id: str) -> Iterator[RepairEvent]:
         """See DeploymentsRepairing.repair."""
         return self._repairs.repair(project, collection, deployment_id)
 
