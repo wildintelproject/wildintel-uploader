@@ -237,7 +237,7 @@ def test_no_file_reaches_for_a_private_name_of_another_module(path: Path):
 # the adapters and the entry points.
 SHARED_KERNEL = {"wildintel_uploader.shared", "wildintel_uploader.shared.ids", "wildintel_uploader.shared.identity", "wildintel_uploader.shared.audit",
                  "wildintel_uploader.shared.errors", "wildintel_uploader.shared.deployment_record", "wildintel_uploader.shared.three_way",
-                 "wildintel_uploader.shared.timezones"}
+                 "wildintel_uploader.shared.timezones", "wildintel_uploader.shared.revision_statistics"}
 
 
 @pytest.mark.parametrize("path", _files("domain") + _files("application"), ids=lambda p: str(p.relative_to(SRC / "modules")))

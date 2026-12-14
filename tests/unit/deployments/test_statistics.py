@@ -10,9 +10,9 @@ from wildintel_uploader.modules.deployments.application.statistics import Revisi
 from wildintel_uploader.modules.deployments.domain import statistics as rules
 from wildintel_uploader.modules.deployments.domain.models import DeploymentsError
 from wildintel_uploader.modules.deployments.infrastructure.revision_folders import STATS_FILE, RevisionFoldersOnDisk
-from wildintel_uploader.modules.postvalidation.domain import statistics as judging
-from wildintel_uploader.modules.postvalidation.domain.models import PostvalidationError
-from wildintel_uploader.modules.postvalidation.domain.statistics import STATISTIC_CHECKS, DeploymentTimes, sequence_lengths
+from wildintel_uploader.shared import revision_statistics as judging
+from wildintel_uploader.shared.errors import StatisticsError
+from wildintel_uploader.shared.revision_statistics import STATISTIC_CHECKS, DeploymentTimes, sequence_lengths
 
 
 class Settings:
@@ -208,7 +208,7 @@ def test_a_reference_of_zero_is_similar_only_to_zero():
 
 
 def test_an_unknown_method_is_refused():
-    with pytest.raises(PostvalidationError, match="Unknown method"):
+    with pytest.raises(StatisticsError, match="Unknown method"):
         _cmp(1, [1, 1], method="mode")
 
 

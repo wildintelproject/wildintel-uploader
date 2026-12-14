@@ -16,7 +16,7 @@ from wildintel_uploader.modules.deployments.domain.ports import RevisionFolders,
 from wildintel_uploader.modules.deployments.domain.statistics import KeptDeployment
 from wildintel_uploader.modules.fileinfo.domain.models import IMAGE_EXTENSIONS
 from wildintel_uploader.modules.fileinfo.domain.ports import FileInfoMetadata
-from wildintel_uploader.modules.postvalidation.domain.statistics import DeploymentTimes
+from wildintel_uploader.shared.revision_statistics import DeploymentTimes
 
 logger = logging.getLogger(__name__)
 
