@@ -14,6 +14,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 - **An empty tags cell is no tags** (#320): a `None` or a NaN was read as the tag "None" or "nan".
+- **The command line logs the traceback of an unexpected error** (#318): a bug of the code (`KeyError`, `TypeError`…) was shown as a bare message; now it says it was unexpected and the traceback goes to the log.
 - **A visit that was not made, in the middle of a deployment imported or with no images, can no longer be edited** (#309): made a real visit, it split the
   deployment in two, and the images imported were no longer those of the deployment the visits said.
 
