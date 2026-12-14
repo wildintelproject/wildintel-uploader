@@ -101,7 +101,8 @@ class CameraOfTheDeployment(DeploymentValidator):
         """
         images, camera, deployment = folder.images, context.camera, context.deployment
         read = folder.tags(images, ["Make", "Model"])
-        record = {"make": (camera or {}).get("camera_make"), "model": (camera or {}).get("camera_model"), "serial": (camera or {}).get("camera_id")}
+        record = {"make": camera.get("camera_make") if camera else None, "model": camera.get("camera_model") if camera else None,
+                  "serial": camera.get("camera_id") if camera else None}
 
         def of_record(field: str) -> str | None:
             key = field.lower()
@@ -134,6 +135,6 @@ class CameraOfTheDeployment(DeploymentValidator):
             "camera_by": list(chosen) if chosen else [],
             "camera_expected": {f: of_record(f) for f in chosen} if chosen else ({"Model": deployment.camera_model} if deployment.camera_model else {}),
             "camera_found": {"make": make, "model": model},
-            "camera_label": (camera or {}).get("label"),
+            "camera_label": camera.get("label") if camera else None,
             "camera_record": {"make": record["make"], "model": record["model"]} if camera else None,
         }

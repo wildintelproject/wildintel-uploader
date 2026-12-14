@@ -43,3 +43,7 @@ def test_what_a_file_creates_and_archives():
     archived = rules.archived_by([{"location_id": "A"}], [{"location_id": "a", "date": "2024-09-04", "actions": ["Archive"]}])
     assert archived == [{"location_id": "A", "status": "archived", "status_date": "2024-09-04"}]
     assert rules.export_rows([{"actions": ["Installation", "Revision"], "bait_use": True, "date": "2024-09-04"}])[1][rules.EXPORT_FIELDS.index("actions")] == "Installation+Revision"
+
+
+def test_an_empty_tags_cell_says_no_tags_and_not_the_tag_none():
+    assert rules.tags_of(None) == [] and rules.tags_of(float("nan")) == [] and rules.tags_of("") == []

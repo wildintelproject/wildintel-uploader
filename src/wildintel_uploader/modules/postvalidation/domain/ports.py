@@ -5,7 +5,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from wildintel_uploader.modules.postvalidation.domain.models import DeploymentContext
+from wildintel_uploader.modules.postvalidation.domain.models import CatalogCamera, DeploymentContext
 from wildintel_uploader.modules.postvalidation.domain.validators import DeploymentValidator
 
 # on_check(check, state): a check starts ("running") or ends ("done").
@@ -74,7 +74,7 @@ class CameraRecords(ABC):
     """The records of the cameras of the catalog."""
 
     @abstractmethod
-    def camera(self, research_project_id: str | None, camera_id: str | None) -> dict | None:
+    def camera(self, research_project_id: str | None, camera_id: str | None) -> CatalogCamera | None:
         """The record of a camera of the catalog.
 
         Args:

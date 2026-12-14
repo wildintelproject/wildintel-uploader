@@ -32,7 +32,7 @@ from wildintel_uploader.modules.catalog.domain import models as catalog
 from wildintel_uploader.modules.deployments.domain import models as deployments
 from wildintel_uploader.modules.deployments.domain.cards import CardCopyError
 from wildintel_uploader.modules.deployments.domain.sessions import InvalidTaskId
-from wildintel_uploader.modules.postvalidation.domain.models import PostvalidationError
+from wildintel_uploader.shared.errors import StatisticsError
 from wildintel_uploader.modules.preprocessing.domain.models import PreprocessingError
 from wildintel_uploader.modules.prevalidation.domain.models import PrevalidationError
 from wildintel_uploader.modules.reports.domain.ports import BadFormat, ReportMissing
@@ -117,7 +117,7 @@ KINDS: dict[type[BaseException], Kind] = {
     InvalidTaskId: Kind("unknown-session", "No such session of the wizard"),
     # the checks and the preprocessing
     PrevalidationError: Kind("images-not-checked", "The images can't be checked"),
-    PostvalidationError: Kind("deployment-not-checked", "The deployment can't be checked"),
+    StatisticsError: Kind("deployment-not-checked", "The deployment can't be checked"),   # what PostvalidationError is too
     PreprocessingError: Kind("preprocessing-refused", "The images can't be processed"),
     # reports
     ReportMissing: Kind("report-missing", "The report is not there"),

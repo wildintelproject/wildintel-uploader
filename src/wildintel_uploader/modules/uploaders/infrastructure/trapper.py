@@ -12,6 +12,7 @@ from typing import Any, TypeVar
 from wildintel_uploader.modules.uploaders.domain.models import (
     Account, Credentials, Forbidden, NotAuthorized, NotThere, TimedOut, Unreachable, UploaderError,
 )
+from wildintel_uploader.modules.deployments.domain.models import DeploymentsError
 from wildintel_uploader.modules.deployments.domain.naming import DEPLOYMENT_METADATA_FILE
 from wildintel_uploader.modules.reports.domain.ports import ReportsService
 from wildintel_uploader.modules.uploaders.infrastructure.failures import UploadFailures
@@ -35,8 +36,6 @@ def _own_words(exc: Exception) -> bool:
     Returns:
         True when it does.
     """
-    from wildintel_uploader.modules.deployments.domain.models import DeploymentsError
-    from wildintel_uploader.shared.storage import StorageError
     return isinstance(exc, (StorageError, DeploymentsError))
 
 

@@ -16,12 +16,14 @@ from datetime import datetime
 from wildintel_uploader.modules.deployments.domain.models import DeploymentImportError
 from wildintel_uploader.modules.deployments.domain.naming import DEPLOYMENT_METADATA_FILE, IMAGES_FILE
 from wildintel_uploader.modules.deployments.domain.seal import SEAL_FILE
+from wildintel_uploader.modules.deployments.domain.shapes import Inspection, InspectionStatus, SealCheck
 from wildintel_uploader.modules.preprocessing.domain import models as pre
+from wildintel_uploader.shared import timezones
 
 METADATA_FILES = (DEPLOYMENT_METADATA_FILE, IMAGES_FILE, pre.PREPROCESSING_LOG_FILE, SEAL_FILE)
 _COLLECTION = re.compile(r"^R\d{4}(_.+)?$")
 _DEPLOYMENT = re.compile(r"^R\d{4}-.+$")
-STATUS = {"valid": "valid", "broken": "broken", "none": "unsealed"}
+STATUS: dict[str, InspectionStatus] = {"valid": "valid", "broken": "broken", "none": "unsealed"}
 
 
 class RepairError(DeploymentImportError):
@@ -105,12 +107,12 @@ def zone(name: str):
         'Europe/Madrid'
     """
     try:
-        return pre.zone_of(name)
-    except pre.PreprocessingError as exc:
+        return timezones.zone_of(name)
+    except timezones.UnknownTimezone as exc:
         raise DeploymentImportError(str(exc)) from exc
 
 
-def inspection(deployment_id: str, files: dict[str, str], images: int, log: str, synced: bool, seal: dict | None) -> dict:
+def inspection(deployment_id: str, files: dict[str, str], images: int, log: str, synced: bool, seal: SealCheck | None) -> Inspection:
     """The state of a deployment kept in the collections folder: whether it is valid, and what is wrong with it.
 
     Valid is what its seal says — nothing else decides it.
@@ -141,9 +143,10 @@ def inspection(deployment_id: str, files: dict[str, str], images: int, log: str,
     if seal["status"] == "none":
         problems.append("It has no seal: its images were never sealed.")
     if seal["status"] == "broken":
-        for key, text in (("changed", "image(s) changed since they were sealed"), ("missing", "sealed image(s) missing"), ("added", "image(s) added since it was sealed")):
-            if seal[key]:
-                problems.append(f"{len(seal[key])} {text}")
+        for images_of, text in ((seal["changed"], "image(s) changed since they were sealed"), (seal["missing"], "sealed image(s) missing"),
+                                (seal["added"], "image(s) added since it was sealed")):
+            if images_of:
+                problems.append(f"{len(images_of)} {text}")
         if seal["deployment_changed"]:
             problems.append("deployment.json is not what was sealed")
         if seal["seal_changed"]:
