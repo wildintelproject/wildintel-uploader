@@ -7,15 +7,13 @@ shared.revision_statistics, which judges them)."""
 from __future__ import annotations
 
 import collections
-import re
 import statistics
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from wildintel_uploader.shared.revision_statistics import DeploymentTimes, metrics as compared_metrics
+from wildintel_uploader.shared.revision_names import COLLECTION_RE, DEPLOYMENT_PARTS_RE
 
-_DEPLOYMENT_RE = re.compile(r"^R(\d{4})-(.+)$")
-_COLLECTION_RE = re.compile(r"^R\d{4}(_.+)?$")
 COMPARED = ("image_count", "images_per_day", "sequence_count", "sequence_length", "sequence_median", "sequence_max")
 
 
@@ -48,7 +46,7 @@ def is_collection(name: str) -> bool:
         >>> is_collection("R0003"), is_collection("R0003_old"), is_collection("photos")
         (True, True, False)
     """
-    return bool(_COLLECTION_RE.match(name))
+    return bool(COLLECTION_RE.match(name))
 
 
 def revision_of(deployment_id: str) -> tuple[int, str] | None:
@@ -66,7 +64,7 @@ def revision_of(deployment_id: str) -> tuple[int, str] | None:
         >>> revision_of("DONA_01") is None
         True
     """
-    match = _DEPLOYMENT_RE.match(deployment_id)
+    match = DEPLOYMENT_PARTS_RE.match(deployment_id)
     return (int(match.group(1)), match.group(2)) if match else None
 
 

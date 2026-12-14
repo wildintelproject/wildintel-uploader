@@ -10,6 +10,7 @@ from typing import Optional
 from pydantic import BaseModel, Field
 
 from wildintel_uploader.shared.camtrap import DeploymentFields
+from wildintel_uploader.shared.revision_names import COLLECTION_PATTERN, DEPLOYMENT_PATTERN
 
 
 class TrapperCredentials(BaseModel):
@@ -89,8 +90,8 @@ class UploadDeploymentRequest(TrapperCredentials):
     """
 
     research_project_id: str = Field(min_length=1)
-    collection: str = Field(pattern=r"^R\d{4}(_.+)?$")
-    deployment_id: str = Field(pattern=r"^R\d{4}-.+$")
+    collection: str = Field(pattern=COLLECTION_PATTERN)
+    deployment_id: str = Field(pattern=DEPLOYMENT_PATTERN)
     # "upload" sends it; "dry_run" says what that would do and changes nothing; "generate" only writes the
     # files (the zips, the yamls and the collection's deployments csv) and leaves them.
     mode: Literal["upload", "dry_run", "generate"] = "upload"
@@ -115,7 +116,7 @@ class AccessCheckRequest(TrapperCredentials):
     """
 
     research_project_id: str = Field(min_length=1)
-    collection: Optional[str] = Field(default=None, pattern=r"^R\d{4}(_.+)?$")
+    collection: Optional[str] = Field(default=None, pattern=COLLECTION_PATTERN)
     # The deployments whose locations are looked for in Trapper.
     deployment_ids: list[str] = Field(default_factory=list)
     classification_project_pk: Optional[int] = None

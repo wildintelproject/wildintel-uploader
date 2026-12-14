@@ -237,7 +237,8 @@ def test_no_file_reaches_for_a_private_name_of_another_module(path: Path):
 # the adapters and the entry points.
 SHARED_KERNEL = {"wildintel_uploader.shared", "wildintel_uploader.shared.ids", "wildintel_uploader.shared.identity", "wildintel_uploader.shared.audit",
                  "wildintel_uploader.shared.errors", "wildintel_uploader.shared.deployment_record", "wildintel_uploader.shared.three_way",
-                 "wildintel_uploader.shared.timezones", "wildintel_uploader.shared.revision_statistics", "wildintel_uploader.shared.camtrap_ranges"}
+                 "wildintel_uploader.shared.timezones", "wildintel_uploader.shared.revision_statistics", "wildintel_uploader.shared.revision_names",
+                 "wildintel_uploader.shared.camtrap_ranges"}
 
 
 @pytest.mark.parametrize("path", _files("domain") + _files("application"), ids=lambda p: str(p.relative_to(SRC / "modules")))
@@ -343,3 +344,11 @@ def test_the_ranges_of_a_place_and_of_the_angles_of_a_camera_are_said_once():
     literal = re.compile(r"(ge|le)=(-90|90|-180|180|360)\b|\(-90, 90\)|\(-180, 180\)|\(0, 360\)")
     again = [str(p.relative_to(SRC)) for p in SRC.rglob("*.py") if p.name != "camtrap_ranges.py" and literal.search(p.read_text(encoding="utf-8"))]
     assert not again, f"{again} write a range again: take it from wildintel_uploader.shared.camtrap_ranges"
+
+
+def test_the_pattern_of_a_revision_is_said_once():
+    """What a revision, a collection and a deployment id look like (R0033, R0033_extra, R0033-DONA_01) is in shared.revision_names: no other file of the
+    app writes it again, so the rule changes in one place."""
+    literal = re.compile(r"R\\d\{4\}|R\[0-9\]\{4\}|R\(\\d\{4\}\)")
+    again = [str(p.relative_to(SRC)) for p in SRC.rglob("*.py") if p.name != "revision_names.py" and literal.search(p.read_text(encoding="utf-8"))]
+    assert not again, f"{again} write the pattern of a revision: take it from wildintel_uploader.shared.revision_names"

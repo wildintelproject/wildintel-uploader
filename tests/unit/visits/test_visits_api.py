@@ -241,8 +241,8 @@ def test_what_a_visit_has_of_a_deployment_is_read_too(tmp_path: Path):
     text = (
         "location_id,session,date,time,actions,trappers,status,card_batteries_ok,num_photos,sd,date_time_ok,camera_id,comments,longitude,latitude,"
         "camera_model,camera_interval,camera_height,camera_tilt,camera_heading,detection_distance,timestamp_issues,bait_use,feature_type,habitat,deployment_groups,tags\n"
-        "DONA_01,1,2026-09-01,08:00,Installation,Ana,OK,,,A12,Yes,P800,,-6.4,37.1,,,,,,,,,,,,\n"   # R0001, so that R0002 has the revision before it
-        "DONA_01,2,2026-10-02,08:14,Revision,Ana,OK,SinPilas,1620,A13,Yes,P800,pilas cambiadas,-6.4,37.1,"
+        "DONA_01,R0001,2026-09-01,08:00,Installation,Ana,OK,,,A12,Yes,P800,,-6.4,37.1,,,,,,,,,,,,\n"   # R0001, so that R0002 has the revision before it
+        "DONA_01,R0002,2026-10-02,08:14,Revision,Ana,OK,SinPilas,1620,A13,Yes,P800,pilas cambiadas,-6.4,37.1,"
         "Reconyx-PC800,120,1.2,-90,45,9.5,no,yes,trailHiking,forest,north,forest edge|oak\n"
     )
     visit = _import(tmp_path, text, given_up="2000-01-01").json()["visits"][1]
@@ -261,8 +261,8 @@ def test_the_dates_may_be_written_day_first(tmp_path: Path):
 
 EPICOLLECT = (
     "ec5_uuid,created_at,1_Responsable,2_Collection,3_Date,4_Location,5_Camera,6_Action,7_Status_of_the_came,8_Card_Batteries,9_Number_of_pictures,10_SD,11_Date_and_hour,12_Observation,lat_13_Coordenates,long_13_Coordenates,14_Hour\n"
-    "a1,2026-09-04T10:16:31.000Z,Ana,1,04/09/2026,DONA_01,5,Installation,OK,OK,,A13,Yes,all well,37.2,-6.5,12:16\n"
-    "a2,2026-09-04T11:00:00.000Z,Ana,1,04/09/2026,DONA_02,7,Installation,,,,B2,Yes,,,,\n"
+    "a1,2026-09-04T10:16:31.000Z,Ana,R0001,04/09/2026,DONA_01,5,Installation,OK,OK,,A13,Yes,all well,37.2,-6.5,12:16\n"
+    "a2,2026-09-04T11:00:00.000Z,Ana,R0001,04/09/2026,DONA_02,7,Installation,,,,B2,Yes,,,,\n"
 )
 
 

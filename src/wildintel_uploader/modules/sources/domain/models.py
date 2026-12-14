@@ -6,6 +6,8 @@ import re
 from datetime import date, datetime, time
 from typing import Any
 
+from wildintel_uploader.shared.revision_names import revision_named
+
 # The kinds of place a deployment is at, as Camtrap DP names them (featureType).
 FEATURE_TYPES = frozenset({"roadPaved", "roadDirt", "trailHiking", "trailGame", "roadUnderpass", "roadOverpass", "roadBridge", "culvert", "burrow",
                            "nestSite", "carcass", "waterSource", "fruitingTree"})
@@ -128,6 +130,23 @@ def cell_text(value: Any) -> str | None:
     if value is None or isinstance(value, (dict, list)):
         return None
     return str(value).strip() or None
+
+
+def revision_of_answer(text: str) -> str:
+    """The revision an answer says. The form asks for the collection as a number; the file of visits asks for ``R`` and four digits.
+
+    Args:
+        text: The answer.
+
+    Returns:
+        ``R`` and four digits when the answer is a whole number from 0 to 9999; any other answer as it is, for the file of visits to refuse.
+
+    Examples:
+        >>> revision_of_answer("13"), revision_of_answer("13.0"), revision_of_answer("R0013"), revision_of_answer("trip 3"), revision_of_answer("10000")
+        ('R0013', 'R0013', 'R0013', 'trip 3', '10000')
+    """
+    number = _number(text)
+    return revision_named(number) if isinstance(number, int) and 0 <= number <= 9999 else text
 
 
 def _number(value: Any) -> float | int | None:
@@ -444,7 +463,7 @@ def visit_row(entry: dict, refs: dict[str, str]) -> dict[str, str]:
     if (text := cell_text(raw.get("location_id"))) is not None:
         row["location_id"] = text
     if (text := cell_text(raw.get("session"))) is not None:
-        row["session"] = text
+        row["session"] = revision_of_answer(text)
     if (day := _day(raw.get("date"))) is not None:
         row["date"] = day.isoformat()
     if (clock := _clock(raw.get("time"))) is not None:

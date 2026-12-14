@@ -18,7 +18,7 @@
           "collection": {
             "anyOf": [
               {
-                "pattern": "^R\\d{4}(_.+)?$",
+                "pattern": "^R[0-9]{4}(_.+)?$",
                 "type": "string"
               },
               {
@@ -10701,12 +10701,12 @@
         "description": "One deployment kept in the collections folder, to look at or to repair.\n\nAttributes:\n    research_project_id: The research project.\n    collection: The collection.\n    deployment_id: The id of the deployment.\n\nExample::\n\n    {\"research_project_id\": \"DONA\", \"collection\": \"R0003\", \"deployment_id\": \"R0003-DONA_01\"}",
         "properties": {
           "collection": {
-            "pattern": "^R\\d{4}(_.+)?$",
+            "pattern": "^R[0-9]{4}(_.+)?$",
             "title": "Collection",
             "type": "string"
           },
           "deployment_id": {
-            "pattern": "^R\\d{4}-.+$",
+            "pattern": "^R[0-9]{4}-.+$",
             "title": "Deployment Id",
             "type": "string"
           },
@@ -14056,7 +14056,7 @@
         "description": "A revision (a collection) kept in the collections folder, to compare its deployments with the previous revisions of their locations.\n\nAttributes:\n    research_project_id: The research project.\n    collection: The collection: R + four digits, maybe with a suffix after an underscore.\n\nExample::\n\n    {\"research_project_id\": \"DONA\", \"collection\": \"R0003\"}",
         "properties": {
           "collection": {
-            "pattern": "^R\\d{4}(_.+)?$",
+            "pattern": "^R[0-9]{4}(_.+)?$",
             "title": "Collection",
             "type": "string"
           },
@@ -16787,7 +16787,7 @@
             "title": "Classification Project Pk"
           },
           "collection": {
-            "pattern": "^R\\d{4}(_.+)?$",
+            "pattern": "^R[0-9]{4}(_.+)?$",
             "title": "Collection",
             "type": "string"
           },
@@ -16797,7 +16797,7 @@
             "type": "boolean"
           },
           "deployment_id": {
-            "pattern": "^R\\d{4}-.+$",
+            "pattern": "^R[0-9]{4}-.+$",
             "title": "Deployment Id",
             "type": "string"
           },

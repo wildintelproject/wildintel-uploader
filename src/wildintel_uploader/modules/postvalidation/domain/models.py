@@ -10,12 +10,13 @@ from typing import TypedDict
 
 from wildintel_uploader.modules.fileinfo.domain.models import DEFAULT_CAMERA_LEVELS
 from wildintel_uploader.shared.errors import StatisticsError
+from wildintel_uploader.shared.revision_names import COLLECTION_RE, REVISION, STARTS_THE_DEPLOYMENT_RE
 
 DEFAULT_TOLERANCE_HOURS = 1.0
 
 # wildintel-tools' own naming rules (see its check_collections): a deployment is "R0033-DONA_01[_suffix]" and lives in a collection "R0033[_suffix]".
-DEPLOYMENT_ID_RE = re.compile(r"^R[0-9]{4}-([0-9A-Za-z_-]+)(_.+)?$")
-COLLECTION_NAME_RE = re.compile(r"^R[0-9]{4}(_.+)?$")
+DEPLOYMENT_ID_RE = re.compile(f"^{REVISION}-([0-9A-Za-z_-]+)(_.+)?$")   # the id the wildintel-tools rule asks: the revision, then the location (and a suffix)
+COLLECTION_NAME_RE = COLLECTION_RE
 
 
 class PostvalidationError(StatisticsError):
@@ -192,7 +193,7 @@ def collection_of(deployment_id: str) -> str | None:
         >>> collection_of("R0033-DONA_01"), collection_of("DONA_01")
         ('R0033', None)
     """
-    match = re.match(r"^(R[0-9]{4})-", deployment_id)
+    match = STARTS_THE_DEPLOYMENT_RE.match(deployment_id)
     return match.group(1) if match else None
 
 

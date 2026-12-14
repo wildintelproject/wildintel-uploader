@@ -16,13 +16,12 @@ from datetime import datetime
 from wildintel_uploader.modules.deployments.domain.models import DeploymentImportError
 from wildintel_uploader.modules.deployments.domain.naming import DEPLOYMENT_METADATA_FILE, IMAGES_FILE
 from wildintel_uploader.modules.deployments.domain.seal import SEAL_FILE
-from wildintel_uploader.modules.deployments.domain.shapes import Inspection, InspectionStatus, SealCheck
+from wildintel_uploader.modules.deployments.domain.shapes import FileStatus, Inspection, InspectionStatus, SealCheck
 from wildintel_uploader.modules.preprocessing.domain import models as pre
 from wildintel_uploader.shared import timezones
+from wildintel_uploader.shared.revision_names import COLLECTION_RE, DEPLOYMENT_RE
 
 METADATA_FILES = (DEPLOYMENT_METADATA_FILE, IMAGES_FILE, pre.PREPROCESSING_LOG_FILE, SEAL_FILE)
-_COLLECTION = re.compile(r"^R\d{4}(_.+)?$")
-_DEPLOYMENT = re.compile(r"^R\d{4}-.+$")
 STATUS: dict[str, InspectionStatus] = {"valid": "valid", "broken": "broken", "none": "unsealed"}
 
 
@@ -48,7 +47,7 @@ def is_collection(name: str) -> bool:
         >>> is_collection("R0003"), is_collection("DONA_01")
         (True, False)
     """
-    return bool(_COLLECTION.match(name))
+    return bool(COLLECTION_RE.match(name))
 
 
 def is_deployment(name: str) -> bool:
@@ -64,7 +63,7 @@ def is_deployment(name: str) -> bool:
         >>> is_deployment("R0003-DONA_01"), is_deployment("R0003")
         (True, False)
     """
-    return bool(_DEPLOYMENT.match(name))
+    return bool(DEPLOYMENT_RE.match(name))
 
 
 def check_names(collection: str, deployment_id: str | None = None) -> None:
@@ -112,7 +111,7 @@ def zone(name: str):
         raise DeploymentImportError(str(exc)) from exc
 
 
-def inspection(deployment_id: str, files: dict[str, str], images: int, log: str, synced: bool, seal: SealCheck | None) -> Inspection:
+def inspection(deployment_id: str, files: dict[str, FileStatus], images: int, log: str, synced: bool, seal: SealCheck | None) -> Inspection:
     """The state of a deployment kept in the collections folder: whether it is valid, and what is wrong with it.
 
     Valid is what its seal says — nothing else decides it.
