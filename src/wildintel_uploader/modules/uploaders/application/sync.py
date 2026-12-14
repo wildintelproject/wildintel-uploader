@@ -112,10 +112,11 @@ class TrapperSync:
         yield _say("Reading the deployments and collections from TRAPPER…")
         deployments = self._site.deployments(credentials, research_project["pk"])
         names = self.collection_names(credentials, classification_project_pk)
+        # a deployment is unassigned when no collection of the project claims it — also the ones left out of this sync
+        claimed: set[str] = {i for n in names for i, _ in rules.deployments_of(deployments, n)}
         if only is not None:
             wanted = {n.lower() for n in only}
             names = [n for n in names if n.lower() in wanted]
-        claimed: set[str] = set()
         failed: list[dict] = []
         downloaded: dict = {"images": 0, "bytes": 0, "deployments": {}, "failed": [], "not_held": {}}
         for number, name in enumerate(names, 1):
@@ -125,7 +126,6 @@ class TrapperSync:
                 self._folder.add_collection(project_id, name)
                 created["collections"].append(name)
             mine = rules.deployments_of(deployments, name)
-            claimed.update(i for i, _ in mine)   # not "unassigned" even if left out here
             if only_deployments is not None:
                 wanted_ids = {d.upper() for d in only_deployments}
                 mine = [(i, d) for i, d in mine if i in wanted_ids]

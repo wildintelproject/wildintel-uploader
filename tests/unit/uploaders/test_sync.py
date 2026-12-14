@@ -241,3 +241,15 @@ def test_the_download_is_asked_for_by_the_endpoint(tmp_path: Path):
         TestClient(app).post("/api/sync/collections", json={"research_project_pk": 2, "research_project_acronym": "DONA", "classification_project_pk": 10, "download_images": True})
 
     assert seen["download_images"] is True
+
+
+def test_the_deployments_of_the_collections_left_out_are_not_called_unassigned(tmp_path: Path):
+    with patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.TrapperSdk.resources", return_value=RESOURCES), \
+         patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.TrapperSdk.locations", return_value=LOCATIONS), \
+         patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.TrapperSdk.deployments", return_value=DEPLOYMENTS), \
+         patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.TrapperSdk.collection_names", return_value=["R0003", "R0009"]):
+        result = built.synced(built.trapper_sync(tmp_path).sync(CREDS, PROJECT, 10, ["R0009"]))
+
+    assert result["collections"] == ["R0009"]
+    assert not (tmp_path / "DONA" / "R0003").exists()
+    assert result["unassigned"] == []   # r0003-* belong to R0003, which is left out, not to nobody
