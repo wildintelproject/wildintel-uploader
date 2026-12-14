@@ -292,3 +292,35 @@ def test_the_use_cases_build_date_keep_and_refuse_reports_over_any_ports():
     assert reports.delete_older_than(30) == 0
     clock[0] = datetime(2026, 3, 1, tzinfo=timezone.utc)
     assert reports.delete_older_than(30) == 1 and kept.reports == {}
+
+
+# ── two saves at once ─────────────────────────────────────────────────────────
+
+def _keep_at_once(files, count: int) -> list[str]:
+    from concurrent.futures import ThreadPoolExecutor
+    from wildintel_uploader.modules.reports.infrastructure.report_files import ReportFiles  # noqa: F401
+    with ThreadPoolExecutor(count) as pool:
+        return list(pool.map(lambda n: files.keep({"n": n}, "validation", "DONA_01"), range(count)))
+
+
+def test_reports_kept_at_once_with_the_same_name_get_each_an_id_and_none_is_lost(tmp_path: Path):
+    from wildintel_uploader.modules.reports.infrastructure.report_files import ReportFiles
+    files = ReportFiles(lambda: tmp_path / "reports")
+    ids = _keep_at_once(files, 16)
+    assert len(set(ids)) == 16
+    assert sorted(files.read(i)["n"] for i in ids) == list(range(16))
+    assert all(files.read(i)["id"] == i for i in ids)
+    assert [p.name for p in (tmp_path / "reports").iterdir() if not p.name.endswith(".json")] == []   # no temporary left
+
+
+def test_reports_are_kept_the_same_where_the_folder_has_no_hard_links(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    import os
+    from wildintel_uploader.modules.reports.infrastructure.report_files import ReportFiles
+
+    def no_links(*_args, **_kwargs):
+        raise PermissionError("no hard links here")
+
+    monkeypatch.setattr(os, "link", no_links)
+    files = ReportFiles(lambda: tmp_path / "reports")
+    ids = _keep_at_once(files, 8)
+    assert len(set(ids)) == 8 and sorted(files.read(i)["n"] for i in ids) == list(range(8))

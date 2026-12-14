@@ -17,6 +17,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A timezone is read by its name in the shared kernel** (#322): `deployments` no longer asks `preprocessing` for it, nor catches its error.
 
 ### Fixed
+- **Two reports saved at once no longer choose the same id** (#341): each is written to a temporary file of its own and published under a name nobody has, so both are kept whole.
 - **The probe for a free port no longer answers a busy one on Windows** (#339): `SO_REUSEADDR` let it bind a port where another process listens. And the catalog takes the names of its record files from the shared storage, not repeated.
 - **`RepairError` is no kind of problem of the web API** (#334): it never leaves the deployments (it comes out as `DeploymentsFailed` or `DeploymentMissing`), so `repair-refused` could never be answered.
 - **`wucli package build` names the macOS `.dmg` by the architecture it was built on** (#332), `arm64` or `x86_64`, not always `arm64`.
