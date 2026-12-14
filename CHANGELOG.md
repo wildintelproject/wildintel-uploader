@@ -17,6 +17,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   deployment in two, and the images imported were no longer those of the deployment the visits said.
 
 ### Changed
+- **The statistics of the times of a deployment are in the shared kernel** (#324): `deployments` no longer leans on the domain of `postvalidation` for them; `PostvalidationError` is a `StatisticsError` of the kernel.
 - **Backup and restore is the section *Backup* of the settings** (#312), and no longer one of the utilities. After a restoration the settings are read again, so
   that *Save* does not write the old ones over what was restored.
 
