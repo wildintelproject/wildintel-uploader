@@ -1,0 +1,72 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Review of the pull requests by CodeRabbit. What it says is a hypothesis to check (reproduce it with a test), not an
+# order: see .github/copilot-instructions.md for what to know about this repo.
+language: "en-US"
+tone_instructions: "Direct and concrete. Say what fails and with which input; skip praise and style nits."
+
+knowledge_base:
+  code_guidelines:
+    filePatterns:           # what to know about this repo, written once for Copilot and CodeRabbit
+      - ".github/copilot-instructions.md"
+
+reviews:
+  profile: "chill"          # fewer, more relevant comments
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  auto_review:
+    enabled: true
+    drafts: false           # a draft is not reviewed: mark it ready when the local checks are done
+    base_branches:
+      - "development"
+  path_filters:
+    - "!uv.lock"
+    - "!site/**"
+    - "!**/*.lock"
+    - "!frontend/package-lock.json"
+    - "!frontend/dist/**"
+    - "!frontend/openapi.json"
+    - "!frontend/src/api.generated.ts"
+    - "!source-*.txt"
+    - "!tools/screenshots/**"
+    - "!examples/**"
+  path_instructions:
+    - path: "src/wildintel_uploader/modules/**/domain/**/*.py"
+      instructions: |
+        The domain is pure: it must not import from `infrastructure`, from another module's internals, or from
+        FastAPI, SQLModel, httpx or the file system. It talks to the outside through the ports (`ports.py`). Rules
+        that more than one module needs live in `shared`, said once (`camtrap_ranges.py`, `revision_names.py`):
+        flag a copy of one.
+    - path: "src/wildintel_uploader/modules/**/infrastructure/**/*.py"
+      instructions: |
+        Adapters of the ports. Look for: a file written in place instead of a temporary file moved when whole; a
+        read-modify-write of a JSON store without the lock of `shared.storage`; a date or time read or written
+        without its timezone; a path built by joining a name that comes from a user, a CSV or Epicollect.
+    - path: "src/wildintel_uploader/modules/**/application/**/*.py"
+      instructions: "Use cases. They orchestrate ports and the domain; business rules belong in the domain."
+    - path: "src/wildintel_uploader/**/*.py"
+      instructions: |
+        EXIF is read only with ExifTool, never with Pillow (#227). Date and time of a camera is wall-clock time
+        of the site's timezone: check what a change does at a DST change and with a naive datetime. Tokens and
+        passwords of Trapper or Epicollect must not reach a log, a report or an error message. Public functions
+        have a Google-style docstring (Args/Returns/Raises/Examples).
+    - path: "src/wildintel_uploader/entrypoints/**/*.py"
+      instructions: |
+        The CLI (typer) and the API (FastAPI) only translate: parse input, call a use case, show the result. A rule
+        here belongs in a module. A change in an API schema needs `frontend/openapi.json` and
+        `frontend/src/api.generated.ts` regenerated (CI checks it).
+    - path: "frontend/src/**/*.{ts,tsx}"
+      instructions: |
+        Types come from `api.generated.ts`: do not retype what the API already declares. UI conventions: dates with
+        their timezone, Back on the left and the primary action on the right, a locked step shows a review.
+    - path: "tests/**/*.py"
+      instructions: |
+        Unit tests need no network and no Trapper server. Ask for a test that fails without the change. Tests that
+        read EXIF need ExifTool installed.
+    - path: "docs/**/*.md"
+      instructions: |
+        The docs build with `mkdocs build --strict`, so a broken link or anchor fails it. A feature the user sees
+        belongs in the user manual (web and CLI) as well as in the changelog.
+    - path: "CHANGELOG.md"
+      instructions: "A change that a user can see needs an entry under \"Upcoming release\"."
