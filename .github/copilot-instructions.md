@@ -12,7 +12,7 @@ This repository is `wildintel-uploader` (Camtrap Flow): a web app (FastAPI + Rea
   `camtrap_ranges.py` and `revision_names.py`).
 - **Entrypoints only translate.** `entrypoints/cli` and `entrypoints/api` parse input, call a use case and show the
   result. The wiring is in `entrypoints/wiring` (dishka).
-- **EXIF is read only with ExifTool**, never with Pillow (#227).
+- **EXIF is read with ExifTool** (#227). Pillow is allowed only as a fallback when ExifTool is not available or fails.
 - **Time is wall-clock time of a site.** A camera writes local time; the timezone of the site gives it meaning.
   Naive datetimes and daylight-saving changes are the usual source of bugs.
 - **There are no automatic CI checks on development on purpose.** CI runs by hand there (and on `main`). The checks

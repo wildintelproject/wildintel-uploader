@@ -47,7 +47,7 @@ reviews:
       instructions: "Use cases. They orchestrate ports and the domain; business rules belong in the domain."
     - path: "src/wildintel_uploader/**/*.py"
       instructions: |
-        EXIF is read only with ExifTool, never with Pillow (#227). Date and time of a camera is wall-clock time
+        EXIF is read with ExifTool (#227); Pillow is allowed only as a fallback when ExifTool is not available or fails. Date and time of a camera is wall-clock time
         of the site's timezone: check what a change does at a DST change and with a naive datetime. Tokens and
         passwords of Trapper or Epicollect must not reach a log, a report or an error message. Public functions
         have a Google-style docstring (Args/Returns/Raises/Examples).
@@ -66,7 +66,7 @@ reviews:
         read EXIF need ExifTool installed.
     - path: "docs/**/*.md"
       instructions: |
-        The docs build with `mkdocs build --strict`, so a broken link or anchor fails it. A feature the user sees
+        The docs build with `mkdocs build --strict`, so a broken link fails it (a broken anchor does not: MkDocs only reports it as info). A feature the user sees
         belongs in the user manual (web and CLI) as well as in the changelog.
     - path: "CHANGELOG.md"
       instructions: "A change that a user can see needs an entry under \"Upcoming release\"."
