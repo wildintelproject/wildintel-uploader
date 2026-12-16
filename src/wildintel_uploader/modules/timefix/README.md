@@ -38,6 +38,9 @@ For a segment that is not `ok`, an offset is suggested: the first segment to sta
 second after the one before ended. The period is the visits' — from the visit that left the camera to the next one at the same location that
 collected the card —, as the cameras' clock shows it.
 
+No offset is suggested when moving the whole segment would not put all of it in the period: the segment before it is still out of its own, there
+is not enough room after it, or only part of the segment seems wrong. `note` says which, and what to do (#316).
+
 ## The fixes
 
 The fixes are made to the **copy** of the card (the card itself is never touched), and no second copy is kept: a shift is undone by shifting

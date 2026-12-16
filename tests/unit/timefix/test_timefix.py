@@ -91,8 +91,49 @@ def test_segments_are_split_where_the_time_goes_backwards_and_checked_against_th
     t = [datetime(2026, 2, 21, 10), datetime(2026, 2, 22, 10), None, datetime(2020, 1, 1), datetime(2026, 2, 25)]
     found = rules.segments(["a", "b", "c", "d", "e"], t, PERIOD, timedelta(hours=0))
     assert [(s["first"], s["last"], s["count"], s["state"]) for s in found] == [("a", "b", 2, "ok"), ("d", "e", 2, "partly")]
-    assert found[1]["suggestion"]["why"] == "so that it goes on from where the one before ended"
+    assert found[1]["suggestion"] is None   # moving both would send the second years after the period (#316)
+    whole = rules.segments(["a", "b"], [datetime(2026, 2, 21, 10), datetime(2020, 1, 1)], PERIOD, timedelta(hours=0))
+    assert whole[1]["suggestion"]["why"] == "so that it goes on from where the one before ended" and whole[1]["note"] is None
     assert rules.run_of(["a", "b", "c"], "b", None) == (1, 2)
+
+
+def test_no_shift_is_suggested_that_leaves_images_outside_at_the_other_end():
+    # the clock began with day and month swapped and was put right with no jump back: only the first images are wrong (#316)
+    times = [datetime(2025, 5, 12), datetime(2025, 5, 13), datetime(2026, 3, 29)]
+    found = rules.segments(["a", "b", "c"], times, PERIOD, timedelta(hours=1))
+    assert len(found) == 1 and found[0]["state"] == "partly"
+    assert found[0]["suggestion"] is None
+    assert "would still leave 1 image(s) outside the period" in found[0]["note"]
+    # it already starts with the period and only its end is past it: no shift of 0 s, which would be refused
+    late = rules.segments(["a", "b"], [PERIOD[0], datetime(2026, 6, 1)], PERIOD, timedelta(hours=1))
+    assert late[0]["suggestion"] is None and late[0]["note"]
+    # longer than the period: no shift of all of it fits
+    long = rules.segments(["a", "b"], [datetime(2020, 1, 1), datetime(2020, 3, 1)], PERIOD, timedelta(hours=1))
+    assert long[0]["state"] == "outside" and long[0]["suggestion"] is None
+    absurd = rules.segments(["a", "b"], [datetime(1900, 1, 1), datetime(9999, 12, 31)], PERIOD, timedelta(hours=1))   # no overflow
+    assert absurd[0]["suggestion"] is None and absurd[0]["note"]
+
+
+def test_a_shift_is_still_suggested_when_the_whole_segment_fits_once_moved():
+    found = rules.segments(["a", "b"], [datetime(2026, 2, 10), datetime(2026, 2, 25)], PERIOD, timedelta(hours=1))
+    assert found[0]["state"] == "partly" and found[0]["suggestion"]["offset_seconds"] > 0 and found[0]["note"] is None
+
+
+def test_a_later_segment_says_why_it_gets_no_shift():
+    # the clock was reset twice: the second segment follows the first, which is not fixed yet
+    times = [datetime(2020, 1, 1), datetime(2019, 6, 1), datetime(2019, 6, 2)]
+    second = rules.segments(["a", "b", "c"], times, PERIOD, timedelta(hours=1))[1]
+    assert second["suggestion"] is None and "Fix that one first" in second["note"]
+    # the one before ends with the period
+    second = rules.segments(["a", "b"], [PERIOD[1], datetime(2020, 1, 1)], PERIOD, timedelta(0))[1]
+    assert second["suggestion"] is None and "does not fit" in second["note"]
+    # it starts inside the period after the one before, and would end past it
+    times = [PERIOD[0], PERIOD[1] - timedelta(days=2), datetime(2020, 1, 1), datetime(2020, 1, 4)]
+    second = rules.segments(["a", "b", "c", "d"], times, PERIOD, timedelta(0))[1]
+    assert second["suggestion"] is None and "does not fit" in second["note"]
+    absurd = rules.segments(["a", "b"], [datetime.max, datetime(2020, 1, 1)], PERIOD, timedelta(0))   # no overflow
+    assert absurd[1]["suggestion"] is None and absurd[1]["note"]
+
 
 
 def test_the_timeline_splits_where_the_time_goes_backwards(card):
@@ -164,6 +205,7 @@ def test_the_api_reads_the_timeline_with_the_visits_period_and_refuses_a_bad_run
 
     seen = client.post("/api/timefix/timeline", json=body).json()
     assert seen["outside"] == 2 and seen["period"]["end"] == "2026-03-30T08:15:00"
+    assert [s["note"] for s in seen["segments"]] == [None, None]
     assert client.post("/api/timefix/shift", json={**body, "first": "nope.jpg", "offset_seconds": 5}).status_code == 400
     assert client.post("/api/timefix/timeline", json={**body, "date": "2000-01-01"}).status_code == 400
     assert client.post("/api/timefix/timeline", json={"folder": str(card)}).json()["period"] is None

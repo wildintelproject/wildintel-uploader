@@ -70,7 +70,8 @@ def deployment_period(visits: list[dict], research_project_id: str, location_id:
 def segments(names: list[str], times: list[dt.datetime | None], period: Period | None, tolerance: dt.timedelta) -> list[dict]:
     """The runs of dated images whose time never goes backwards, in the camera's order — each taken with one setting of the clock —, how each fits
     the period, and the offset suggested for one that doesn't: the first to start when the deployment started, a later one to go on from where the
-    one before ended.
+    one before ended. No offset is suggested when moving the whole segment would not put all of it in the period (#316): the one before is still
+    out of its own, the segment does not fit after it, or only part of the segment seems wrong. ``note`` says which, and what to do.
 
     Args:
         names: The images, in the camera's order.
@@ -79,8 +80,8 @@ def segments(names: list[str], times: list[dt.datetime | None], period: Period |
         tolerance: How far out of the period an image may be and still be in it.
 
     Returns:
-        ``[{"first", "last", "first_index", "last_index", "first_time", "last_time", "count", "inside", "state", "suggestion"}, …]`` — ``state``
-        is ``"ok"``, ``"partly"`` or ``"outside"``; ``suggestion`` is ``{"offset_seconds", "why"}``, or None.
+        ``[{"first", "last", "first_index", "last_index", "first_time", "last_time", "count", "inside", "state", "suggestion", "note"}, …]`` — ``state``
+        is ``"ok"``, ``"partly"`` or ``"outside"``; ``suggestion`` is ``{"offset_seconds", "why"}``, or None; ``note`` says why none is, or None.
 
     Examples:
         >>> from datetime import datetime as d, timedelta
@@ -93,25 +94,45 @@ def segments(names: list[str], times: list[dt.datetime | None], period: Period |
     lo, hi = (period[0] - tolerance, period[1] + tolerance) if period else (None, None)
     out: list[dict] = []
     previous = None
+    moments: list[list[dt.datetime]] = []   # the times of the images of each segment
     for index, (name, when) in enumerate(zip(names, times)):
         if when is None:
             continue
         if previous is None or when < previous:
             out.append({"first_index": index, "first": name, "first_time": when, "count": 0, "inside": 0})
+            moments.append([])
+        moments[-1].append(when)
         segment = out[-1]
         segment.update(last_index=index, last=name, last_time=when)
         segment["count"] += 1
         segment["inside"] += int(lo is None or hi is None or lo <= when <= hi)
         previous = when
     for i, segment in enumerate(out):
-        suggestion = None
-        if period and segment["inside"] < segment["count"]:
+        suggestion, note = None, None
+        if period and lo is not None and hi is not None and segment["inside"] < segment["count"]:
             if i == 0:
                 target, why = period[0], "so that it starts when the deployment started"
             else:
-                target, why = out[i - 1]["last_time"] + dt.timedelta(seconds=1), "so that it goes on from where the one before ended"
-            suggestion = {"offset_seconds": int((target - segment["first_time"]).total_seconds()), "why": why}
-        segment["suggestion"] = suggestion
+                end = min(out[i - 1]["last_time"], dt.datetime.max - dt.timedelta(seconds=1))   # an absurd date must not overflow
+                target, why = end + dt.timedelta(seconds=1), "so that it goes on from where the one before ended"
+            apart, second = target - segment["first_time"], dt.timedelta(seconds=1)
+            # whole seconds towards zero, with no float: one rounded up could end past the last date there is
+            offset = (abs(apart) // second) * (second if apart >= dt.timedelta(0) else -second)
+            start = segment["first_time"] + offset
+            # differences, not shifted dates: an absurd date of an image must not overflow
+            left = sum(1 for t in moments[i] if not lo - start <= t - segment["first_time"] <= hi - start)
+            if not left:
+                suggestion = {"offset_seconds": int(offset.total_seconds()), "why": why}
+            elif i and out[i - 1]["inside"] < out[i - 1]["count"]:
+                note = ("No shift is suggested yet: it would follow the segment before, which is not in the period. Fix that one first, or "
+                        "shift this one by hand in the next step.")
+            elif i:
+                note = ("No shift is suggested: the segment does not fit in what is left of the period after the segment before. If the clock "
+                        "was wrong, shift these dates, or the part of them that is wrong, by hand in the next step.")
+            else:
+                note = (f"No shift is suggested: moving all of it would still leave {left} image(s) outside the period. If only part of these "
+                        "images has a wrong date, shift that part by hand in the next step.")
+        segment["suggestion"], segment["note"] = suggestion, note
         segment["state"] = "ok" if segment["inside"] == segment["count"] else ("outside" if segment["inside"] == 0 else "partly")
     for segment in out:
         segment["first_time"], segment["last_time"] = segment["first_time"].isoformat(), segment["last_time"].isoformat()

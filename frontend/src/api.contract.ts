@@ -5,7 +5,7 @@
  */
 import type { components } from './api.generated'
 import type {
-  AccessCheck, DeploymentCheckResult, FieldDeployment, GuessedDetails, LogEntry, ScanResult, SessionScan, SessionSummary, StoredVisit, UploadCollection, ValidationResult,
+  AccessCheck, DeploymentCheckResult, FieldDeployment, GuessedDetails, LogEntry, ScanResult, SessionScan, SessionSummary, StoredVisit, Timeline, UploadCollection, ValidationResult,
 } from './types'
 
 type Schemas = components['schemas']
@@ -34,6 +34,7 @@ export type Contract = AllTrue<{
   checkAccess: Answers<Schemas['Check'], AccessCheck>
   sessions: Answers<Schemas['ListSessionsItem'], SessionSummary>
   collections: Answers<Schemas['LocalCollection'], UploadCollection>
+  timefixTimeline: Answers<Schemas['TimelineAnswer'], Timeline>
   fieldDeployments: Answers<Schemas['DeploymentOfVisits'], FieldDeployment>
   // A visit is told with only the fields it has, so none is required here: what is checked is the type of every one that comes.
   closeWithoutImages: Answers<Schemas['CloseWithoutImagesAnswer'], Partial<StoredVisit>>
