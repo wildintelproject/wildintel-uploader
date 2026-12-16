@@ -154,6 +154,13 @@ class ReportsUseCases(ReportsService):
             raise ReportMissing(f"The report doesn't have the image '{path}'.")
         return self._images.small(Path(report["source_dir"]), path, LARGE if large else THUMBNAIL)
 
+    def image_folder(self, report_id: str, path: str) -> Path:
+        """See ReportsService.image_folder."""
+        report = self.read(report_id)
+        if not rules.lists(report, path):
+            raise ReportMissing(f"The report doesn't have the image '{path}'.")
+        return self._images.folder_of(Path(report["source_dir"]), path)
+
     def delete(self, report_id: str) -> None:
         """See ReportsService.delete."""
         self.read(report_id)

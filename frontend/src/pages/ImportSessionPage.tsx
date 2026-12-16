@@ -1,4 +1,5 @@
 import { inTheApp } from '../researchProjects'
+import TimeFixPage from './TimeFixPage'
 import TimezoneCombobox from '../components/TimezoneCombobox'
 import DeploymentResults from '../components/DeploymentResults'
 import SessionResults from '../components/SessionResults'
@@ -231,6 +232,8 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   const [checkProgress, setCheckProgress] = useState<ImageCheckProgress | null>(null)
   const [checks, setChecks] = useState<Record<string, Outcome<DeploymentCheckResult>>>({})
   const [checking, setChecking] = useState(false)
+  // The folder whose dates are being checked and fixed, from a failing check: the import stays as it is behind, to come back to (#308).
+  const [fixingDates, setFixingDates] = useState<string | null>(null)
   const [runs, setRuns] = useState<Record<string, ImportRun>>({})
   const [importing, setImporting] = useState(false)
   // The deployments prepared — before they are saved —, whether they are being prepared, and whether their results were looked at.
@@ -972,7 +975,9 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   const listOf = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`)
   const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
   const deploymentsCount = plural(chosen.length, 'deployment', 'deployments')
-  const imagesTotal = chosen.reduce((n, d) => n + d.image_count, 0)
+  /** The images of a deployment: as its last check counted them — some may have been removed while fixing its dates —, else as the scan did. */
+  const imagesOf = (d: { name: string; image_count: number }) => checks[d.name]?.result?.checked_count ?? d.image_count
+  const imagesTotal = chosen.reduce((n, d) => n + imagesOf(d), 0)
   const revisionName = revisionValid ? `R${String(revisionNumber).padStart(4, '0')}` : ''
   /** What has been settled so far, as chips that fill in with each step: the research project, the visits with their range, the photos and the cards, and — once the
    * dates and details are set — the revision, the deployments and the dates they cover. */
@@ -1022,11 +1027,21 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
     setRequiredDeploymentChecks((prev) => { const next = new Set(prev); if (strictness === 'must') next.add(check); else next.delete(check); return next })
   }
 
+  const fixed = chosen.find((d) => d.name === fixingDates)
+
   return (
-    <div className={PAGE_CLASS}>
-      <PageHeader icon={MENU_ICONS.deployment} title={title}
-        description="Imports a folder of images — one subfolder each — into their collection. The images are validated and processed before they are stored."
-        parent="Menu" onParent={onBack} />
+    <>
+    {fixed && (
+      <TimeFixPage initial={{ folder: fixed.path, researchProjectId: projectId, visit: visitOf(fixed.name)?.visit }} onBack={() => { setFixingDates(null); void handleCheck() }}   // what was fixed there is checked again
+                   onOpenSettings={onOpenSettings} settingsOpen={settingsOpen} parent={title} />
+    )}
+    <div className={fixed ? 'hidden' : PAGE_CLASS}>
+      {/* not while hidden: its path in the header would not come back with it */}
+      {!fixed && (
+        <PageHeader icon={MENU_ICONS.deployment} title={title}
+          description="Imports a folder of images — one subfolder each — into their collection. The images are validated and processed before they are stored."
+          parent="Menu" onParent={onBack} />
+      )}
 
       {/* Step indicator */}
       <div className="flex items-start mb-10">
@@ -1889,10 +1904,14 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
                 deployments={chosen.filter((d) => checks[d.name]).map((d) => {
                   const outcome = checks[d.name]
                   return {
-                    name: fieldsOf(d.name).deployment_id, images: d.image_count, error: outcome.error,
+                    name: fieldsOf(d.name).deployment_id, images: imagesOf(d), error: outcome.error,
                     failed: runnableDeploymentChecks.filter((c) => deploymentCheckPassed(c, outcome.result ?? null) === false).map((c) => DEPLOYMENT_CHECK_DISPLAY[c].label),
                     reportId: outcome.result?.report_id ?? null,
                     detail: outcome.result && !outcome.result.report_id ? <DeploymentCheckReport result={outcome.result} toleranceHours={toleranceHours} /> : undefined,
+                    action: deploymentCheckPassed('time_range', outcome.result ?? null) === false ? (
+                      <button type="button" className={btnOutline} aria-label={`Fix the dates and times of ${fieldsOf(d.name).deployment_id}`}
+                              onClick={() => setFixingDates(d.name)}>Fix the dates and times…</button>
+                    ) : undefined,
                   }
                 })}
                 banner={outcomeBannerOf(problems.length, blocking.length, requiredDeploymentChecks.size, plural(withProblems.length, 'deployment', 'deployments'))}
@@ -1987,7 +2006,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
               {progress('Deployments prepared', preparedCount, 'prepared')}
               <div className="mb-4">
                 <PreparationResults did={did.join(', ').replace(/, ([^,]*)$/, ' and $1')}
-                                    deployments={chosen.map((d) => ({ name: fieldsOf(d.name).deployment_id, images: d.image_count, run: prepared[d.name] }))} />
+                                    deployments={chosen.map((d) => ({ name: fieldsOf(d.name).deployment_id, images: imagesOf(d), run: prepared[d.name] }))} />
               </div>
               {!preparing && started && !reviewing && (
                 <div className="flex items-center justify-end gap-3">
@@ -2193,6 +2212,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
         )}
       </div>
     </div>
+    </>
   )
 }
 

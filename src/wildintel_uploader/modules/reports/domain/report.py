@@ -463,13 +463,13 @@ def lists(report: dict, relative: str) -> bool:
         relative: The image, by its path in the folder.
 
     Returns:
-        True when it has an entry for it.
+        True when it has an entry for it; never for what is said of the whole deployment.
 
     Examples:
         >>> lists({"source_dir": "x", "entries": [{"identifier": "a.jpg"}]}, "a.jpg"), lists({"source_dir": "x", "entries": []}, "../y")
         (True, False)
     """
-    return bool(report.get("source_dir")) and relative in {e["identifier"] for e in report["entries"]}
+    return bool(report.get("source_dir")) and relative != DEPLOYMENT and relative in {e["identifier"] for e in report["entries"]}
 
 
 def summary(report: dict) -> dict:

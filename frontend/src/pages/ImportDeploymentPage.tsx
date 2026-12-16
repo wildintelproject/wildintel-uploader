@@ -2805,8 +2805,11 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
       <TimeFixPage initial={{ folder: sourceDir, researchProjectId: selectedProjectId, visit: linkedVisit?.visit }} onBack={() => setFixingDates(false)} onOpenSettings={onOpenSettings} settingsOpen={settingsOpen} parent="Import the images" />
     )}
     <div className={fixingDates ? 'hidden' : PAGE_CLASS}>
-      <PageHeader icon={MENU_ICONS.deployment} title="Import the images" description="Organizes a folder of camera-trap images into its revision."
-        parent="Menu" onParent={onBack} />
+      {/* not while hidden: its path in the header would not come back with it */}
+      {!fixingDates && (
+        <PageHeader icon={MENU_ICONS.deployment} title="Import the images" description="Organizes a folder of camera-trap images into its revision."
+          parent="Menu" onParent={onBack} />
+      )}
 
       {queue && (
         // which deployment of the queue is being imported: big, with how far the queue has gone, and kept at the top while the page scrolls

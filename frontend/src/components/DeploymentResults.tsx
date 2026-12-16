@@ -19,6 +19,8 @@ export interface DeploymentResult {
   reportId?: string | null
   /** What to show of a deployment whose checks have no report. */
   detail?: ReactNode
+  /** What can be done about what failed, offered in its row. */
+  action?: ReactNode
 }
 
 /** The results of the postvalidation of a revision, deployment by deployment — laid out like the results of the checks of the folders:
@@ -118,6 +120,7 @@ export default function DeploymentResults({ deployments, banner, byCheck }: {
                           reportUrl={d.reportId ? api.reportUrl(d.reportId, 'csv') : null} reportLabel="Download deployment report"
                           emptyText="Every check passed.">
                 {!d.reportId && d.detail}
+                {d.action}
               </ResultRow>
             )
           })}

@@ -1,7 +1,8 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import CheckResultsTable from './CheckResultsTable'
+import { api } from '../api'
 import type { Report } from '../types'
 
 const report = {
@@ -23,6 +24,20 @@ const options = [{ value: 'corrupted', label: 'Corrupted images' }, { value: 'ex
 const mount = () => render(<CheckResultsTable report={report} options={options} enabled={new Set(['corrupted', 'exif'])} required={new Set<string>()} />)
 
 describe('CheckResultsTable', () => {
+  it('opens the folder of an image from its details, and says why when it cannot (#308)', async () => {
+    const open = vi.spyOn(api, 'openImageFolder').mockRejectedValueOnce(new Error('That folder does not exist.')).mockResolvedValue({ opened: '/card' })
+    mount()
+    await userEvent.click(screen.getByRole('button', { name: 'Show the failures of Required EXIF fields' }))
+    await userEvent.click(screen.getByRole('button', { name: 'View details of IMG_0001.JPG' }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Open its folder' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('That folder does not exist.')
+    await userEvent.click(screen.getByRole('button', { name: 'Open its folder' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(open).toHaveBeenLastCalledWith(report.id, 'IMG_0001.JPG')
+    open.mockRestore()
+  })
+
   it('lists the tests, and the chevron of one that failed opens its images — View details opens the panel of the image', async () => {
     mount()
     const table = screen.getByRole('table', { name: 'Tests' })

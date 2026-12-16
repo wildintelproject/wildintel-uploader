@@ -495,6 +495,8 @@ export const api = {
   /** An image a report lists, as a JPEG: a thumbnail, or one to look at closely. */
   reportImageUrl: (id: string, path: string, size: 'thumb' | 'large' = 'thumb') =>
     `/api/reports/${encodeURIComponent(id)}/image?path=${encodeURIComponent(path)}${size === 'large' ? '&size=large' : ''}`,
+  /** Opens, in the file explorer, the folder of an image a report lists. */
+  openImageFolder: (id: string, path: string) => post<{ opened: string }>(`/api/reports/${encodeURIComponent(id)}/open-folder?path=${encodeURIComponent(path)}`, {}),
   reportUrl: (id: string, format: 'json' | 'csv') => `/api/reports/${encodeURIComponent(id)}/download?format=${format}`,
 
   listSessions: () => req<SessionSummary[]>('/api/sessions'),

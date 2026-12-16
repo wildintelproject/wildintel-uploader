@@ -93,6 +93,21 @@ class ReportsService(ABC):
         """
 
     @abstractmethod
+    def image_folder(self, report_id: str, path: str) -> Path:
+        """The folder of an image a report names, to open it — only that of an image the report lists.
+
+        Args:
+            report_id: The report.
+            path: The image, by its path in the folder of the report.
+
+        Returns:
+            The folder the image is in.
+
+        Raises:
+            ReportMissing: The report does not list the image, or its folder is not there.
+        """
+
+    @abstractmethod
     def delete(self, report_id: str) -> None:
         """Removes a report.
 
@@ -272,6 +287,21 @@ class FolderImages(ABC):
 
         Returns:
             Their paths in it, in natural file-name order.
+        """
+
+    @abstractmethod
+    def folder_of(self, folder: Path, relative: str) -> Path:
+        """The folder an image of a folder is in — whether or not the image is still there.
+
+        Args:
+            folder: The folder.
+            relative: The image, by its path in it.
+
+        Returns:
+            The folder of the image.
+
+        Raises:
+            ReportMissing: It is outside the folder, or is not there.
         """
 
     @abstractmethod
