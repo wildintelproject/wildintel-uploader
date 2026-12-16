@@ -91,7 +91,7 @@ class Audit:
         """
         return bool(self.deleted_at)
 
-s
+
 # ── the people ──
 
 TRAPPER_STATUSES = ("active", "inactive", "archived")
