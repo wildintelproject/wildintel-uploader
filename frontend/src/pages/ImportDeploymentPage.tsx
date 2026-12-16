@@ -712,7 +712,7 @@ export const IMAGE_CHECK_OPTIONS: { value: ImageCheck; label: string }[] = [
 export const IMAGE_CHECK_DESCRIPTIONS: Record<ImageCheck, string> = {
   corrupted: 'Checks that every image opens and decodes completely',
   sequence: 'Checks that the shooting order matches the order of the file names',
-  structure: 'Checks that all the images are in one folder, with no subfolders',
+  structure: 'Checks that there are no subfolders other than the camera’s own (DCIM, 100MEDIA…)',
   camera: 'Checks that every image was taken by the same camera (model and id)',
   exif: 'Checks that every image has its capture date, camera model and camera id',
   duplicates: 'Checks for images with exactly the same content',
@@ -1539,7 +1539,7 @@ export function ValidationReport({ validation }: { validation: ValidationResult 
         <p className={validation.subdirectories.length ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}>
           {validation.subdirectories.length
             ? mark('warning', `Images are spread across ${validation.subdirectories.length} subfolder(s): ${validation.subdirectories.join(', ')}`)
-            : mark('success', 'All images are directly in this folder.')}
+            : mark('success', 'No subfolders other than the camera’s own.')}
         </p>
       )}
     </div>

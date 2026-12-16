@@ -1319,7 +1319,7 @@ class PhotoFolder(ABC):
 
     @abstractmethod
     def names(self, project: str, collection: str, deployment_id: str) -> list[str]:
-        """The names of the files in the folder of a deployment.
+        """The names of the files in the folder of a deployment and in its subfolders, each by its path from the folder, with ``/``.
 
         Args:
             project: The research project.

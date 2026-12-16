@@ -14564,7 +14564,7 @@
       },
       "TimelineImage": {
         "additionalProperties": false,
-        "description": "An image of the folder, in the camera's order.\n\nAttributes:\n    name: Its file name.\n    time: When it says it was taken, ISO 8601; None when it has no date.",
+        "description": "An image of the folder, in the camera's order.\n\nAttributes:\n    name: Its path from the folder (``101MEDIA/DSCF0001.JPG``).\n    time: When it says it was taken, ISO 8601; None when it has no date.",
         "properties": {
           "name": {
             "title": "Name",

@@ -59,6 +59,9 @@ class TimeFixService(ABC):
 
             timeline("/tmp/wildintel-sd/k3j9/DONA_01", VisitOfTheImages("DONA", "DONA_01", "2026-03-01", "10:00:00"))["problems"]
             ["The time goes backwards 1 time(s): the images make 2 segments."]
+
+        The images are those of the folder and of its subfolders, and each is named by its path from the folder (``101MEDIA/DSCF0001.JPG``):
+        two folders of a camera may hold the same file name.
         """
 
     @abstractmethod
@@ -81,7 +84,7 @@ class TimeFixService(ABC):
 
         Example::
 
-            shift(folder, visit, first="IMG_0010.JPG", last="IMG_0099.JPG", offset_seconds=3600, reason="The clock was an hour behind.")["ok"]
+            shift(folder, visit, first="100MEDIA/IMG_0010.JPG", last="100MEDIA/IMG_0099.JPG", offset_seconds=3600, reason="The clock was an hour behind.")["ok"]
             True
         """
 
@@ -92,7 +95,7 @@ class TimeFixService(ABC):
         Args:
             folder: The folder of the images.
             visit: The visit that left the camera, or None.
-            names: The images.
+            names: The images, by their path from the folder, as the timeline names them.
             reason: Why, for the record of the fix.
 
         Returns:
@@ -103,8 +106,8 @@ class TimeFixService(ABC):
 
         Example::
 
-            remove(folder, visit, ["IMG_0001.JPG"], reason="Taken at the factory date.")["images"][0]["name"]
-            "IMG_0002.JPG"
+            remove(folder, visit, ["100MEDIA/IMG_0001.JPG"], reason="Taken at the factory date.")["images"][0]["name"]
+            "100MEDIA/IMG_0002.JPG"
         """
 
 
@@ -146,13 +149,13 @@ class ImageFolder(ABC):
 
     @abstractmethod
     def images(self, folder: Path) -> list[Path]:
-        """The images of a folder.
+        """The images of a folder and of its subfolders.
 
         Args:
             folder: The folder.
 
         Returns:
-            The images, in the order the camera numbered them.
+            The images, in the order the camera numbered them: by their path from the folder.
         """
 
     @abstractmethod

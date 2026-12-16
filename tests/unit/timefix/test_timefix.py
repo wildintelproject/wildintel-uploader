@@ -2,6 +2,7 @@
 domain —, and through its use cases the timeline, a run of images shifted and images removed — every fix written down, and no second copy kept."""
 import json
 import shutil
+import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
@@ -16,7 +17,7 @@ from wildintel_uploader.entrypoints.wiring import build_timefix
 from wildintel_uploader.modules.timefix.domain import rules
 from wildintel_uploader.modules.timefix.domain.ports import TimeFixError, VisitOfTheImages
 from wildintel_uploader.modules.timefix.infrastructure.corrections import CORRECTIONS_FILE
-from wildintel_uploader.modules.timefix.infrastructure.images import shift_argument
+from wildintel_uploader.modules.timefix.infrastructure.images import FolderOfImages, shift_argument
 from wildintel_uploader.web.main import app
 
 needs_exiftool = pytest.mark.skipif(shutil.which("exiftool") is None, reason="ExifTool isn't installed")
@@ -269,3 +270,50 @@ def test_the_use_cases_shift_a_run_and_write_it_down_over_any_ports():
     with pytest.raises(TimeFixError, match="An offset of 0"):
         timefix.shift("/card", VISIT_OF, "b.jpg", None, 0)
     assert [i["name"] for i in timefix.remove("/card", None, ["c.jpg"])["images"]] == ["a.jpg", "b.jpg"]
+
+
+def test_the_images_of_the_cameras_folders_are_read_and_told_apart_by_their_path(tmp_path: Path):
+    folder = tmp_path / "card"   # two folders of a camera hold the same file name (#314)
+    _jpeg(folder / "101MEDIA" / "IMG_0001.JPG", "2026:02:22 10:00:00")
+    _jpeg(folder / "100MEDIA" / "IMG_0001.JPG", "2026:02:20 10:00:00")
+    timeline = _timefix().timeline(str(folder), VISIT_OF)
+    assert [i["name"] for i in timeline["images"]] == ["100MEDIA/IMG_0001.JPG", "101MEDIA/IMG_0001.JPG"]
+    after = _timefix().remove(str(folder), VISIT_OF, ["101MEDIA/IMG_0001.JPG"])
+    assert [i["name"] for i in after["images"]] == ["100MEDIA/IMG_0001.JPG"]
+    assert (folder / "100MEDIA" / "IMG_0001.JPG").exists() and not (folder / "101MEDIA" / "IMG_0001.JPG").exists()
+
+
+def test_a_folder_with_no_images_says_so(tmp_path: Path):
+    timeline = _timefix().timeline(str(tmp_path), VISIT_OF)
+    assert not timeline["ok"]
+    assert timeline["problems"] == ["There are no images in this folder or in its subfolders."]
+
+
+def test_the_images_removed_are_written_down_even_when_a_later_one_cannot_be(card):
+    timefix = _timefix()
+    delete = timefix._folders.delete
+
+    def fail_on_the_second(images):
+        if images[0].name == "IMG_0004.JPG":
+            raise PermissionError("read only")
+        delete(images)
+
+    timefix._folders.delete = fail_on_the_second
+    with pytest.raises(PermissionError):
+        timefix.remove(str(card), VISIT_OF, ["IMG_0003.JPG", "IMG_0004.JPG"])
+    (written,) = json.loads((card / CORRECTIONS_FILE).read_text(encoding="utf-8"))
+    assert written["names"] == ["IMG_0003.JPG"] and written["count"] == 1
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no such names, and a link there needs a privilege")
+def test_no_path_with_a_line_break_and_no_link_out_of_the_folder_is_taken(tmp_path: Path):
+    folder, outside = tmp_path / "card", tmp_path / "outside"
+    for directory in (folder / "100MEDIA", folder / "a\n-filename=x", outside):
+        directory.mkdir(parents=True)
+    _jpeg(folder / "100MEDIA" / "a.jpg", "2024:09:01 10:00:00")
+    _jpeg(folder / "a\n-filename=x" / "b.jpg", "2024:09:01 10:00:00")
+    _jpeg(outside / "c.jpg", "2024:09:01 10:00:00")
+    (folder / "100MEDIA" / "link.jpg").symlink_to(outside / "c.jpg")
+
+    assert FolderOfImages().images(folder) == [folder / "100MEDIA" / "a.jpg"]
+

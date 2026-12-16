@@ -48,13 +48,15 @@ class PhotosOnDisk(PhotoFolder):
 
     def names(self, project: str, collection: str, deployment_id: str) -> list[str]:
         """See PhotoFolder.names."""
-        return [p.name for p in self._folder(project, collection, deployment_id).iterdir() if p.is_file()]
+        folder = self._folder(project, collection, deployment_id)
+        return [p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()]
 
     def taken(self, project: str, collection: str, deployment_id: str) -> dict[str, str | None]:
         """See PhotoFolder.taken."""
         folder = self._folder(project, collection, deployment_id)
         try:
-            return {image["name"]: image.get("local_time") for image in json.loads((folder / IMAGES_FILE).read_text(encoding="utf-8")).get("images", [])}
+            # written with the separator of the computer that sealed it: told with "/", as names() tells them
+            return {image["name"].replace("\\", "/"): image.get("local_time") for image in json.loads((folder / IMAGES_FILE).read_text(encoding="utf-8")).get("images", [])}
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             return {}
 
@@ -64,7 +66,7 @@ class PhotosOnDisk(PhotoFolder):
 
         folder = self._folder(project, collection, deployment_id)
         path = (folder / name).resolve()
-        if path.parent != folder or not path.is_file():
+        if folder not in path.parents or not path.is_file():   # in a subfolder of the camera too (#314), never outside
             raise rules.no_photo(name)
         try:
             with Image.open(path) as img:

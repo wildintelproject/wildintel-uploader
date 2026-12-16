@@ -30,6 +30,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **An empty tags cell is no tags** (#320): a `None` or a NaN was read as the tag "None" or "nan".
 - **The command line logs the traceback of an unexpected error** (#318): a bug of the code (`KeyError`, `TypeError`…) was shown as a bare message; now it says it was unexpected and the traceback goes to the log.
 - **Check and fix dates no longer suggests a shift that leaves images outside the period** (#316): the segment says why — the one before it has to be fixed first, it does not fit after it, or only part of it seems wrong.
+- **The camera's own folders are no longer warned about** (#314): *Folder structure* takes `DCIM` and the folders a camera makes (`100MEDIA`, `100RECNX`…) as normal, and warns only about others.
+- **The images in subfolders are shown in the gallery of a deployment** (#314): only those directly in its folder were listed.
+- **Check and fix dates reads the images of the subfolders** (#314), as the import does, and names each by its path (`101MEDIA/DSCF0001.JPG`); a folder with no images says so instead of "every image has a date".
 - **A visit that was not made, in the middle of a deployment imported or with no images, can no longer be edited** (#309): made a real visit, it split the
   deployment in two, and the images imported were no longer those of the deployment the visits said.
 
