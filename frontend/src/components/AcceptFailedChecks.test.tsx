@@ -25,6 +25,7 @@ describe('accepting a failed check (#303)', () => {
     const comments = withAccepted({ comments: 'Fallen tree' }, ACCEPTED, '/card/a', [FAILURE]).comments
     expect(withoutAccepted(comments)).toBe('Fallen tree')
     expect(fillFromPreviousRevision(EMPTY_DEPLOYMENT_FIELDS, { ...EMPTY_DEPLOYMENT_FIELDS, comments }).comments).toBe('Fallen tree')
+    expect(withoutAccepted('Accepted although "late", the card was fine')).toBe('Accepted although "late", the card was fine')
     expect(withoutAccepted(withAccepted({ comments: null }, ACCEPTED, '/card/a', [FAILURE]).comments)).toBeNull()
   })
 })
