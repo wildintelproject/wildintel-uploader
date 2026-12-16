@@ -18,10 +18,17 @@ export function isAccepted(accepted: Acceptances, folder: string, failure: Failu
   return accepted[folder]?.[failure.check] !== undefined
 }
 
+const NOTE = 'Accepted although "'
+
+/** The comments without the notes of what was accepted: those are of the deployment they were written in, not of the next one there. */
+export function withoutAccepted(comments: string | null | undefined): string | null {
+  return comments?.split('\n').filter((line) => !line.startsWith(NOTE)).join('\n').trim() || null
+}
+
 /** A deployment with what was accepted of it written in its comments, after what the user wrote; itself when nothing was. */
 export function withAccepted<T extends { comments?: string | null }>(deployment: T, accepted: Acceptances, folder: string, failures: Failure[]): T {
   const lines = failures.filter((f) => isAccepted(accepted, folder, f))
-    .map((f) => `Accepted although "${f.label}" failed (${f.message}): ${accepted[folder]![f.check]}`)
+    .map((f) => `${NOTE}${f.label}" failed (${f.message}): ${accepted[folder]![f.check]}`)
   return lines.length === 0 ? deployment : { ...deployment, comments: [deployment.comments?.trim(), ...lines].filter(Boolean).join('\n') }
 }
 

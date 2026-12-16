@@ -1,5 +1,5 @@
 import { inTheApp, listWorking } from '../researchProjects'
-import AcceptFailedChecks, { isAccepted, withAccepted } from '../components/AcceptFailedChecks'
+import AcceptFailedChecks, { isAccepted, withAccepted, withoutAccepted } from '../components/AcceptFailedChecks'
 import type { Acceptances, Failure } from '../components/AcceptFailedChecks'
 import { OpenCell, TABLE, TableCard } from '../components/DashboardParts'
 import TimeLeftBar, { type BatchTiming } from '../components/TimeLeftBar'
@@ -1765,6 +1765,7 @@ export const FILLED_FROM_PREVIOUS = [
 export function fillFromPreviousRevision(current: DeploymentFields, previous: DeploymentFields): DeploymentFields {
   return {
     ...current, ...Object.fromEntries(FILLED_FROM_PREVIOUS.map((k) => [k, previous[k]])), tags: previous.tags ?? [],
+    comments: withoutAccepted(previous.comments),
     camera_model: current.camera_model || previous.camera_model, camera_id: current.camera_id || previous.camera_id,
   }
 }

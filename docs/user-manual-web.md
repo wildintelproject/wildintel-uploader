@@ -805,7 +805,7 @@ skipped; what a sequence is, what "similar" means and what it is compared to are
 
 When a check set to **Must pass** fails and what it found is right — the field work went that way —, it can be accepted for that deployment alone: under
 the results, *Failed checks that must pass* lists each one; say why and press **Accept with reason**. The import goes on, the check stays Must pass for
-the other deployments, and the reason is added to the comments of the deployment, with what had failed. Running the checks again asks for it
+the other deployments, and the reason is added to the comments of the deployment, with what had failed; that note is not copied to the next deployment of the location. Running the checks again asks for it
 again, and the acceptance is not kept if the import is left and resumed later. The checks of the images cannot be accepted this way.
 
 For a single deployment the results are laid out as those of the images' checks — the *Images* and *Checks* blocks and the table of results, by test or by image. If some images were taken outside the deployment's dates, a notice offers **Fix the dates and times**, which goes to [Check and fix dates and times](#check-and-fix-dates-and-times); fix them there and run the checks again.
