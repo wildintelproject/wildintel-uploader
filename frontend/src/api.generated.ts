@@ -8763,7 +8763,7 @@ export interface components {
          * @description An image of the folder, in the camera's order.
          *
          *     Attributes:
-         *         name: Its file name.
+         *         name: Its path from the folder (``101MEDIA/DSCF0001.JPG``).
          *         time: When it says it was taken, ISO 8601; None when it has no date.
          */
         TimelineImage: {

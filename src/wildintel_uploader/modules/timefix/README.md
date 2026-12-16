@@ -1,6 +1,6 @@
 # timefix — checking and fixing the dates and times of the images
 
-The times of the images of a folder, in the camera's order, against the period the visits give (from the visit that left the camera to the one
+The times of the images of a folder and of its subfolders (each named by its path from the folder), in the camera's order, against the period the visits give (from the visit that left the camera to the one
 that collected its card): the runs where the time never goes backwards, how each fits the period, and the offset suggested for one that doesn't.
 A run can be shifted by an offset, or images whose time can't be trusted taken out — every fix written down beside them.
 
@@ -17,7 +17,7 @@ what it takes, what it gives and what it refuses, with an example, in `domain/po
 
 ```python
 timeline = timefix.timeline(folder, VisitOfTheImages("DONA", "DONA_01", "2026-03-01", "10:00:00"))
-timefix.shift(folder, visit, first="IMG_0010.JPG", last="IMG_0099.JPG", offset_seconds=3600, reason="The clock was an hour behind.")
+timefix.shift(folder, visit, first="100MEDIA/IMG_0010.JPG", last="100MEDIA/IMG_0099.JPG", offset_seconds=3600, reason="The clock was an hour behind.")
 ```
 
 Each one gives the timeline as it is after it. The web app has `/api/timefix/…`.

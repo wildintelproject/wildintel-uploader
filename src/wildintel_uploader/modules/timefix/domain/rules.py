@@ -146,6 +146,8 @@ def timeline(folder: str, names: list[str], times: list[dt.datetime | None], per
     undated = [n for n, t in zip(names, times) if t is None]
     outside = sum(1 for t in times if t is not None and lo is not None and hi is not None and not lo <= t <= hi)
     problems = []
+    if not names:   # never "every image has a date" of a folder with none (#314)
+        problems.append("There are no images in this folder or in its subfolders.")
     if undated:
         problems.append(f"{len(undated)} image(s) have no date.")
     if len(found) > 1:

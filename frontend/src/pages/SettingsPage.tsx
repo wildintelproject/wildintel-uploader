@@ -686,7 +686,7 @@ function AllChecksButtons({ on, total, onAll }: { on: number; total: number; onA
 const IMAGE_CHECKS: { key: ImageCheck; label: string; hint: string }[] = [
   { key: 'corrupted', label: 'Corrupted images', hint: 'Files that fail to open and decode.' },
   { key: 'sequence', label: 'Shooting order vs. filename sequence', hint: 'A higher-numbered file dated earlier than a lower-numbered one — a clock reset, or cards mixed.' },
-  { key: 'structure', label: 'Folder structure (subdirectories)', hint: 'Images spread over subfolders instead of one flat folder.' },
+  { key: 'structure', label: 'Folder structure (subdirectories)', hint: 'Images in subfolders other than the camera’s own (DCIM, 100MEDIA…).' },
   { key: 'camera', label: 'Same camera on every image', hint: 'More than one camera among the images, told by the levels of fields of the gear: the serial number, else the make and the model, else the model.' },
   { key: 'exif', label: 'Required EXIF fields', hint: 'The capture date, and the fields the gear adds, on every image.' },
   { key: 'duplicates', label: 'Duplicate images', hint: 'Files with exactly the same content.' },
