@@ -12,6 +12,7 @@ from wildintel_uploader.modules.prevalidation.application.use_cases import Preva
 from wildintel_uploader.modules.prevalidation.domain.models import ImageOptions, PrevalidationError
 from wildintel_uploader.modules.prevalidation.domain import checks as validators
 from wildintel_uploader.modules.prevalidation.domain.checks.shooting_order import ShootingOrder
+from wildintel_uploader.modules.prevalidation.domain.checks.structure import Structure
 
 
 def _prevalidation(info) -> PrevalidationUseCases:
@@ -68,3 +69,12 @@ def test_the_app_puts_it_together():
     from wildintel_uploader.modules.prevalidation.domain.ports import PrevalidationService
     service = make_container(wiring.FileInfoProvider(), wiring.ValidationProvider()).get(PrevalidationService)
     assert [v.key for v in service.validators()] == [v.key for v in validators.VALIDATORS]
+
+
+def test_the_folders_a_camera_makes_are_not_a_problem_of_structure(tmp_path: Path):
+    folder = folder_with(tmp_path, "IMG_1.jpg")
+    for name in ("100MEDIA/IMG_2.jpg", "DCIM/101RECNX/IMG_3.jpg", "100MEDIA/old/IMG_4.jpg", "backup/IMG_5.jpg"):
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_bytes(b"x")
+    found = Structure().run(MediaFolder(folder, Info({}), pmap), ImageOptions())
+    assert [Path(f).as_posix() for f in found["subdirectories"]] == ["100MEDIA/old", "backup"]

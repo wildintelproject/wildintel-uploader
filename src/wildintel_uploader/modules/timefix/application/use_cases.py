@@ -13,6 +13,23 @@ from wildintel_uploader.modules.timefix.domain.ports import (
 logger = logging.getLogger(__name__)
 
 
+def _name(folder: Path, image: Path) -> str:
+    """What an image is called in the folder: its path from it, as two subfolders of a camera may hold the same file name.
+
+    Args:
+        folder: The folder.
+        image: An image in it, or in a subfolder.
+
+    Returns:
+        Its relative path, with ``/``.
+
+    Examples:
+        >>> _name(Path("/c"), Path("/c/101MEDIA/DSCF0001.JPG"))
+        '101MEDIA/DSCF0001.JPG'
+    """
+    return image.relative_to(folder).as_posix()
+
+
 class TimeFixUseCases(TimeFixService):
     """The fixes of the dates (TimeFixService), over their ports. No second copy of the card is kept: a shift is undone by shifting back.
 
@@ -67,7 +84,7 @@ class TimeFixUseCases(TimeFixService):
         """
         images = self._folders.images(folder)
         read = self._dates.dates(images)   # one run of ExifTool for all of them (#227)
-        return rules.timeline(str(folder), [p.name for p in images], [read.get(p) for p in images], period, self._tolerance.hours(),
+        return rules.timeline(str(folder), [_name(folder, p) for p in images], [read.get(p) for p in images], period, self._tolerance.hours(),
                               self._corrections.read(folder))
 
     def timeline(self, folder: str, visit: VisitOfTheImages | None = None) -> dict:
@@ -82,22 +99,23 @@ class TimeFixUseCases(TimeFixService):
         if not offset_seconds:
             raise TimeFixError("An offset of 0 changes nothing.")
         images = self._folders.images(path)
-        start, end = rules.run_of([p.name for p in images], first, last)
+        start, end = rules.run_of([_name(path, p) for p in images], first, last)
         run = images[start:end + 1]
         try:
             self._shifter.shift(path, run, offset_seconds)
         finally:   # also when it fails: some may have been changed. Their size and times may not say it (#304)
             self._dates.forget_files(run)
-        self._corrections.write(path, {"action": "shift", "first": run[0].name, "last": run[-1].name, "count": len(run),
+        first_name, last_name = _name(path, run[0]), _name(path, run[-1])
+        self._corrections.write(path, {"action": "shift", "first": first_name, "last": last_name, "count": len(run),
                                        "offset_seconds": offset_seconds, "reason": reason.strip() or None})
-        logger.info("%s: %d image(s) from %s shifted by %d s", path.name, len(run), run[0].name, offset_seconds)
+        logger.info("%s: %d image(s) from %s shifted by %d s", path.name, len(run), first_name, offset_seconds)
         return self._timeline(path, period)
 
     def remove(self, folder: str, visit: VisitOfTheImages | None, names: list[str], reason: str = "") -> dict:
         """See TimeFixService.remove."""
         period = self._period(visit)
         path = self._folders.open(folder)
-        present = {p.name: p for p in self._folders.images(path)}
+        present = {_name(path, p): p for p in self._folders.images(path)}
         chosen = rules.images_to_remove(list(present), names)
         self._folders.delete([present[n] for n in chosen])
         self._corrections.write(path, {"action": "remove", "names": chosen, "count": len(chosen), "reason": reason.strip() or None})

@@ -22,8 +22,9 @@ class FolderOfImages(ImageFolder):
         return path
 
     def images(self, folder: Path) -> list[Path]:
-        """See ImageFolder.images: by their extension, in natural file-name order."""
-        return sorted((p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS), key=lambda p: natural_key(Path(p.name)))
+        """See ImageFolder.images: by their extension, those of the subfolders too, in natural order of their paths."""
+        return sorted((p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS),
+                      key=lambda p: natural_key(p.relative_to(folder)))
 
     def delete(self, images: list[Path]) -> None:
         """See ImageFolder.delete."""

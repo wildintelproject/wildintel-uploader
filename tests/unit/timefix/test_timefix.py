@@ -227,3 +227,20 @@ def test_the_use_cases_shift_a_run_and_write_it_down_over_any_ports():
     with pytest.raises(TimeFixError, match="An offset of 0"):
         timefix.shift("/card", VISIT_OF, "b.jpg", None, 0)
     assert [i["name"] for i in timefix.remove("/card", None, ["c.jpg"])["images"]] == ["a.jpg", "b.jpg"]
+
+
+def test_the_images_of_the_cameras_folders_are_read_and_told_apart_by_their_path(tmp_path: Path):
+    folder = tmp_path / "card"   # two folders of a camera hold the same file name (#314)
+    _jpeg(folder / "101MEDIA" / "IMG_0001.JPG", "2026:02:22 10:00:00")
+    _jpeg(folder / "100MEDIA" / "IMG_0001.JPG", "2026:02:20 10:00:00")
+    timeline = _timefix().timeline(str(folder), VISIT_OF)
+    assert [i["name"] for i in timeline["images"]] == ["100MEDIA/IMG_0001.JPG", "101MEDIA/IMG_0001.JPG"]
+    after = _timefix().remove(str(folder), VISIT_OF, ["101MEDIA/IMG_0001.JPG"])
+    assert [i["name"] for i in after["images"]] == ["100MEDIA/IMG_0001.JPG"]
+    assert (folder / "100MEDIA" / "IMG_0001.JPG").exists() and not (folder / "101MEDIA" / "IMG_0001.JPG").exists()
+
+
+def test_a_folder_with_no_images_says_so(tmp_path: Path):
+    timeline = _timefix().timeline(str(tmp_path), VISIT_OF)
+    assert not timeline["ok"]
+    assert timeline["problems"] == ["There are no images in this folder or in its subfolders."]

@@ -34,7 +34,7 @@ How each check starts in an import — `required` (it has to pass), `warn`, or `
 |---|---|---|
 | `corrupted` | `Corrupted` | The images that fail to fully decode |
 | `sequence` | `ShootingOrder` | The shots whose date goes against their number (a clock reset, a misnamed file, two cards mixed) |
-| `structure` | `Structure` | The subfolders holding files |
+| `structure` | `Structure` | The subfolders holding files, other than the camera's own (`DCIM`, `100MEDIA`…) |
 | `camera` | `Cameras` | The distinct cameras, told by the first level of `camera_levels` every image has |
 | `exif` | `ExifFields` | The images that lack the capture date or a field of `exif_fields` |
 | `duplicates` | `Duplicates` | The files with the same content, and the images imported before into the research project (by the SHA-1 of their originals) |

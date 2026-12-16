@@ -131,7 +131,7 @@ def checked(images: list[str], found: dict, consistency: dict, image_checks: fro
     on_deployment: dict[str, dict] = {"validations": {}, "postvalidations": {}}
     if "structure" in image_checks:
         folders = found.get("subdirectories", [])
-        on_deployment["validations"]["structure"] = {"ok": not folders, "message": "all the images are in one folder" if not folders else f"images in subfolders: {', '.join(folders)}"}
+        on_deployment["validations"]["structure"] = {"ok": not folders, "message": "no folders but the camera's own" if not folders else f"images in subfolders: {', '.join(folders)}"}
     if "camera" in image_checks:
         cameras = found.get("cameras", [])
         on_deployment["validations"]["camera"] = {"ok": len(cameras) <= 1, "message": f"{len(cameras)} camera(s), {found.get('cameras_without_info', 0)} image(s) without camera information"}
