@@ -117,7 +117,13 @@ class TimeFixUseCases(TimeFixService):
         path = self._folders.open(folder)
         present = {_name(path, p): p for p in self._folders.images(path)}
         chosen = rules.images_to_remove(list(present), names)
-        self._folders.delete([present[n] for n in chosen])
-        self._corrections.write(path, {"action": "remove", "names": chosen, "count": len(chosen), "reason": reason.strip() or None})
-        logger.info("%s: %d image(s) removed for their time", path.name, len(chosen))
+        removed: list[str] = []
+        try:
+            for name in chosen:
+                self._folders.delete([present[name]])
+                removed.append(name)
+        finally:   # also when one fails (a subfolder that can't be written): those already deleted are written down
+            if removed:
+                self._corrections.write(path, {"action": "remove", "names": removed, "count": len(removed), "reason": reason.strip() or None})
+                logger.info("%s: %d image(s) removed for their time", path.name, len(removed))
         return self._timeline(path, period)

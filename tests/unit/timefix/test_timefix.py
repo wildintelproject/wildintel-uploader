@@ -244,3 +244,19 @@ def test_a_folder_with_no_images_says_so(tmp_path: Path):
     timeline = _timefix().timeline(str(tmp_path), VISIT_OF)
     assert not timeline["ok"]
     assert timeline["problems"] == ["There are no images in this folder or in its subfolders."]
+
+
+def test_the_images_removed_are_written_down_even_when_a_later_one_cannot_be(card):
+    timefix = _timefix()
+    delete = timefix._folders.delete
+
+    def fail_on_the_second(images):
+        if images[0].name == "IMG_0004.JPG":
+            raise PermissionError("read only")
+        delete(images)
+
+    timefix._folders.delete = fail_on_the_second
+    with pytest.raises(PermissionError):
+        timefix.remove(str(card), VISIT_OF, ["IMG_0003.JPG", "IMG_0004.JPG"])
+    (written,) = json.loads((card / CORRECTIONS_FILE).read_text(encoding="utf-8"))
+    assert written["names"] == ["IMG_0003.JPG"] and written["count"] == 1
