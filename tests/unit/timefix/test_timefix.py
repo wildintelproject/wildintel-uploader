@@ -2,6 +2,7 @@
 domain —, and through its use cases the timeline, a run of images shifted and images removed — every fix written down, and no second copy kept."""
 import json
 import shutil
+import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
@@ -16,7 +17,7 @@ from wildintel_uploader.entrypoints.wiring import build_timefix
 from wildintel_uploader.modules.timefix.domain import rules
 from wildintel_uploader.modules.timefix.domain.ports import TimeFixError, VisitOfTheImages
 from wildintel_uploader.modules.timefix.infrastructure.corrections import CORRECTIONS_FILE
-from wildintel_uploader.modules.timefix.infrastructure.images import shift_argument
+from wildintel_uploader.modules.timefix.infrastructure.images import FolderOfImages, shift_argument
 from wildintel_uploader.web.main import app
 
 needs_exiftool = pytest.mark.skipif(shutil.which("exiftool") is None, reason="ExifTool isn't installed")
@@ -260,3 +261,17 @@ def test_the_images_removed_are_written_down_even_when_a_later_one_cannot_be(car
         timefix.remove(str(card), VISIT_OF, ["IMG_0003.JPG", "IMG_0004.JPG"])
     (written,) = json.loads((card / CORRECTIONS_FILE).read_text(encoding="utf-8"))
     assert written["names"] == ["IMG_0003.JPG"] and written["count"] == 1
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no such names, and a link there needs a privilege")
+def test_no_path_with_a_line_break_and_no_link_out_of_the_folder_is_taken(tmp_path: Path):
+    folder, outside = tmp_path / "card", tmp_path / "outside"
+    for directory in (folder / "100MEDIA", folder / "a\n-filename=x", outside):
+        directory.mkdir(parents=True)
+    _jpeg(folder / "100MEDIA" / "a.jpg", "2024:09:01 10:00:00")
+    _jpeg(folder / "a\n-filename=x" / "b.jpg", "2024:09:01 10:00:00")
+    _jpeg(outside / "c.jpg", "2024:09:01 10:00:00")
+    (folder / "100MEDIA" / "link.jpg").symlink_to(outside / "c.jpg")
+
+    assert FolderOfImages().images(folder) == [folder / "100MEDIA" / "a.jpg"]
+

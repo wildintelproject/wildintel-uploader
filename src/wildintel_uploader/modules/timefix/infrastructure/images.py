@@ -22,8 +22,14 @@ class FolderOfImages(ImageFolder):
         return path
 
     def images(self, folder: Path) -> list[Path]:
-        """See ImageFolder.images: by their extension, those of the subfolders too, in natural order of their paths."""
-        return sorted((p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS),
+        """See ImageFolder.images: by their extension, those of the subfolders too, in natural order of their paths.
+
+        Left out, as no camera writes them: a path with a line break — ExifTool is given one path per line, and would read the rest of it as more
+        arguments — and a link to a file outside the folder.
+        """
+        root = folder.resolve()
+        return sorted((p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS
+                       and not {"\n", "\r"} & set(str(p)) and p.resolve().is_relative_to(root)),
                       key=lambda p: natural_key(p.relative_to(folder)))
 
     def delete(self, images: list[Path]) -> None:
