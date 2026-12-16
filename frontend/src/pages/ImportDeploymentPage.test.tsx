@@ -1738,6 +1738,53 @@ describe('ImportDeploymentPage', () => {
       expect(await screen.findByText(/No image before the start or after the card was collected, and the first at the start \(± 2 h\)/)).toBeInTheDocument()
     })
 
+    it('lets a failed Must pass check be accepted with a reason, kept in the comments of the deployment (#303)', async () => {
+      mockedApi.validateDeployment.mockResolvedValue({ checked_count: 3, ...SD_OK, tolerance_hours: 1, out_of_range: [{ path: 'IMG_0001.jpg', date: '2020-01-01T00:00:00', rule: 'first', expected: 'x' }] })
+      await goToPostvalidation()
+      await userEvent.click(screen.getByRole('button', { name: 'Run checks' }))
+      const accept = await screen.findByRole('button', { name: /^Accept with reason: Image dates fit the deployment/ })
+      expect(accept).toBeDisabled()   // a reason is asked
+      expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+
+      await userEvent.type(screen.getByLabelText(/^Why it is right/), 'No photo of the trapper')
+      await userEvent.click(accept)
+      expect(screen.getByText('Accepted: No photo of the trapper')).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: /^Undo:/ }))
+      expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+
+      await userEvent.type(screen.getByLabelText(/^Why it is right/), '{Control>}a{/Control}No photo of the trapper')
+      await userEvent.click(screen.getByRole('button', { name: /^Accept with reason:/ }))
+      await userEvent.click(screen.getByRole('button', { name: 'Run again' }))   // another run, another acceptance
+      const again = await screen.findByLabelText(/^Why it is right/)
+      expect(again).toHaveValue('')
+      expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+      await userEvent.type(again, 'No photo of the trapper')
+      await userEvent.click(screen.getByRole('button', { name: /^Accept with reason:/ }))
+      expect(screen.queryByText(/resolve (it|them) to continue/)).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: /^Continue/ }))   // not advanceToPreprocessing: it runs the checks again
+      await screen.findByText('Processing steps', { selector: 'h4' })
+      await runPreprocessingAndContinue()
+      const prepared = mockedApi.preprocess.mock.calls[0][3]
+      expect(prepared.comments).toBe(`Accepted although "Image dates fit the deployment" failed (1 image(s) outside the deployment's dates): No photo of the trapper`)
+    })
+
+    it('asks for the checks again after going back to the details, so nothing accepted before stands (#303)', async () => {
+      mockedApi.validateDeployment.mockResolvedValue({ checked_count: 3, ...SD_OK, tolerance_hours: 1, out_of_range: [{ path: 'IMG_0001.jpg', date: '2020-01-01T00:00:00', rule: 'first', expected: 'x' }] })
+      await goToPostvalidation()
+      await userEvent.click(screen.getByRole('button', { name: 'Run checks' }))
+      await userEvent.type(await screen.findByLabelText(/^Why it is right/), 'No photo of the trapper')
+      await userEvent.click(screen.getByRole('button', { name: /^Accept with reason:/ }))
+      expect(screen.getByRole('button', { name: /^Continue/ })).toBeEnabled()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+      await toMoreDetails()
+      await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+      await screen.findByText('Check the details', { selector: 'h4' })
+      expect(screen.queryByText('Accepted: No photo of the trapper')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Run checks' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /^Continue/ })).not.toBeInTheDocument()   // not until they are run
+    })
+
     it('still reports the camera checks', async () => {
       mockedApi.validateDeployment.mockResolvedValue({
         ...SD_OK,

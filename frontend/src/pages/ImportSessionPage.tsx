@@ -1,4 +1,6 @@
 import { inTheApp } from '../researchProjects'
+import AcceptFailedChecks, { isAccepted, withAccepted } from '../components/AcceptFailedChecks'
+import type { Acceptances } from '../components/AcceptFailedChecks'
 import TimezoneCombobox from '../components/TimezoneCombobox'
 import DeploymentResults from '../components/DeploymentResults'
 import SessionResults from '../components/SessionResults'
@@ -40,7 +42,7 @@ import { PreprocessStepsTable, WrittenMetadata, isoPeriod } from './ImportDeploy
 import { DownloadIcon, RunAgainIcon } from '../components/ActionIcons'
 import type { PreprocessRow } from './ImportDeploymentPage'
 import {
-  ALL_DEPLOYMENT_CHECKS, DEFAULT_CHECK_SETTINGS, DEPLOYMENT_CHECK_DISPLAY, DEPLOYMENT_CHECK_OPTIONS, DeploymentCheckReport, Field,
+  ALL_DEPLOYMENT_CHECKS, failedChecks, DEFAULT_CHECK_SETTINGS, DEPLOYMENT_CHECK_DISPLAY, DEPLOYMENT_CHECK_OPTIONS, DeploymentCheckReport, Field,
   FormCard, IMAGE_CHECK_DESCRIPTIONS, IMAGE_CHECK_OPTIONS, SmallSpinner, StepHeading, StrictnessTable,
   DEFAULT_REQUIRED_DEPLOYMENT_CHECKS, startingChecks, DeploymentFormBody, LocationTimeNote, MoreDetailsForm, ValidationReport, buildDeploymentId, fillFromPreviousRevision, btnOutline, btnPrimary, deploymentCheckPassed, describePreprocessing, imageCheckPassed,
   inputClass, labelClass, hintClass, statParamsOf, statParamsValid, toggled, fillFromClosedVisit, visitKey, visitLabel,
@@ -230,6 +232,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   const [validating, setValidating] = useState(false)
   const [checkProgress, setCheckProgress] = useState<ImageCheckProgress | null>(null)
   const [checks, setChecks] = useState<Record<string, Outcome<DeploymentCheckResult>>>({})
+  const [accepted, setAccepted] = useState<Acceptances>({})
   const [checking, setChecking] = useState(false)
   const [runs, setRuns] = useState<Record<string, ImportRun>>({})
   const [importing, setImporting] = useState(false)
@@ -854,6 +857,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
 
   async function handleCheck() {
     setChecking(true); setChecks({})
+    setAccepted({})   // what was accepted was of the run before
     for (const d of chosen) {
       try {
         const result = await api.validateDeployment(d.path, fieldsOf(d.name), runnableDeploymentChecks, {
@@ -873,9 +877,14 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
     setChecking(false)
   }
 
-  const requiredDeploymentChecksOk = [...requiredDeploymentChecks]
+  const mustPass = [...requiredDeploymentChecks]
     .filter((c) => checkSettings.POSTVALIDATION[c] && shownDeploymentChecks.some((o) => o.value === c))
-    .every((c) => chosen.every((d) => deploymentCheckPassed(c, checks[d.name]?.result ?? null) === true))
+  const mustFailedOf = (name: string) => failedChecks(mustPass, checks[name]?.result ?? null)
+  /** Whether a deployment's failure of a check was accepted, with its reason (#303). */
+  const isFailureAccepted = (d: { name: string; path: string }, c: DeploymentCheck) => mustFailedOf(d.name).some((f) => f.check === c && isAccepted(accepted, d.path, f))
+  const requiredDeploymentChecksOk = mustPass.every((c) => chosen.every((d) => deploymentCheckPassed(c, checks[d.name]?.result ?? null) === true || isFailureAccepted(d, c)))
+  /** A deployment as it is prepared and saved: with what was accepted of it in its comments. */
+  const deploymentToSave = (d: { name: string; path: string }) => withAccepted(fieldsOf(d.name), accepted, d.path, mustFailedOf(d.name))
 
   // ── Preprocessing & import ──
 
@@ -897,7 +906,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
           ...(event.type === 'done' ? { done: true, processed: event.processed, skipped: event.skipped, reportId: event.report_id ?? null } : {}) },
       }))
       try {
-        const deployment = fieldsOf(name)
+        const deployment = deploymentToSave(d)
         // Asked again each time: the first deployment creates the revision's collection, the next ones find it.
         const planned = await api.collectionPath(projectId, deployment.deployment_id)
         setCollectionPath(planned.path)
@@ -926,7 +935,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
         ...r, [name]: { ...r[name], events: [...r[name].events, event], ...(event.type === 'done' ? { done: true, destDir: event.dest_dir } : {}) },
       }))
       try {
-        const deployment = fieldsOf(name)
+        const deployment = deploymentToSave(d)
         await api.consolidate(d.path, prepared[name].collectionDir!, deployment, onEvent)
         // The visit this deployment is of is closed by it: it is not offered again.
         const linked = visitOf(name)
@@ -1009,7 +1018,9 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
       : <>{plural(problems, 'check found', 'checks found')} problems in {what}. {
           blocking > 0
             ? `${plural(blocking, 'is', 'are')} set to Must pass — resolve ${blocking === 1 ? 'it' : 'them'} to continue.`
-            : requiredCount === 0 ? 'None is set to Must pass, so you can continue.' : 'The ones set to Must pass passed, so you can continue.'
+            : requiredCount === 0 ? 'None is set to Must pass, so you can continue.'
+            : chosen.some((d) => mustFailedOf(d.name).length > 0) ? 'The ones set to Must pass passed or were accepted, so you can continue.'
+            : 'The ones set to Must pass passed, so you can continue.'
         }</>,
   })
   const openImagesStep = (n: number) => { setImagesOpen(n); setImagesReached((r) => Math.max(r, n)) }
@@ -1816,7 +1827,8 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
         const failedIn = (c: DeploymentCheck) => chosen.filter((d) => deploymentCheckPassed(c, checks[d.name]?.result ?? null) === false).length
         const ran = chosen.some((d) => checks[d.name])
         const problems = shownDeploymentChecks.filter((o) => deploymentChecks.has(o.value) && failedIn(o.value) > 0)
-        const blocking = problems.filter((o) => requiredDeploymentChecks.has(o.value))
+        const blocking = problems.filter((o) => requiredDeploymentChecks.has(o.value)
+          && chosen.some((d) => deploymentCheckPassed(o.value, checks[d.name]?.result ?? null) === false && !isFailureAccepted(d, o.value)))
         const withProblems = chosen.filter((d) => checks[d.name]?.error || runnableDeploymentChecks.some((c) => deploymentCheckPassed(c, checks[d.name]?.result ?? null) === false))
         const byCheckTable = (open: OpenCheck) => (
           <StrictnessTable
@@ -1898,6 +1910,8 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
                 banner={outcomeBannerOf(problems.length, blocking.length, requiredDeploymentChecks.size, plural(withProblems.length, 'deployment', 'deployments'))}
                 byCheck={byCheckTable} />
             )}
+            {ran && !checking && <AcceptFailedChecks deployments={chosen.map((d) => ({ folder: d.path, id: fieldsOf(d.name).deployment_id, failures: mustFailedOf(d.name) }))}
+                                                     accepted={accepted} onChange={setAccepted} />}
             {(!ran || checking) && byCheckTable({ opened: null, onOpen: () => {}, detail: () => null })}
           </WizardStep>
         </div>
