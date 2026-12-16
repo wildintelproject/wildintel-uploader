@@ -707,7 +707,7 @@ of a visit, the card is checked against the one the visit left — see [Check de
 |---|---|
 | Corrupted images | Files that aren't readable images. |
 | Shooting order vs. filename sequence | Images whose order by name differs from their order by time. |
-| Folder structure | Subfolders inside the deployment's folder. |
+| Folder structure | Subfolders inside the deployment's folder, other than the camera's own (`DCIM`, `100MEDIA`, `100RECNX`…). |
 | Same camera | More than one camera among the images, told by the first level of fields of Settings › Validation that every image has — by default the serial number, else the make and the model, else the model. The result says which fields it compared by. |
 | Required photo data | Images missing the capture date — always expected: Camtrap Flow needs it — or one of the EXIF fields expected in Settings › Validation (by default the model of the camera). |
 | Duplicate images | Files with the same content. |
@@ -803,6 +803,11 @@ is uploaded. They need at least the *previous revisions needed* of the settings,
 skipped; what a sequence is, what "similar" means and what it is compared to are the
 [Postvalidation settings](#postvalidation).
 
+When a check set to **Must pass** fails and what it found is right — the field work went that way —, it can be accepted for that deployment alone: under
+the results, *Failed checks that must pass* lists each one; say why and press **Accept with reason**. The import goes on, the check stays Must pass for
+the other deployments, and the reason is added to the comments of the deployment, with what had failed; that note is not copied to the next deployment of the location. Running the checks again asks for it
+again, and the acceptance is not kept if the import is left and resumed later. The checks of the images cannot be accepted this way.
+
 For a single deployment the results are laid out as those of the images' checks — the *Images* and *Checks* blocks and the table of results, by test or by image. If some images were taken outside the deployment's dates, a notice offers **Fix the dates and times**, which goes to [Check and fix dates and times](#check-and-fix-dates-and-times); fix them there and run the checks again. Importing several deployments, the same button is in the row, once opened, of each deployment whose dates fail, and coming back leaves the import at the same step, with the checks run again.
 
 When the checks are run on a **collection**, the results show the same as those of its deployments: the figures, a message that says
@@ -885,7 +890,7 @@ whoever edits the files on purpose could seal them again.
 
 Press **📷 Import the images**. It works from the **visits** of the default research project: choose the **revision in which you put the SD cards with your images** — a square for each one (*All revisions*, *R0003*…) with how many visits whose card was collected, without a deployment, it has — and the **visits** in which you put them. **The latest revision is picked, with all its visits ticked**; picking another ticks its visits, and you take off the ones you do not have. The visits are in the same **table as the dashboards**, filtered by *Collected*, with a box in each row. With **no visit whose card was collected** it says so and offers **Register the visits**: a deployment is always of a visit.
 
-- **One visit:** it works as [Import deployment](#import-a-deployment): the folder is the deployment's, with its images in it (no subfolders), and it is linked to the one visit. Only its SD card is asked beside it.
+- **One visit:** it works as [Import deployment](#import-a-deployment): the folder is the deployment's, with its images in it, or in the camera's own folders (`DCIM`, `100MEDIA`…), and it is linked to the one visit. Only its SD card is asked beside it.
 - **Several visits:** a card **How do you want to import them?** asks for **All at once** or **One after another**.
   - **One after another** (*Start with the first*) runs [Import deployment](#import-a-deployment) for each visit, the first, then the second…: *Deployment 3 of 38* is at the top, with **Skip this one** and **Stop here**, and when one is saved the button is **Next: R0001-DONA_0007 (4 of 38)** — **Finish** on the last. The folder of the images of the first is told to the next: *Beside the one before* proposes `<the folder above>/<the deployment>`.   Stopping leaves the visits that were not imported as they were: they are collected visits without a deployment, and they are offered again.
   - **All at once:** the folder is a **collection**: a folder with **one subfolder per visit**, as follows. A **collection** is a folder with **one subfolder per deployment** — the
@@ -1002,7 +1007,7 @@ and **Back** returns to the list.
 For the images of a card copied to a folder whose camera **clock went wrong** — it was reset, or it was never set — and whose dates are not the days they were taken. It works on the **copy**, never on the card. It has a short head with a **Help** button that explains each option, and five steps; the last four are locked until the dates are checked.
 
 1. **Choose the folder and the visit.** The folder (**Browse…** or type it), then the **revision** and, among its visits, the **visit that left the camera**. The research project is the default one, the one in the card at the top right. The visit is optional: without it the time jumps are found, but the dates cannot be checked against a period. With it, the period is the one of the deployment: from that visit to the next one at the location that collected the card, with a margin of a few hours. Press **Check the dates**.
-2. **Check the dates.** The images are read in the order the camera numbered them and split into **segments**: a segment is a run of consecutive images taken with the clock in one setting, and a new one starts wherever the time **goes backwards** from one image to the next. You see the number of images, the period, the segments and how many images are outside it, a chart, the problems found (images with no date, jumps, images outside the period) and each segment with its state — *In its period*, *Partly outside* or *Outside its period*.
+2. **Check the dates.** The images of the folder and of its subfolders (`100MEDIA`, `101MEDIA`…) are read in the order the camera numbered them and split into **segments**: a segment is a run of consecutive images taken with the clock in one setting, and a new one starts wherever the time **goes backwards** from one image to the next. You see the number of images, the period, the segments and how many images are outside it, a chart, the problems found (images with no date, jumps, images outside the period) and each segment with its state — *In its period*, *Partly outside* or *Outside its period*.
 3. **Fix the segments.** For each segment that is not in its period you choose what to do with its images: **move them into the period** — the shift is shown and asked before it is made — or **remove them**. The shift suggested takes the first segment to start when the deployment started, and each later one to go on from where the one before ended. The images with **no date** can only be removed.
 4. **Fix the dates.** To shift by hand any run of images — even one — from an image to another, **by an offset** (forward or back, in days, hours, minutes and seconds) or **from an image whose real time you know**. The reason is written down with the fix.
 5. **Fixes made.** What was done, in order, with the day, who and why.

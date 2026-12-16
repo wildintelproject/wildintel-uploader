@@ -336,7 +336,7 @@ def test_validate_images_checks_each_subfolder_s_sequence_on_its_own(tmp_path: P
     result = built.prevalidation().validate(tmp_path, built.prevalidation().validators(None))
 
     assert result["sequence_issues"] == []
-    assert result["subdirectories"] == ["100RECNX", "101RECNX"]
+    assert result["subdirectories"] == []   # the camera's own folders (#314)
 
 
 def test_validate_images_rejects_missing_folder(tmp_path: Path):

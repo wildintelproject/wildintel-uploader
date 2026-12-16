@@ -644,6 +644,35 @@ describe('ImportSessionPage', () => {
     expect(screen.getByText('14 images')).toBeInTheDocument()   // the chip above the step counts them again too
   })
 
+  it('accepts a failed Must pass check for one deployment only, and keeps the reason in its comments (#303)', async () => {
+    mockedApi.validateDeployment.mockImplementation(async (folder: string) => ({
+      checked_count: 10, deployment_id: { ok: true, message: 'fine' }, sd_card: { ok: true, message: 'fine' },
+      out_of_range: folder === '/s/DONA_01' ? [{ path: 'IMG_0001.jpg', date: '2020-01-01T00:00:00', rule: 'first', expected: 'x' }] : [],
+    }))
+    await toDetails()
+    await next() // details → checks
+    await userEvent.click(screen.getByRole('button', { name: 'Run checks' }))
+    const reason = await screen.findByLabelText('Why it is right: Image dates fit the deployment of R0003-DONA_01')
+    expect(screen.queryByLabelText(/of R0003-DONA_02$/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+    await userEvent.type(reason, 'No photo of the trapper')
+    await userEvent.click(screen.getByRole('button', { name: /^Accept with reason:/ }))
+    expect(screen.getByText(/passed or were accepted, so you can continue/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Run again' }))   // another run, another acceptance
+    const again = await screen.findByLabelText('Why it is right: Image dates fit the deployment of R0003-DONA_01')
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+    await userEvent.type(again, 'No photo of the trapper')
+    await userEvent.click(screen.getByRole('button', { name: /^Accept with reason:/ }))
+
+    await next() // checks → prepare
+    await prepareAndSave()
+    await screen.findByText(/Deployments saved to collection/)
+    const note = `Accepted although "Image dates fit the deployment" failed (1 image(s) outside the deployment's dates): No photo of the trapper`
+    for (const calls of [mockedApi.preprocess.mock.calls.map((c) => c[3]), mockedApi.consolidate.mock.calls.map((c) => c[2])]) {
+      expect(calls.map((d) => d.comments)).toEqual([note, null])
+    }
+  })
+
   it('offers to go on to the upload of the revision’s collection once the session is imported', async () => {
     const onUpload = vi.fn()
     pageProps = { onUpload }

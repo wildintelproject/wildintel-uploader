@@ -1,4 +1,6 @@
 import { inTheApp, listWorking } from '../researchProjects'
+import AcceptFailedChecks, { isAccepted, withAccepted, withoutAccepted } from '../components/AcceptFailedChecks'
+import type { Acceptances, Failure } from '../components/AcceptFailedChecks'
 import { OpenCell, TABLE, TableCard } from '../components/DashboardParts'
 import TimeLeftBar, { type BatchTiming } from '../components/TimeLeftBar'
 import CheckResultsTable from '../components/CheckResultsTable'
@@ -712,7 +714,7 @@ export const IMAGE_CHECK_OPTIONS: { value: ImageCheck; label: string }[] = [
 export const IMAGE_CHECK_DESCRIPTIONS: Record<ImageCheck, string> = {
   corrupted: 'Checks that every image opens and decodes completely',
   sequence: 'Checks that the shooting order matches the order of the file names',
-  structure: 'Checks that all the images are in one folder, with no subfolders',
+  structure: 'Checks that there are no subfolders other than the camera’s own (DCIM, 100MEDIA…)',
   camera: 'Checks that every image was taken by the same camera (model and id)',
   exif: 'Checks that every image has its capture date, camera model and camera id',
   duplicates: 'Checks for images with exactly the same content',
@@ -928,6 +930,16 @@ export function deploymentCheckPassed(check: DeploymentCheck, result: Deployment
   if (check !== 'camera') return result[check] !== undefined ? result[check]!.ok : null  // the naming and the statistical checks all say {ok}
   if (result.camera_mismatches === undefined) return null
   return result.camera_mismatches.length === 0 && (result.camera_models_found?.length ?? 0) <= 1
+}
+
+/** The checks that must pass and failed, each with what it found — what can be accepted with a reason (#303). */
+export function failedChecks(required: DeploymentCheck[], result: DeploymentCheckResult | null): Failure[] {
+  return required.filter((c) => deploymentCheckPassed(c, result) === false).map((check) => {
+    const message = check === 'time_range' ? `${result!.out_of_range!.length} image(s) outside the deployment's dates`
+      : check === 'camera' ? `${result!.camera_mismatches!.length} image(s) from another camera, ${result!.camera_models_found?.length ?? 0} camera model(s) found`
+      : result![check]!.message
+    return { check, label: DEPLOYMENT_CHECK_DISPLAY[check].label, message }
+  })
 }
 
 /** Where the deployment was taken, and the timezone and summer-time setting it is read in, as tags. They are the location's — kept with it,
@@ -1539,7 +1551,7 @@ export function ValidationReport({ validation }: { validation: ValidationResult 
         <p className={validation.subdirectories.length ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}>
           {validation.subdirectories.length
             ? mark('warning', `Images are spread across ${validation.subdirectories.length} subfolder(s): ${validation.subdirectories.join(', ')}`)
-            : mark('success', 'All images are directly in this folder.')}
+            : mark('success', 'No subfolders other than the camera’s own.')}
         </p>
       )}
     </div>
@@ -1753,6 +1765,7 @@ export const FILLED_FROM_PREVIOUS = [
 export function fillFromPreviousRevision(current: DeploymentFields, previous: DeploymentFields): DeploymentFields {
   return {
     ...current, ...Object.fromEntries(FILLED_FROM_PREVIOUS.map((k) => [k, previous[k]])), tags: previous.tags ?? [],
+    comments: withoutAccepted(previous.comments),
     camera_model: current.camera_model || previous.camera_model, camera_id: current.camera_id || previous.camera_id,
   }
 }
@@ -1952,6 +1965,7 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
   const [requiredDeploymentChecks, setRequiredDeploymentChecks] = useState<Set<DeploymentCheck>>(new Set(DEFAULT_REQUIRED_DEPLOYMENT_CHECKS))
   const [checkingDeployment, setCheckingDeployment] = useState(false)
   const [deploymentCheck, setDeploymentCheck] = useState<DeploymentCheckResult | null>(null)
+  const [accepted, setAccepted] = useState<Acceptances>({})
   // Keeps in the record of the camera of the deployment the make and the model its images say (see CameraComparison).
   const keepCamera = async (label: string, make: string | null, model: string | null) => { if (selectedProjectId) await api.cameraIdentity(selectedProjectId, label, make, model) }
   // The repairs offered beside the checks of the deployment: whether they are shown, and how updating the camera went.
@@ -2435,6 +2449,7 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
 
   async function handleCheckDeployment() {
     setCheckingDeployment(true); setDeploymentCheckError(null); setDeploymentCheck(null); setDeploymentCheckStates({})
+    setAccepted({})   // what was accepted was of the run before
     try {
       setDeploymentCheck(await api.validateDeployment(sourceDir, deployment, runnableDeploymentChecks, {
         // The collection is the one the deployment id names (its R0003 prefix).
@@ -2460,9 +2475,13 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
   // The tolerance and what the statistical checks mean by a sequence and by similar come from the settings.
   const toleranceHours = String(checkSettings.POSTVALIDATION.tolerance_hours)
   const statistics = statParamsValid(statParamsOf(checkSettings.POSTVALIDATION))
-  const requiredDeploymentChecksOk = [...requiredDeploymentChecks]
+  const mustPass = [...requiredDeploymentChecks]
     .filter((c) => checkSettings.POSTVALIDATION[c] && shownDeploymentChecks.some((o) => o.value === c))
-    .every((c) => deploymentCheckPassed(c, deploymentCheck) === true)
+  const mustFailed = failedChecks(mustPass, deploymentCheck)
+  const requiredDeploymentChecksOk = mustPass.every((c) => deploymentCheckPassed(c, deploymentCheck) === true
+    || mustFailed.some((f) => f.check === c && isAccepted(accepted, sourceDir, f)))
+  /** The deployment as it is prepared and saved: with what was accepted of it in its comments. */
+  const deploymentToSave = () => withAccepted(deployment, accepted, sourceDir, mustFailed)
 
   // Camtrap DP's own rules for the deployment's fields (required ones,
   // ranges, the dates' timezone designator…) — what a new deployment must
@@ -2675,6 +2694,7 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
       try { await api.saveDetails(taskId, deployment) } catch { /* best-effort */ }
     }
     setSavingDetails(false)
+    setDeploymentCheck(null)   // the details may have changed: the checks are run on them again
     setStep((s) => s + 1)
   }
 
@@ -2710,7 +2730,7 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
     try {
       // Into its collection in the collections folder (a new one is named like the deployment's R0003 prefix) — still pending: not sealed.
       await api.preprocess(
-        sourceDir, plannedCollection!.path, plannedCollection!.exists ? null : plannedCollection!.collection, deployment, preprocessOptions(),
+        sourceDir, plannedCollection!.path, plannedCollection!.exists ? null : plannedCollection!.collection, deploymentToSave(), preprocessOptions(),
         (event) => {
           setPreprocessEvents((prev) => [...prev, event])
           if (event.type === 'done') setPreprocessed(event)
@@ -2730,7 +2750,7 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
   async function handleImport() {
     setImporting(true); setEvents([]); setImportError(null); setDestDir(null); setCopied(false)
     try {
-      await api.consolidate(sourceDir, plannedCollection!.path, deployment, (event) => {
+      await api.consolidate(sourceDir, plannedCollection!.path, deploymentToSave(), (event) => {
         setEvents((prev) => [...prev, event])
         if (event.type === 'done') {
           setDestDir(event.dest_dir)
@@ -2802,7 +2822,7 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
   return (
     <>
     {fixingDates && (
-      <TimeFixPage initial={{ folder: sourceDir, researchProjectId: selectedProjectId, visit: linkedVisit?.visit }} onBack={() => setFixingDates(false)} onOpenSettings={onOpenSettings} settingsOpen={settingsOpen} parent="Import the images" />
+      <TimeFixPage initial={{ folder: sourceDir, researchProjectId: selectedProjectId, visit: linkedVisit?.visit }} onBack={() => { setFixingDates(false); setAccepted({}) }} onOpenSettings={onOpenSettings} settingsOpen={settingsOpen} parent="Import the images" />
     )}
     <div className={fixingDates ? 'hidden' : PAGE_CLASS}>
       {/* not while hidden: its path in the header would not come back with it */}
@@ -3402,7 +3422,8 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
               >
                 {({ report, openCheck, open, filters, onFilters }) => {
                   const problems = report ? shownDeploymentChecks.filter((o) => (report.checks[o.value]?.failed ?? 0) > 0) : []
-                  const blocking = problems.filter((o) => requiredDeploymentChecks.has(o.value) && deploymentChecks.has(o.value))
+                  const blocking = problems.filter((o) => requiredDeploymentChecks.has(o.value) && deploymentChecks.has(o.value)
+                    && !mustFailed.some((f) => f.check === o.value && isAccepted(accepted, sourceDir, f)))
                   const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
                   const fixes = deploymentCheck ? deploymentFixes(deploymentCheck, deployment, {
                     cameraState: cameraFix, fixDates: () => setFixingDates(true),
@@ -3416,7 +3437,9 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
                           action={fixes.length > 0 ? <FixesBadge count={fixes.length} open={fixesOpen} onToggle={() => setFixesOpen(!fixesOpen)} /> : undefined}>
                           {blocking.length > 0
                             ? <>{plural(blocking.length, 'check', 'checks')} set to Must pass found problems — {blocking.map((o) => DEPLOYMENT_CHECK_DISPLAY[o.value].label).join(', ')}: resolve {blocking.length === 1 ? 'it' : 'them'} to continue.</>
-                            : <>Some of the problems the checks found can be put right here. None is set to Must pass, so you can continue.</>}
+                            : <>Some of the problems the checks found can be put right here. {mustFailed.length > 0
+                                ? (requiredDeploymentChecksOk ? 'The ones set to Must pass have been accepted, so you can continue.' : 'Resolve or accept the ones set to Must pass to continue.')
+                                : 'None is set to Must pass, so you can continue.'}</>}
                         </Notice>
                       )}
                       <AvailableFixes fixes={fixes} open={fixesOpen} />
@@ -3447,6 +3470,7 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
             )}
             {deploymentCheckError && <p className="text-sm text-red-600 dark:text-red-400 mt-2">{deploymentCheckError}</p>}
             {deploymentCheck && !deploymentCheck.report_id && <DeploymentCheckReport result={deploymentCheck} toleranceHours={toleranceHours} onKeepCamera={keepCamera} />}
+            {!checkingDeployment && <AcceptFailedChecks deployments={[{ folder: sourceDir, id: deployment.deployment_id, failures: mustFailed }]} accepted={accepted} onChange={setAccepted} />}
             {deploymentCheck?.report_id && deploymentCheck.stopped_early && <Notice kind="info" className="mt-3" role="status">{stoppedEarlyText(deploymentCheck.stopped_early)}</Notice>}
           </WizardStep>
         </div>

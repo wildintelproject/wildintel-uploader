@@ -83,7 +83,7 @@ class ReportBuilder:
     Examples:
         >>> b = ReportBuilder("validation", "Validation of x", source_dir="x", deployment_id=None, parameters={})
         >>> b.per_image("corrupted", ["a.jpg", "b.jpg"], {"b.jpg": "truncated"}, "can be read", tag="Corrupted")
-        >>> b.deployment("structure", True, "all the images are in one folder")
+        >>> b.deployment("structure", True, "no folders but the camera's own")
         >>> r = b.build("2026-12-01T09:00:00+00:00")
         >>> r["totals"], r["checks"]["corrupted"]["failed"], b.failed_images()
         ({'entries': 3, 'ok': 2, 'failed': 1, 'images_with_issues': 1}, 1, ['b.jpg'])
@@ -214,7 +214,7 @@ def validation_report(found: dict, source: Path, images: list[str], checks: Iter
         b.per_image("duplicates", images, problems, "no other image has the same content", tag="Duplicate")
     if "structure" in ran:
         folders = found.get("subdirectories", [])
-        b.deployment("structure", not folders, "all the images are in one folder" if not folders else f"images in subfolders: {', '.join(folders)}")
+        b.deployment("structure", not folders, "no folders but the camera's own" if not folders else f"images in subfolders: {', '.join(folders)}")
     if "camera" in ran:
         cameras = found.get("cameras", [])
         names = "; ".join((" ".join(c["values"].values()) if c.get("values") else f"{c['model'] or '?'} {c['camera_id'] or '?'}") + f" ({c['count']})" for c in cameras)

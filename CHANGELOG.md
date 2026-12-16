@@ -9,6 +9,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 - **Two shortcuts when importing** (#308): **Open its folder** in the details of an image with a problem, and, when importing several deployments, **Fix the dates and times…** in the row of one whose dates fail, coming back to the same step.
+- **A failed Must pass check of a deployment can be accepted with a reason** (#303): for that deployment only, the check staying Must pass for the rest. The reason and what had failed are added to the comments of the deployment.
 - **`wucli dump-source`** writes the app's source code — what hangs from `src/wildintel_uploader` — to a text file, or, with `--split`, to files of at most 500 KB (`--max-kb`).
 - **A visit can be added to a past revision, from a file or by hand** (#309): one of a location that has nothing in that revision — closed, or with revisions after it. The
   app says which they are and asks; it is checked as any other visit, and the later revisions with no visit of that location are marked as not visited.
@@ -30,6 +31,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`wucli package build` names the macOS `.dmg` by the architecture it was built on** (#332), `arm64` or `x86_64`, not always `arm64`.
 - **An empty tags cell is no tags** (#320): a `None` or a NaN was read as the tag "None" or "nan".
 - **The command line logs the traceback of an unexpected error** (#318): a bug of the code (`KeyError`, `TypeError`…) was shown as a bare message; now it says it was unexpected and the traceback goes to the log.
+- **The camera's own folders are no longer warned about** (#314): *Folder structure* takes `DCIM` and the folders a camera makes (`100MEDIA`, `100RECNX`…) as normal, and warns only about others.
+- **The images in subfolders are shown in the gallery of a deployment** (#314): only those directly in its folder were listed.
+- **Check and fix dates reads the images of the subfolders** (#314), as the import does, and names each by its path (`101MEDIA/DSCF0001.JPG`); a folder with no images says so instead of "every image has a date".
 - **A visit that was not made, in the middle of a deployment imported or with no images, can no longer be edited** (#309): made a real visit, it split the
   deployment in two, and the images imported were no longer those of the deployment the visits said.
 
