@@ -116,6 +116,15 @@ class ImagesOnDisk(FolderImages):
             (p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in IMAGE_EXTENSIONS), key=lambda p: natural_key(p.relative_to(folder)),
         )]
 
+    def folder_of(self, folder: Path, relative: str) -> Path:
+        """See FolderImages.folder_of: never one outside the folder."""
+        folder = folder.resolve()
+        image = folder / relative
+        parent = image.parent.resolve()   # where the image is listed, not where a link in its place points
+        if folder not in image.resolve().parents or not (parent == folder or folder in parent.parents) or not parent.is_dir():
+            raise ReportMissing(f"The folder of the image '{relative}' is not there.")
+        return parent
+
     def small(self, folder: Path, relative: str, size: int) -> bytes:
         """See FolderImages.small: never one outside the folder; turned as its EXIF says, at quality 75, with Pillow."""
         from PIL import Image, ImageOps

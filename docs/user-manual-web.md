@@ -47,6 +47,7 @@ On the first launch, there are no research projects yet. Press **Get started** t
 The assistant asks for the basic data of the research project and the folder where Camtrap Flow keeps what it makes and, optionally, the trappers and equipment used in the field. For this example we will create `WICP_02`, a project with four locations.
 
 1. **The research project** — enter its required **Acronym**, `WICP_02`, and **Name**, for example `WICP_02 Doñana census`. The acronym names its folder. Press **Continue**.
+   - **If the project is already in TRAPPER**, press **Import from TRAPPER** and choose it from the list: its acronym and name are filled in and locked, and it is kept linked to TRAPPER, where it is changed. **Enter manually** lets you edit them, and the project is then not linked to TRAPPER; going back to **Import from TRAPPER** links it again, with the acronym and name TRAPPER has. This needs the TRAPPER account of the [settings](#2-settings) (⚙️) saved first. If a project with that acronym is already in Camtrap Flow and is not linked to the one chosen, it is left as it is: it stays unlinked, and the locations imported from TRAPPER are kept without their link to it.
 2. **The data folder** — the folder where Camtrap Flow keeps the collections, the reports and the packages. The one Camtrap Flow proposes is already filled in: keep it, or press **Choose folder…** to pick another. The data folder is the same for every research project, so it is asked for only with the first one; when there are projects already, this step does not appear and the folder is changed in **Settings › General**.
 
 Then choose:
@@ -56,16 +57,18 @@ Then choose:
 
 3. **The trappers** — add the trappers who go to the field, for example `Pedro Pérez`. Each needs a unique **Username** and **Full name**; affiliation and email are optional.
 4. **Their roles in the research project** — assign roles to the trappers, such as principal investigator, contact or contributor. Roles can also be given later in **Settings › Entities**.
+In steps 3 to 7 each record is added in **Manual entry**, or many at once in **Import from CSV**, where the file is chosen or dropped; **Download template** gives its columns. What was added is listed below, where it can be taken out.
+
 Steps 5 to 7 are normally skipped when you are going to load your visits: the locations, cameras and SD cards are created from that file, and no file is needed here.
 
-5. **The locations** — add each location with its **Location id**, latitude, longitude and **Timezone**, for example `WICP_02_001`, `37.0123`, `-6.4412` and the timezone used by its camera. UTC is the default; for a different timezone, say whether the cameras ignore summer time.
+5. **The locations** — add each location with its **Location id**, latitude, longitude and **Timezone**, for example `WICP_02_001`, `37.0123`, `-6.4412` and the timezone used by its camera. If the research project was taken from TRAPPER, the **From TRAPPER** tab lists its locations: tick the ones wanted and press **Import selected**; those without coordinates there have to be added by hand, and one that has no timezone in TRAPPER is kept as UTC, which the list says before you import it (a location linked to TRAPPER cannot be changed afterwards). The link is not kept when the research project was already in Camtrap Flow without it (step 1). UTC is the default; for a different timezone, say whether the cameras ignore summer time.
 6. **The cameras** — add each camera's **Label**, for example `CAM-001`; serial number and model are optional.
 7. **The SD cards** — add each card's **Label**, for example `1`; brand and capacity are optional.
 8. **Review** — check what is going to be done and press **Create it**; **Back** returns to the step before. The project and the other entries are saved at this point, and Camtrap Flow attempts to make the project the default. Check the result for any entries that could not be saved.
 
 Until you press **Create it**, any step already passed can be opened again with its pencil to change what you entered.
 
-In the optional steps you can add entries one by one or use **Import from CSV** and **Download a template**. You can also skip them and add them later in **Settings › Entities**. Project details such as description, keywords and sampling design can be filled in there as well. See [Entities](#entities) and the examples in `examples/entities_example/wicp_02`.
+Each optional step has a **Manual entry** tab, to add entries one by one, and an **Import from CSV** tab, where a file can be dropped or chosen; **Download template (.csv)** gives the columns it expects. What was entered is listed in a table below. You can also skip them and add them later in **Settings › Entities**. Project details such as description, keywords and sampling design can be filled in there as well. See [Entities](#entities) and the examples in `examples/entities_example/wicp_02`.
 
 New sites are **Pending**: their first visit starts them, and earlier revisions do not wait for them. The timezone is important for interpreting camera dates and cannot be changed after the location is created; see [Locations](user-manual.md#23-locations).
 
@@ -728,7 +731,7 @@ Pressing a card filters the **table of results** below, and each block filters o
 - **By test**, one row per check with its status (✔ passed, ⚠ failed, ✘ failed and *Must pass*), how strict it is and how many images failed it. The **chevron** of a check that failed opens **which images failed it**: as pictures, each with what is wrong with it (*No date*, *Duplicate*, *Out of order*…) and when it was taken, or as a list (the two buttons of the view). You can **search by file name**, filter by the kind of error and go through the pages. A check of the whole folder (the structure, or the camera) has no pictures: it says what it found.
 - **By image**, one row per image with how many checks it failed (*1 failure of 4*); the chevron lists **every** check, passed or not, and the two buttons of the toolbar show the images as a list or as pictures.
 
-**View details** of an image opens a panel at the right with the image bigger, when it was taken and the result of each check on it. **Run again** repeats the checks.
+**View details** of an image opens a panel at the right with the image bigger, when it was taken and the result of each check on it. **Open its folder** shows the folder of the image in the file explorer, to look at it or remove it. **Run again** repeats the checks.
 
 ![The images that failed a check](img/screenshots/validation-failures.png)
 
@@ -808,7 +811,7 @@ the results, *Failed checks that must pass* lists each one; say why and press **
 the other deployments, and the reason is added to the comments of the deployment, with what had failed; that note is not copied to the next deployment of the location. Running the checks again asks for it
 again, and the acceptance is not kept if the import is left and resumed later. The checks of the images cannot be accepted this way.
 
-For a single deployment the results are laid out as those of the images' checks — the *Images* and *Checks* blocks and the table of results, by test or by image. If some images were taken outside the deployment's dates, a notice offers **Fix the dates and times**, which goes to [Check and fix dates and times](#check-and-fix-dates-and-times); fix them there and run the checks again.
+For a single deployment the results are laid out as those of the images' checks — the *Images* and *Checks* blocks and the table of results, by test or by image. If some images were taken outside the deployment's dates, a notice offers **Fix the dates and times**, which goes to [Check and fix dates and times](#check-and-fix-dates-and-times); fix them there and run the checks again. Importing several deployments, the same button is in the row, once opened, of each deployment whose dates fail, and coming back leaves the import at the same step, with the checks run again.
 
 When the checks are run on a **collection**, the results show the same as those of its deployments: the figures, a message that says
 whether you can continue, and the deployments — or, by check, the table — with the checks each one failed, **View the images**

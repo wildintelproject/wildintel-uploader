@@ -21,7 +21,7 @@ class BrowseFolderAnswer(ExactAnswer):
 
 
 class OpenFolderAnswer(ExactAnswer):
-    """What POST /api/deployment-import/open-folder answers."""
+    """What the routes that open a folder in the file explorer answer."""
     opened: str
 
 

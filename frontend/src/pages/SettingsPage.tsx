@@ -1831,7 +1831,7 @@ function LocationsTab({ project, onDetail, used, openItem }: { project: LocalRes
       <SearchBox label="Search by id, name or time zone" value={search} onChange={setSearch} />
       {trapper && (
         <TrapperPanel<Location>
-          noun="location" onClose={() => setTrapper(false)} keyOf={(l) => String(l.pk)} labelOf={(l) => `${l.location_id}${l.name ? ` — ${l.name}` : ''}`}
+          noun="location" onClose={() => setTrapper(false)} keyOf={(l) => String(l.pk)} labelOf={(l) => `${l.location_id}${l.name ? ` — ${l.name}` : ''}${l.timezone && isValidTimezone(l.timezone) ? '' : ` (saved as UTC: TRAPPER ${l.timezone ? 'has one that is not known' : 'has no time zone'})`}`}
           load={async () => {
             if (project.trapper_pk == null) throw new Error(`${project.acronym} was not taken from TRAPPER, so there are no locations of it to import. Add the research project from TRAPPER first.`)
             return (await api.trapperLocations(NO_CREDENTIALS, project.trapper_pk)).results
@@ -1843,7 +1843,7 @@ function LocationsTab({ project, onDetail, used, openItem }: { project: LocalRes
               if (there(t.location_id)) { problems.push(`${t.location_id} is already there.`); continue }
               if (t.latitude == null || t.longitude == null) { problems.push(`“${t.location_id}” has no coordinates in TRAPPER, and a deployment needs them. Add it by hand instead.`); continue }
               try {
-                await keep({ ...BLANK_LOCATION, in_service: today(), location_id: t.location_id, name: t.name, latitude: String(t.latitude), longitude: String(t.longitude), timezone: t.timezone && isValidTimezone(t.timezone) ? t.timezone : null, ignore_dst: t.ignore_dst ? 'yes' : null }, t.pk)
+                await keep({ ...BLANK_LOCATION, in_service: today(), location_id: t.location_id, name: t.name, latitude: String(t.latitude), longitude: String(t.longitude), timezone: t.timezone && isValidTimezone(t.timezone) ? t.timezone : 'UTC', ignore_dst: t.ignore_dst ? 'yes' : null }, t.pk)
                 added++
               } catch (e) { problems.push(`“${t.location_id}”: ${e instanceof Error ? e.message : 'could not be saved.'}`) }
             }

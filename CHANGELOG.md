@@ -8,6 +8,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## Upcoming release
 
 ### Added
+- **The initial setup offers to import the research project from TRAPPER** (#306), besides creating a new one, and then its locations.
+- **The steps of the initial setup are redesigned** (#306): each record is entered by hand or from a CSV file, chosen or dropped, and what was added is listed in a table.
+- **Two shortcuts when importing** (#308): **Open its folder** in the details of an image with a problem, and, when importing several deployments, **Fix the dates and times…** in the row of one whose dates fail, coming back to the same step.
 - **A failed Must pass check of a deployment can be accepted with a reason** (#303): for that deployment only, the check staying Must pass for the rest. The reason and what had failed are added to the comments of the deployment.
 - **`wucli dump-source`** writes the app's source code — what hangs from `src/wildintel_uploader` — to a text file, or, with `--split`, to files of at most 500 KB (`--max-kb`).
 - **A visit can be added to a past revision, from a file or by hand** (#309): one of a location that has nothing in that revision — closed, or with revisions after it. The
@@ -20,6 +23,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 - **Check and fix dates writes dates as the rest of the application** (#315): `12 Feb 2025, 08:29:24`, also in *Was really taken at*, which no longer depends on the language of the browser.
+- **A location without a timezone in TRAPPER can be imported** (#306): it is taken as UTC; before, keeping it failed.
 - **A file of visits is read strictly** (#349): a revision is `R` and four digits — `abc13xyz` was read as `R0013`, and `13` or `r0013` are no longer taken —, and a whole number (`num_photos`, `camera_interval`, `camera_tilt`, `camera_heading`) with a fraction is refused, not cut (`1.9` was saved as `1`). The entries of Epicollect5 still give the collection as a number: it is made `R0001` when they are read.
 - **What a revision, a collection and a deployment id look like is said once** (#349), in `shared.revision_names`: the checks, the schemas of the API and the readers of files take it from there, and a test keeps it so.
 - **A sync with TRAPPER no longer makes folders outside the research project** (#346): a collection or a deployment whose name had separators or `..` is left out, and the synced folder refuses any path that is not inside the folder of the project.

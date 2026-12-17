@@ -15,6 +15,8 @@ they are on your machine.
     postvalidation checks, preprocess the images (rename, resize, metadata), seal the deployment,
     import a collection, upload the deployment's images, or sync collections. For anything beyond
     a quick import into TRAPPER, use the [web app](user-manual-web.md).
+    Nor does it fix the dates of images whose camera clock was wrong: that is the web app's
+    [Check and fix dates and times](user-manual-web.md#check-and-fix-dates-and-times).
 
 ---
 
@@ -79,6 +81,9 @@ $ wildintel-uploader test-connection
 </div>
 
 The TRAPPER username is the **email** of your account — its import form only accepts that.
+
+`wildintel-uploader catalog projects add` adds a research project by hand, and `catalog locations add` its locations. The web app's
+[initial setup](user-manual-web.md#initial-setup) walks through it all, and can import the project and its locations from TRAPPER.
 
 ## 3. Settings
 

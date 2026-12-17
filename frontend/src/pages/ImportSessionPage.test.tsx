@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react'
+import { TrailProvider, useCurrentTrail } from '../components/Trail'
 import type { ComponentProps } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -29,7 +31,7 @@ vi.mock('../api', () => ({
     listResearchProjects: vi.fn(), saveResearchProject: vi.fn(), listLocalLocations: vi.fn(), saveLocalLocation: vi.fn(),
     validateDeployment: vi.fn(), previousDeployments: vi.fn(), existingDeployments: vi.fn(), collectionPath: vi.fn(), preprocess: vi.fn(), consolidate: vi.fn(), openFolder: vi.fn(),
     trapperGetConfig: vi.fn(), trapperTestConnection: vi.fn(), trapperResearchProjects: vi.fn(), nextRevision: vi.fn(), epicollectEntriesBatch: vi.fn(),
-    closedVisits: vi.fn(), linkVisit: vi.fn(),
+    closedVisits: vi.fn(), linkVisit: vi.fn(), timefixTimeline: vi.fn(),
   },
 }))
 
@@ -108,11 +110,17 @@ beforeEach(() => {
   mockedApi.linkVisit.mockResolvedValue({} as never)
 })
 
+/** The path the header of the application would say (see Trail). */
+function Path() {
+  return <p data-testid="path">{useCurrentTrail()?.steps.map((s) => s.label).join(' › ')}</p>
+}
+const Header = ({ children }: { children: ReactNode }) => <TrailProvider><Path />{children}</TrailProvider>
+
 // Props the page is rendered with — reset for every test.
 let pageProps: ComponentProps<typeof ImportSessionPage> = {}
 
 async function scanSession() {
-  render(<ImportSessionPage {...pageProps} />)
+  render(<ImportSessionPage {...pageProps} />, { wrapper: Header })
   await pickProject() // the origin comes first
   // the latest revision is picked, with all its visits ticked, once they are read
   await waitFor(() => expect(screen.getByRole('button', { name: /Continue to the images/ })).toBeEnabled())
@@ -608,6 +616,95 @@ describe('ImportSessionPage', () => {
 
     await screen.findByText(/Deployments saved to collection/)
     expect(mockedApi.preprocess.mock.calls[0][4]).toEqual(expect.objectContaining({ rename: true, resize: false }))
+  })
+
+  it('goes from a deployment whose dates fail to Check and fix dates, and back to the same step (#308)', async () => {
+    mockedApi.validateDeployment.mockImplementation(async (folder: string) => ({
+      checked_count: 10, deployment_id: { ok: true, message: 'fine' }, sd_card: { ok: true, message: 'fine' },
+      out_of_range: folder === '/s/DONA_01' ? [{ path: 'IMG_0001.jpg', date: '2020-01-01T00:00:00', rule: 'first', expected: 'x' }] : [],
+    }))
+    mockedApi.timefixTimeline.mockResolvedValue({ folder: '/s/DONA_01', period: null, tolerance_hours: 1, images: [], segments: [], undated: [], outside: 0, problems: [], ok: true, corrections: [] })
+    await toDetails()
+    await next() // details → checks
+    await userEvent.click(screen.getByRole('button', { name: 'Run checks' }))
+    expect(screen.queryByRole('button', { name: 'Fix the dates and times of R0003-DONA_02' })).not.toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Fix the dates and times of R0003-DONA_01' }))
+
+    expect(await screen.findByRole('heading', { name: 'Check and fix dates and times' })).toBeInTheDocument()
+    await waitFor(() => expect(mockedApi.timefixTimeline).toHaveBeenCalledWith(expect.objectContaining({ folder: '/s/DONA_01' })))
+    mockedApi.validateDeployment.mockResolvedValue({ checked_count: 7, out_of_range: [], deployment_id: { ok: true, message: 'fine' }, sd_card: { ok: true, message: 'fine' } })
+    await userEvent.click(screen.getAllByRole('button', { name: 'Back' })[0])
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(/^Menu › Import the images$/))   // the header says where one is again
+
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Check and fix dates and times' })).not.toBeInTheDocument())
+    // checked again on coming back: nothing left to fix, and the images are counted as they are now
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled())
+    expect(screen.queryByRole('button', { name: /^Fix the dates and times of/ })).not.toBeInTheDocument()
+    expect(within(screen.getByLabelText('Summary')).getByText('14')).toBeInTheDocument()
+    expect(screen.getByText('14 images')).toBeInTheDocument()   // the chip above the step counts them again too
+  })
+
+  it('prepares again a deployment whose dates were fixed after it was prepared (#308)', async () => {
+    mockedApi.validateDeployment.mockImplementation(async (folder: string) => ({
+      checked_count: 10, deployment_id: { ok: true, message: 'fine' }, sd_card: { ok: true, message: 'fine' },
+      out_of_range: folder === '/s/DONA_01' ? [{ path: 'IMG_0001.jpg', date: '2020-01-01T00:00:00', rule: 'first', expected: 'x' }] : [],
+    }))
+    mockedApi.timefixTimeline.mockResolvedValue({ folder: '/s/DONA_01', period: null, tolerance_hours: 1, images: [], segments: [], undated: [], outside: 0, problems: [], ok: true, corrections: [] })
+    await toChecksSubstep()
+    await userEvent.click(screen.getByRole('button', { name: 'Run checks' }))   // the checks of the images, run again after fixing
+    await waitFor(() => expect(mockedApi.validateImages).toHaveBeenCalledTimes(2))
+    await userEvent.click(await screen.findByRole('button', { name: /^Continue (with|to the dates)/ })) // images → dates
+    await assignLocations()
+    await toDetailsSubstep()
+    await screen.findAllByText(/R0003-DONA_01/)
+    await next() // details → checks
+    await userEvent.click(screen.getByRole('button', { name: 'Run checks' }))
+    await userEvent.type(await screen.findByLabelText('Why it is right: Image dates fit the deployment of R0003-DONA_01'), 'Looked at')
+    await userEvent.click(screen.getByRole('button', { name: /^Accept with reason:/ }))
+    await next() // checks → prepare
+    await userEvent.click(await screen.findByRole('button', { name: 'Prepare 2 deployments' }))
+    expect(await screen.findByText('2 of 2 deployments prepared')).toBeInTheDocument()
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Back' })[0]) // prepare → checks
+    await userEvent.click(await screen.findByRole('button', { name: 'Fix the dates and times of R0003-DONA_01' }))
+    await screen.findByRole('heading', { name: 'Check and fix dates and times' })
+    mockedApi.validateDeployment.mockResolvedValue({ checked_count: 7, out_of_range: [], deployment_id: { ok: true, message: 'fine' }, sd_card: { ok: true, message: 'fine' } })
+    const imagesChecked = mockedApi.validateImages.mock.calls.length
+    await userEvent.click(screen.getAllByRole('button', { name: 'Back' })[0]) // fixing → checks
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled())
+    await next() // checks → prepare
+
+    expect(await screen.findByRole('button', { name: 'Prepare 2 deployments' })).toBeInTheDocument()   // the folder fixed may have been another one
+    expect(mockedApi.validateImages.mock.calls.length).toBe(imagesChecked + 2)
+    expect(screen.queryByRole('button', { name: /^Save \d+ deployments? to my collection$/ })).not.toBeInTheDocument()
+  })
+
+  it('checks, after fixing dates, a folder whose images could not be checked before (#308)', async () => {
+    let down = true
+    mockedApi.validateImages.mockImplementation(async (path) => {
+      if (down && path === '/s/DONA_02') throw new Error('Could not read them.')
+      return { checked_count: 10, corrupted: [] }
+    })
+    mockedApi.validateDeployment.mockImplementation(async (folder: string) => ({
+      checked_count: 10, deployment_id: { ok: true, message: 'fine' }, sd_card: { ok: true, message: 'fine' },
+      out_of_range: folder === '/s/DONA_01' ? [{ path: 'IMG_0001.jpg', date: '2020-01-01T00:00:00', rule: 'first', expected: 'x' }] : [],
+    }))
+    mockedApi.timefixTimeline.mockResolvedValue({ folder: '/s/DONA_01', period: null, tolerance_hours: 1, images: [], segments: [], undated: [], outside: 0, problems: [], ok: true, corrections: [] })
+    await toChecksSubstep()
+    await userEvent.click(screen.getByRole('button', { name: 'Run checks' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue with 1 folder' }))
+    await assignLocations()
+    await toDetailsSubstep()
+    await screen.findAllByText(/R0003-DONA_01/)
+    await next() // details → checks
+    await userEvent.click(screen.getByRole('button', { name: 'Run checks' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Fix the dates and times of R0003-DONA_01' }))
+    await screen.findByRole('heading', { name: 'Check and fix dates and times' })
+    down = false
+    mockedApi.validateDeployment.mockClear()
+    await userEvent.click(screen.getAllByRole('button', { name: 'Back' })[0])
+
+    await waitFor(() => expect(mockedApi.validateDeployment.mock.calls.map((c) => c[0])).toEqual(['/s/DONA_01', '/s/DONA_02']))
   })
 
   it('accepts a failed Must pass check for one deployment only, and keeps the reason in its comments (#303)', async () => {

@@ -1,6 +1,7 @@
 """The reports of the validations, postvalidations and preprocessings (modules.reports) — built, kept, listed, downloaded."""
 import csv
 import io
+import sys
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,7 @@ from tests.support import built
 from wildintel_uploader.entrypoints.wiring import build_reports
 from wildintel_uploader.modules.reports.domain import report as rules
 from wildintel_uploader.modules.reports.domain.ports import ReportMissing
+from wildintel_uploader.modules.reports.infrastructure.report_files import ImagesOnDisk
 
 
 def _jpeg(path: Path, taken: str | None) -> None:
@@ -332,3 +334,51 @@ def test_reports_are_kept_the_same_where_the_folder_has_no_hard_links(tmp_path: 
     files = ReportFiles(lambda: tmp_path / "reports")
     ids = _keep_at_once(files, 8)
     assert len(set(ids)) == 8 and sorted(files.read(i)["n"] for i in ids) == list(range(8))
+
+
+def test_the_folder_of_a_listed_image_is_opened_and_no_other(source: Path, reports: Path, monkeypatch: pytest.MonkeyPatch):
+    from wildintel_uploader.entrypoints.api import reports as routes
+    opened: list[Path] = []
+    monkeypatch.setattr(routes, "_open_in_file_manager", opened.append)
+    client = _client()
+    report_id = client.post("/api/deployment-import/validate-images", json={"path": str(source)}).json()["report_id"]
+    url = f"/api/reports/{report_id}/open-folder"
+
+    assert client.post(url, params={"path": "IMG_0001.JPG"}).json() == {"opened": str(source.resolve())}
+    assert client.post(url, params={"path": "IMG_9999.JPG"}).status_code == 404
+    assert client.post(url, params={"path": "../IMG_0001.JPG"}).status_code == 404
+    assert opened == [source.resolve()]
+
+
+def test_the_folder_of_an_image_is_that_where_it_is_listed_and_never_one_outside(tmp_path: Path):
+    folder, outside = tmp_path / "card", tmp_path / "outside"
+    for directory in (folder / "100MEDIA", folder / "other", outside):
+        directory.mkdir(parents=True)
+    (folder / "other" / "a.jpg").write_bytes(b"a")
+    (outside / "b.jpg").write_bytes(b"b")
+    images = ImagesOnDisk()
+
+    assert images.folder_of(folder, "100MEDIA/gone.jpg") == (folder / "100MEDIA").resolve()   # removed since: its folder is still opened
+    with pytest.raises(ReportMissing):   # the subfolder itself is gone
+        images.folder_of(folder, "101MEDIA/gone.jpg")
+    if sys.platform != "win32":   # a link there needs a privilege
+        (folder / "100MEDIA" / "inside.jpg").symlink_to(folder / "other" / "a.jpg")
+        (folder / "100MEDIA" / "out.jpg").symlink_to(outside / "b.jpg")
+        assert images.folder_of(folder, "100MEDIA/inside.jpg") == (folder / "100MEDIA").resolve()
+        with pytest.raises(ReportMissing):
+            images.folder_of(folder, "100MEDIA/out.jpg")
+
+
+def test_a_file_explorer_that_cannot_be_opened_is_said(source: Path, reports: Path, monkeypatch: pytest.MonkeyPatch):
+    from wildintel_uploader.entrypoints.api import reports as routes
+
+    def fails(path: Path) -> None:
+        raise OSError("no file explorer")
+
+    monkeypatch.setattr(routes, "_open_in_file_manager", fails)
+    client = _client()
+    report_id = client.post("/api/deployment-import/validate-images", json={"path": str(source)}).json()["report_id"]
+    answer = client.post(f"/api/reports/{report_id}/open-folder", params={"path": "IMG_0001.JPG"})
+
+    assert answer.status_code == 500 and "no file explorer" in answer.json()["detail"]
+    assert client.post(f"/api/reports/{report_id}/open-folder", params={"path": "(deployment)"}).status_code == 404
