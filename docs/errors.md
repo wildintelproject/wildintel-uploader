@@ -223,6 +223,12 @@ Every error of the web API is a **problem detail** ([RFC 9457](https://www.rfc-e
 
 <small>Raised as `ProjectNotEmpty`.</small>
 
+### `project-sensor-method-fixed`
+
+**The sensor method can only be changed to both.** A research project with visits keeps its sensor method, or changes it to both: what its visits kept of their cameras stays true.
+
+<small>Raised as `ProjectSensorMethodFixed`.</small>
+
 ### `record-refused`
 
 **The record can't be.** A record of the catalog can't be as it was asked. The detail says why, and `field` which field.

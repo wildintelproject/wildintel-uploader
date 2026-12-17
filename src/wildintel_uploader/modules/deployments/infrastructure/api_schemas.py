@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from wildintel_uploader.shared.answers import ExactAnswer
+from wildintel_uploader.shared.answers import Answer, ExactAnswer
 
 from typing import Literal, Optional
 
@@ -614,8 +614,8 @@ class GuessDetailsAnswer(ExactAnswer):
     warnings: list[str]
 
 
-class LocalDeployment(ExactAnswer):
-    """A deployment found in a folder.
+class LocalDeployment(Answer):
+    """A deployment found in a folder: its deployment.json, whole — the keys every one has are said, and the rest it holds is passed on.
 
     Attributes:
         deployment_id: Its id.

@@ -1,3 +1,4 @@
+import { captureMethodLabel } from '../captureMethod'
 import type { ReactNode } from 'react'
 import { daysBetween, formatLocal } from '../dateFormat'
 import { FEATURE_TYPE_OPTIONS, btnOutline } from '../pages/ImportDeploymentPage'
@@ -86,13 +87,14 @@ export default function DeploymentDetails({ deployment: d, fields, creation, upl
                 {present(who.retrieved) && <Field label="Retrieved by">{who.retrieved}</Field>}
               </dl>
             </Card>
-            {[f.camera_id, f.camera_model, f.camera_interval, f.detection_distance].some(present) && (
+            {[f.camera_id, f.camera_model, f.camera_interval, f.detection_distance, f.capture_method].some(present) && (
               <Card title="Camera" tone="stroke-sky-400" icon={<><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" /><circle cx="12" cy="13" r="3" /></>}>
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
                   {present(f.camera_id) && <Field label="Camera id">{f.camera_id}</Field>}
                   {present(f.camera_model) && <Field label="Model">{f.camera_model}</Field>}
                   {present(f.camera_interval) && <Field label="Delay">{f.camera_interval} s</Field>}
                   {present(f.detection_distance) && <Field label="Detection distance">{f.detection_distance} m</Field>}
+                  {present(f.capture_method) && <Field label="Capture method">{captureMethodLabel(f.capture_method)}</Field>}
                 </dl>
               </Card>
             )}

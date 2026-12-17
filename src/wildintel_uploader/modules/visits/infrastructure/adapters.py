@@ -21,6 +21,7 @@ from wildintel_uploader.modules.visits.domain.ports import (
 )
 from wildintel_uploader.modules.deployments.domain.ports import CollectionLayout
 from wildintel_uploader.modules.visits.infrastructure.kept_visits import KeptVisits
+from wildintel_uploader.shared.deployment_record import only_capture_method
 from wildintel_uploader.modules.visits.domain.shapes import Camera, ClosedVisit, Location, SdCard, Trapper, UnknownVisit
 
 
@@ -159,6 +160,13 @@ class CatalogOfTheVisits(VisitCatalog):
         """See VisitCatalog.require_project."""
         with _failed():
             self._catalog().require_project(project, active=active)
+
+    def capture_method(self, project: str) -> str | None:
+        """See VisitCatalog.capture_method."""
+        with _failed():
+            kept = self._catalog().projects(include_deleted=True)
+        found = next((p for p in kept if p.acronym.lower() == project.lower()), None)
+        return only_capture_method(found.sensor_method) if found else None
 
     def locations(self, project: str, include_deleted: bool = False) -> list[Location]:
         """See VisitCatalog.locations."""

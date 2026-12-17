@@ -36,6 +36,7 @@ class DeploymentRecord(Protocol):
         detection_distance: In metres.
         timestamp_issues: Whether its dates have problems.
         bait_use: Whether bait was used.
+        capture_method: How its camera was triggered: ``activityDetection`` or ``timeLapse``.
         feature_type: Where it is: ``roadPaved``, ``trailGame``…
         habitat: Its habitat.
         deployment_groups: The groups it is of.
@@ -101,6 +102,9 @@ class DeploymentRecord(Protocol):
     def bait_use(self) -> bool | None:
         """Whether bait was used."""
     @property
+    def capture_method(self) -> str | None:
+        """How its camera was triggered."""
+    @property
     def feature_type(self) -> str | None:
         """Where it is: ``roadPaved``, ``trailGame``…"""
     @property
@@ -134,3 +138,19 @@ class DeploymentRecord(Protocol):
             The copy.
         """
         ...
+
+
+def only_capture_method(sensor_method) -> str | None:
+    """The only way the cameras of a research project are triggered, from its ``sensor_method`` (#310).
+
+    Args:
+        sensor_method: 1 activity detection, 2 time-lapse, 3 both.
+
+    Returns:
+        ``activityDetection`` or ``timeLapse``; None for both, or anything else.
+
+    Examples:
+        >>> only_capture_method(2), only_capture_method(3)
+        ('timeLapse', None)
+    """
+    return {1: "activityDetection", 2: "timeLapse"}.get(sensor_method)

@@ -10,7 +10,7 @@ from typing import Any, cast
 from wildintel_uploader.modules.catalog.domain import rules
 from wildintel_uploader.modules.catalog.domain.models import (
     DEFAULT_TIMEZONE, EQUIPMENT_KINDS, Camera, CatalogError, SdCard, EquipmentArchived, EquipmentStatusRefused, EquipmentWithoutProject, Location, LocationArchived, LocationExists, LocationFromTrapper, LocationHasVisits, LocationTimeFixed, NewLocationStatus,
-    ProjectArchived, ProjectExists, ProjectHasVisits, ProjectNotActive, ProjectNotEmpty, ResearchProject, Role, SiteStatusRefused, Trapper,
+    ProjectArchived, ProjectExists, ProjectHasVisits, ProjectNotActive, ProjectNotEmpty, ProjectSensorMethodFixed, ResearchProject, Role, SiteStatusRefused, Trapper,
     UnknownCamera, UnknownLocation, UnknownProject, UnknownTrapper, is_utc,
 )
 from wildintel_uploader.modules.catalog.domain.ports import (
@@ -120,6 +120,8 @@ class CatalogUseCases(CatalogService):
         before = self.repository.read_project(project.acronym)
         if before is not None and not before.deleted:
             raise ProjectExists(project.acronym)
+        if before is not None:   # one removed comes back with what it had
+            self._keep_sensor_method(before, project.sensor_method)
         kept = rules.stamped(project, before, self.clock.now(), self.new_id)
         if before is None:
             self.repository.add_project(kept)
@@ -136,9 +138,24 @@ class CatalogUseCases(CatalogService):
         wanted = {k: v for k, v in changes.items() if k not in ("acronym", "audit")}
         if wanted.get("status") == "planned" and project.status != "planned" and self.visits.has_visits(project.acronym):
             raise ProjectHasVisits(acronym)
-        kept = rules.stamped(replace(project, **wanted), project, self.clock.now(), self.new_id)
+        changed = replace(project, **wanted)
+        self._keep_sensor_method(project, changed.sensor_method)
+        kept = rules.stamped(changed, project, self.clock.now(), self.new_id)
         self.repository.save_project(kept)
         return kept
+
+    def _keep_sensor_method(self, project: ResearchProject, wanted: int) -> None:
+        """Refuses a change of the sensor method of a research project with visits, unless it is to both (#310).
+
+        Args:
+            project: The research project, as it is kept.
+            wanted: The sensor method asked for.
+
+        Raises:
+            ProjectSensorMethodFixed: It has visits, and the method changes to one only.
+        """
+        if wanted not in (project.sensor_method, 3) and self.visits.has_visits(project.acronym):
+            raise ProjectSensorMethodFixed(project.acronym)
 
     def delete_project(self, acronym: str) -> None:
         """See CatalogProjects.delete_project."""

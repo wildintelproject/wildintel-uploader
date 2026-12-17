@@ -853,6 +853,21 @@
             ],
             "title": "Camera Tilt"
           },
+          "capture_method": {
+            "anyOf": [
+              {
+                "enum": [
+                  "activityDetection",
+                  "timeLapse"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capture Method"
+          },
           "card_status": {
             "anyOf": [
               {
@@ -2622,6 +2637,21 @@
             ],
             "title": "Camera Tilt"
           },
+          "capture_method": {
+            "anyOf": [
+              {
+                "enum": [
+                  "activityDetection",
+                  "timeLapse"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capture Method"
+          },
           "card_status": {
             "anyOf": [
               {
@@ -3958,6 +3988,21 @@
             ],
             "title": "Camera Tilt"
           },
+          "capture_method": {
+            "anyOf": [
+              {
+                "enum": [
+                  "activityDetection",
+                  "timeLapse"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capture Method"
+          },
           "comments": {
             "anyOf": [
               {
@@ -4261,6 +4306,21 @@
             ],
             "title": "Camera Tilt"
           },
+          "capture_method": {
+            "anyOf": [
+              {
+                "enum": [
+                  "activityDetection",
+                  "timeLapse"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capture Method"
+          },
           "comments": {
             "anyOf": [
               {
@@ -4441,6 +4501,7 @@
           "detection_distance",
           "timestamp_issues",
           "bait_use",
+          "capture_method",
           "feature_type",
           "habitat",
           "deployment_groups",
@@ -7550,6 +7611,21 @@
             ],
             "title": "Camera Tilt"
           },
+          "capture_method": {
+            "anyOf": [
+              {
+                "enum": [
+                  "activityDetection",
+                  "timeLapse"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capture Method"
+          },
           "card_status": {
             "anyOf": [
               {
@@ -8127,6 +8203,21 @@
               }
             ],
             "title": "Camera Tilt"
+          },
+          "capture_method": {
+            "anyOf": [
+              {
+                "enum": [
+                  "activityDetection",
+                  "timeLapse"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capture Method"
           },
           "card_status": {
             "anyOf": [
@@ -8805,8 +8896,8 @@
         "type": "object"
       },
       "LocalDeployment": {
-        "additionalProperties": false,
-        "description": "A deployment found in a folder.\n\nAttributes:\n    deployment_id: Its id.\n    location_id: Its location.\n    start_date: When it started.",
+        "additionalProperties": true,
+        "description": "A deployment found in a folder: its deployment.json, whole — the keys every one has are said, and the rest it holds is passed on.\n\nAttributes:\n    deployment_id: Its id.\n    location_id: Its location.\n    start_date: When it started.",
         "properties": {
           "deployment_id": {
             "title": "Deployment Id",
@@ -12388,6 +12479,21 @@
               }
             ],
             "title": "Camera Tilt"
+          },
+          "capture_method": {
+            "anyOf": [
+              {
+                "enum": [
+                  "activityDetection",
+                  "timeLapse"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capture Method"
           },
           "card_status": {
             "anyOf": [
@@ -16340,6 +16446,21 @@
             ],
             "title": "Camera Tilt"
           },
+          "capture_method": {
+            "anyOf": [
+              {
+                "enum": [
+                  "activityDetection",
+                  "timeLapse"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capture Method"
+          },
           "card_status": {
             "anyOf": [
               {
@@ -18009,6 +18130,21 @@
             ],
             "title": "Camera Tilt"
           },
+          "capture_method": {
+            "anyOf": [
+              {
+                "enum": [
+                  "activityDetection",
+                  "timeLapse"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capture Method"
+          },
           "card_status": {
             "anyOf": [
               {
@@ -18319,7 +18455,7 @@
       },
       "VisitTold": {
         "additionalProperties": false,
-        "description": "A visit as the app tells it: the people, the card and the location by their names, not by their records. Every field is there when the\nvisit has it (see ``domain.shapes.Visit``).\n\nAttributes:\n    id: Its id.\n    location_id: Its location, in any case.\n    session: The revision: ``R0001``…\n    date: Its day, on the wall clock of the location.\n    time: Its time.\n    when: The instant, in UTC.\n    actions: ``SiteStart``, ``Installation``, ``Revision``, ``Desinstallation``, ``Stolen`` or ``Archive``.\n    trappers: Who went, by name.\n    camera_status: How it found the camera.\n    battery_status: ``OK`` or ``NoBatteries``.\n    card_status: ``OK`` or ``CardFull``.\n    num_photos: The photos it counted on the card.\n    sd: The SD card left, by its label.\n    date_time_ok: Whether the camera's clock was right.\n    calibration: Whether the camera was calibrated.\n    latitude: Where, WGS84.\n    longitude: Where, WGS84.\n    deployment_id: The deployment it started, once its images are imported.\n    no_images: Why the deployment it started has no images, when the person closed it so (#287): ``lost``, ``card_failed``, ``camera_broken`` or ``other``.\n    no_images_note: What else is said of it.\n    state: ``deployed``, ``collected``, ``stolen``, ``no_images``, ``not_visited`` or ``no_camera``.\n    created_at: When it was made.\n    updated_at: When it was last changed.\n    setup_by: Who set it up, by name.\n    camera_ref: The record of the camera, by its id.\n    camera_id: The label of the camera.\n    camera_model: Its model.\n    camera_serial: Its serial number.\n    camera_interval: Seconds between two triggers.\n    camera_height: In metres.\n    camera_depth: In metres.\n    camera_tilt: Degrees.\n    camera_heading: Degrees from north.\n    detection_distance: In metres.\n    timestamp_issues: Whether its dates have problems.\n    bait_use: Whether bait was used.\n    feature_type: Where it is.\n    habitat: Its habitat.\n    deployment_groups: The groups it is of.\n    comments: What was noted.\n    tags: Its tags.",
+        "description": "A visit as the app tells it: the people, the card and the location by their names, not by their records. Every field is there when the\nvisit has it (see ``domain.shapes.Visit``).\n\nAttributes:\n    id: Its id.\n    location_id: Its location, in any case.\n    session: The revision: ``R0001``…\n    date: Its day, on the wall clock of the location.\n    time: Its time.\n    when: The instant, in UTC.\n    actions: ``SiteStart``, ``Installation``, ``Revision``, ``Desinstallation``, ``Stolen`` or ``Archive``.\n    trappers: Who went, by name.\n    camera_status: How it found the camera.\n    battery_status: ``OK`` or ``NoBatteries``.\n    card_status: ``OK`` or ``CardFull``.\n    num_photos: The photos it counted on the card.\n    sd: The SD card left, by its label.\n    date_time_ok: Whether the camera's clock was right.\n    calibration: Whether the camera was calibrated.\n    latitude: Where, WGS84.\n    longitude: Where, WGS84.\n    deployment_id: The deployment it started, once its images are imported.\n    no_images: Why the deployment it started has no images, when the person closed it so (#287): ``lost``, ``card_failed``, ``camera_broken`` or ``other``.\n    no_images_note: What else is said of it.\n    state: ``deployed``, ``collected``, ``stolen``, ``no_images``, ``not_visited`` or ``no_camera``.\n    created_at: When it was made.\n    updated_at: When it was last changed.\n    setup_by: Who set it up, by name.\n    camera_ref: The record of the camera, by its id.\n    camera_id: The label of the camera.\n    camera_model: Its model.\n    camera_serial: Its serial number.\n    camera_interval: Seconds between two triggers.\n    camera_height: In metres.\n    camera_depth: In metres.\n    camera_tilt: Degrees.\n    camera_heading: Degrees from north.\n    detection_distance: In metres.\n    timestamp_issues: Whether its dates have problems.\n    bait_use: Whether bait was used.\n    capture_method: How the camera left is triggered.\n    feature_type: Where it is.\n    habitat: Its habitat.\n    deployment_groups: The groups it is of.\n    comments: What was noted.\n    tags: Its tags.",
         "properties": {
           "actions": {
             "anyOf": [
@@ -18489,6 +18625,21 @@
               }
             ],
             "title": "Camera Tilt"
+          },
+          "capture_method": {
+            "anyOf": [
+              {
+                "enum": [
+                  "activityDetection",
+                  "timeLapse"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capture Method"
           },
           "card_status": {
             "anyOf": [
@@ -19149,6 +19300,21 @@
               }
             ],
             "title": "Camera Tilt"
+          },
+          "capture_method": {
+            "anyOf": [
+              {
+                "enum": [
+                  "activityDetection",
+                  "timeLapse"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capture Method"
           },
           "card_status": {
             "anyOf": [

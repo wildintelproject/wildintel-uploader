@@ -1,3 +1,4 @@
+import { asksCaptureMethod, withCaptureMethod } from '../captureMethod'
 import { inTheApp } from '../researchProjects'
 import TimeFixPage from './TimeFixPage'
 import AcceptFailedChecks, { isAccepted, withAccepted } from '../components/AcceptFailedChecks'
@@ -577,7 +578,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   function fieldsOf(name: string): DeploymentFields {
     const entry = drafts[name]
     if (!entry) return EMPTY_DEPLOYMENT_FIELDS
-    return { ...entry.fields, deployment_id: buildDeploymentId(revision, entry.fields.location_id) }
+    return withCaptureMethod({ ...entry.fields, deployment_id: buildDeploymentId(revision, entry.fields.location_id) }, project)
   }
 
   const errorsOf = (name: string) => validateDeployment(fieldsOf(name), drafts[name]?.timezone ?? '')
@@ -1836,7 +1837,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
 
                       <LockedDetailsContext.Provider value={Boolean(visitOf(d.name) || previousFound[`${projectId}|${fieldsOf(d.name).deployment_id}`]) && (detailsPick[d.name] ?? 'merge') !== 'manual'}>
                         <DetailsFromContext.Provider value={[visitOf(d.name) && `Visit ${visitOf(d.name)!.visit.session}`, previousFound[`${projectId}|${fieldsOf(d.name).deployment_id}`]?.deployment_id].filter(Boolean).join(' & ') || null}>
-                          <MoreDetailsForm deployment={fields} errors={activeErrors_of(d.name)} onField={(key, value) => updateField(d.name, key, value)} />
+                          <MoreDetailsForm deployment={fields} errors={activeErrors_of(d.name)} onField={(key, value) => updateField(d.name, key, value)} askCaptureMethod={asksCaptureMethod(project)} />
                         </DetailsFromContext.Provider>
                       </LockedDetailsContext.Provider>
                     </div>

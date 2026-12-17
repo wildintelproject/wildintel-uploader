@@ -17,6 +17,27 @@ FeatureType = Literal[
     "culvert", "burrow", "nestSite", "carcass", "waterSource", "fruitingTree",
 ]
 
+# How a camera is triggered, as Camtrap DP names it for each image (media.captureMethod). The app keeps one for each deployment, as TRAPPER does.
+CaptureMethod = Literal["activityDetection", "timeLapse"]
+
+
+def capture_method_code(value) -> str | None:
+    """A capture method as it is written — found ignoring case, spaces, hyphens and underscores — or None when it is neither.
+
+    Args:
+        value: The method, as it is written.
+
+    Returns:
+        ``activityDetection``, ``timeLapse``, or None.
+
+    Examples:
+        >>> capture_method_code("Time lapse"), capture_method_code("motion"), capture_method_code("both")
+        ('timeLapse', 'activityDetection', None)
+    """
+    word = "".join(str(value).split()).lower().replace("_", "").replace("-", "")
+    return {"activitydetection": "activityDetection", "activity": "activityDetection", "motion": "activityDetection", "motiontrigger": "activityDetection",
+            "timelapse": "timeLapse"}.get(word)
+
 
 class DeploymentFields(BaseModel):
     """One row of the Camtrap Data Package "deployments" table — see
@@ -52,6 +73,7 @@ class DeploymentFields(BaseModel):
 
     timestamp_issues: Optional[bool] = None
     bait_use: Optional[bool] = None
+    capture_method: Optional[CaptureMethod] = None   # not a column of Camtrap DP's deployments: of its images
     feature_type: Optional[FeatureType] = None
     habitat: Optional[str] = None
     # deploymentGroups — the standard's single field for what Trapper keeps

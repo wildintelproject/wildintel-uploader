@@ -10,6 +10,7 @@ from typing import cast
 from pydantic import BaseModel, ConfigDict, ValidationError, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
+from wildintel_uploader.shared.camtrap import capture_method_code
 from wildintel_uploader.modules.visits.domain import rules as visit_rules
 from wildintel_uploader.modules.visits.domain import visit_file as rules
 from wildintel_uploader.modules.visits.domain.ports import Visit, VisitFile
@@ -83,6 +84,7 @@ class CsvVisit(BaseModel):
     detection_distance: float | None = None
     timestamp_issues: bool | None = None
     bait_use: bool | None = None
+    capture_method: str | None = None
     calibration: bool | None = None
     feature_type: str | None = None
     habitat: str | None = None
@@ -120,6 +122,16 @@ class CsvVisit(BaseModel):
             PydanticCustomError: It is not one of the codes.
         """
         return _read(value, rules.card_code, "card_batteries_invalid")
+
+    @field_validator("capture_method", mode="before")
+    @classmethod
+    def _capture(cls, value):
+        """How the camera is triggered.
+
+        Raises:
+            PydanticCustomError: It is neither activity detection nor time-lapse.
+        """
+        return _read(value, capture_method_code, "capture_method_invalid", "'{value}' is not activityDetection or timeLapse.")
 
     @field_validator("battery_status", mode="before")
     @classmethod

@@ -10,7 +10,7 @@ from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-from wildintel_uploader.modules.catalog.domain.ports import CatalogLocations
+from wildintel_uploader.modules.catalog.domain.ports import CatalogService
 from wildintel_uploader.modules.deployments.application.seal import Sealing
 from wildintel_uploader.modules.deployments.domain import repair as rules
 from wildintel_uploader.modules.deployments.domain.models import DeploymentMissing, DeploymentsFailed
@@ -20,6 +20,7 @@ from wildintel_uploader.modules.deployments.domain.seal import SEAL_FILE
 from wildintel_uploader.modules.deployments.domain.shapes import Inspection, RepairableCollection, RepairableDeployment, RepairEvent, RepairStep, StepStatus
 from wildintel_uploader.modules.preprocessing.domain import models as pre
 from wildintel_uploader.modules.reports.domain.ports import ReportsService
+from wildintel_uploader.shared.deployment_record import only_capture_method
 from wildintel_uploader.shared.errors import StorageError
 
 logger = logging.getLogger(__name__)
@@ -39,6 +40,22 @@ def _step(name: str, status: StepStatus, message: str) -> RepairStep:
     return {"type": "step", "step": name, "status": status, "message": message}
 
 
+def _said(record: dict | None) -> dict | None:
+    """The fields of a record that say something.
+
+    Args:
+        record: The record, or None.
+
+    Returns:
+        It without the fields that are None; None for none.
+
+    Examples:
+        >>> _said({"a": 1, "b": None}), _said(None)
+        ({'a': 1}, None)
+    """
+    return None if record is None else {k: v for k, v in record.items() if v is not None}
+
+
 class Repairing:
     """Repairs the deployments kept in the collections folder: the collections and the folders that are deployments, the state of one, and its
     metadata written again from what the folder holds, then sealed and reported.
@@ -52,7 +69,7 @@ class Repairing:
         now: The time now.
     """
 
-    def __init__(self, folder: RepairFolder, sealing: Callable[[], Sealing], reports: Callable[[], ReportsService], catalog: Callable[[], CatalogLocations],
+    def __init__(self, folder: RepairFolder, sealing: Callable[[], Sealing], reports: Callable[[], ReportsService], catalog: Callable[[], CatalogService],
                  defaults: Callable[[], dict], now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> None:
         self._folder, self._sealing, self._reports, self._catalog, self._defaults, self._now = folder, sealing, reports, catalog, defaults, now
 
@@ -271,13 +288,17 @@ class Repairing:
         record = rules.deployment_record(deployment_id, location_id, location, {c.model for c in cameras.values() if c.model},
                                          {c.camera_id for c in cameras.values() if c.camera_id}, old_deployment,
                                          pre.localize(start, zone, ignore_dst=ignore_dst).isoformat(), pre.localize(end, zone, ignore_dst=ignore_dst).isoformat())
+        # one saved before the capture method was kept takes its research project's; activity detection when it uses both (#310)
+        kept = next((p for p in catalog.projects(include_deleted=True) if p.acronym.lower() == project.lower()), None)
+        if kept and not record.get("capture_method"):
+            record["capture_method"] = only_capture_method(kept.sensor_method) or "activityDetection"
         try:
             deployment = folder.as_deployment(record)
         except ValueError as exc:
             file_results.append((DEPLOYMENT_METADATA_FILE, False, f"could not be rebuilt — {exc}"))
             raise rules.RepairError(f"deployment.json can't be rebuilt: {exc}. Add what is missing (the location's coordinates, for one) and repair it again.") from exc
         body = folder.record_of(deployment)
-        if old_deployment != body:
+        if _said(old_deployment) != _said(body):   # a field nothing says is the same as one not there: an older file lacks the newer ones
             folder.write_deployment(dest, body)
             written.append(DEPLOYMENT_METADATA_FILE)
             what = rules.what_changed(old_deployment, body)

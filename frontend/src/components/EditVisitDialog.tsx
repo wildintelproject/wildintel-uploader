@@ -1,3 +1,4 @@
+import { CAPTURE_METHOD_OPTIONS, asksCaptureMethod, cameraStays } from '../captureMethod'
 import { actionLabel } from '../visitActions'
 import { useEffect, useState } from 'react'
 import { api } from '../api'
@@ -34,11 +35,12 @@ export default function EditVisitDialog({ projectId, visit, onClose, onSaved }: 
     card: visit.card_status ?? '', battery: visit.battery_status ?? '', photos: str(visit.num_photos), sd: visit.sd ?? '', dateTimeOk: visit.date_time_ok ?? '', calibration: yesNo(visit.calibration),
     trappers: visit.trappers ?? '', latitude: str(visit.latitude), longitude: str(visit.longitude),
     interval: str(visit.camera_interval), height: str(visit.camera_height), depth: str(visit.camera_depth), tilt: str(visit.camera_tilt), heading: str(visit.camera_heading), distance: str(visit.detection_distance),
-    timestampIssues: yesNo(visit.timestamp_issues), bait: yesNo(visit.bait_use), feature: visit.feature_type ?? '', habitat: visit.habitat ?? '', groups: visit.deployment_groups ?? '',
+    timestampIssues: yesNo(visit.timestamp_issues), bait: yesNo(visit.bait_use), capture: visit.capture_method ?? 'activityDetection', feature: visit.feature_type ?? '', habitat: visit.habitat ?? '', groups: visit.deployment_groups ?? '',
     tags: (visit.tags ?? []).join(', '), comments: visit.comments ?? '',
   })
   const [entities, setEntities] = useState<{ cameras: Camera[]; cards: SdCard[]; trappers: string[] } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [asksCapture, setAsksCapture] = useState(false)
   const [saving, setSaving] = useState(false)
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }))
   const toggle = (a: string) => set({ actions: form.actions.includes(a) ? form.actions.filter((x) => x !== a) : [...form.actions, a] })
@@ -54,6 +56,14 @@ export default function EditVisitDialog({ projectId, visit, onClose, onSaved }: 
         trappers: (s.FIELDWORK?.trappers ?? []).filter((t) => !t.status || t.status === 'active').map((t) => t.name),
       })
     }).catch(() => { if (!cancelled) setError('Could not read the cameras, the SD cards and the trappers.') })
+    return () => { cancelled = true }
+  }, [projectId])
+
+  useEffect(() => {
+    let cancelled = false
+    api.listResearchProjects().then((r) => {
+      if (!cancelled) setAsksCapture(asksCaptureMethod(r.results.find((p) => p.acronym.toLowerCase() === projectId.toLowerCase())))
+    }).catch(() => { if (!cancelled) setError('Could not read the research project.') })
     return () => { cancelled = true }
   }, [projectId])
 
@@ -75,6 +85,7 @@ export default function EditVisitDialog({ projectId, visit, onClose, onSaved }: 
       num_photos: form.card === 'CardFull' ? null : number(form.photos), sd: text(form.sd), date_time_ok: text(form.dateTimeOk), calibration: fromYesNo(form.calibration), trappers: text(form.trappers), setup_by: text(form.trappers),
       latitude: number(form.latitude), longitude: number(form.longitude), camera_interval: number(form.interval), camera_height: number(form.height), camera_depth: number(form.depth),
       camera_tilt: number(form.tilt), camera_heading: number(form.heading), detection_distance: number(form.distance), timestamp_issues: fromYesNo(form.timestampIssues), bait_use: fromYesNo(form.bait),
+      capture_method: !cameraStays(form.actions) ? null : asksCapture ? form.capture : visit.capture_method ?? null,
       feature_type: form.feature || null, habitat: text(form.habitat), deployment_groups: text(form.groups), tags: form.tags.split(/[,|]/).map((t) => t.trim()).filter(Boolean), comments: text(form.comments),
     } as unknown as StoredVisit
     try {
@@ -162,6 +173,7 @@ export default function EditVisitDialog({ projectId, visit, onClose, onSaved }: 
           {field('ev-distance', 'Detection distance (m)', 'distance', 'number', { min: 0, step: 'any' })}
           {choice('ev-timestamp', 'Timestamp issues', 'timestampIssues', yesNoOptions)}
           {choice('ev-bait', 'Bait use', 'bait', yesNoOptions)}
+          {asksCapture && cameraStays(form.actions) && choice('ev-capture', 'Capture method', 'capture', CAPTURE_METHOD_OPTIONS)}
           {choice('ev-feature', 'Feature type', 'feature', [{ value: '', label: 'Not said' }, ...FEATURE_TYPE_OPTIONS])}
           {field('ev-habitat', 'Habitat', 'habitat')}
           {field('ev-groups', 'Deployment groups', 'groups')}

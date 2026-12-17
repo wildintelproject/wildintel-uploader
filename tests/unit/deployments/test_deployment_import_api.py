@@ -49,12 +49,14 @@ def test_check_collection(tmp_path: Path):
 
 def test_list_local_deployments(tmp_path: Path):
     from wildintel_uploader.modules.deployments.infrastructure import collections as layout
-    layout.write_deployment_metadata(tmp_path / "R0001-DONA_01", {"deployment_id": "R0001-DONA_01", "location_id": "DONA_01", "start_date": "2024-09-04T13:10:00"})
+    layout.write_deployment_metadata(tmp_path / "R0001-DONA_01", {"deployment_id": "R0001-DONA_01", "location_id": "DONA_01", "start_date": "2024-09-04T13:10:00",
+                                                                     "latitude": 37.0, "capture_method": "timeLapse"})
 
     response = _client().post("/api/deployment-import/list-local-deployments", json={"path": str(tmp_path)})
 
     assert response.status_code == 200
     assert response.json()["results"][0]["deployment_id"] == "R0001-DONA_01"
+    assert response.json()["results"][0]["capture_method"] == "timeLapse"   # the whole record, not only what the schema says
 
 
 def test_import_local(tmp_path: Path):

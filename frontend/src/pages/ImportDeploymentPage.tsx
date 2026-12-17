@@ -1,3 +1,4 @@
+import { captureMethodLabel, CAPTURE_METHOD_OPTIONS, asksCaptureMethod, withCaptureMethod, type CaptureMethod } from '../captureMethod'
 import { inTheApp, listWorking } from '../researchProjects'
 import AcceptFailedChecks, { isAccepted, withAccepted, withoutAccepted } from '../components/AcceptFailedChecks'
 import type { Acceptances, Failure } from '../components/AcceptFailedChecks'
@@ -659,6 +660,7 @@ export function fillFromVisit(d: DeploymentFields, start: StoredVisit): Deployme
     camera_interval: start.camera_interval ?? d.camera_interval, camera_height: start.camera_height ?? d.camera_height, camera_depth: start.camera_depth ?? d.camera_depth,
     camera_tilt: start.camera_tilt ?? d.camera_tilt, camera_heading: start.camera_heading ?? d.camera_heading, detection_distance: start.detection_distance ?? d.detection_distance,
     timestamp_issues: start.timestamp_issues ?? d.timestamp_issues, bait_use: start.bait_use ?? d.bait_use,
+    capture_method: start.capture_method ?? d.capture_method,
     feature_type: start.feature_type ?? d.feature_type, habitat: start.habitat ?? d.habitat, deployment_groups: start.deployment_groups ?? d.deployment_groups,
     tags: start.tags?.length ? start.tags : d.tags,
   }
@@ -1106,7 +1108,7 @@ const DEPTHS = [0.5, 1, 2, 5]
 const TILTS: { label: string; degrees: number }[] = [{ label: 'Down −90°', degrees: -90 }, { label: 'Level 0°', degrees: 0 }, { label: 'Up 90°', degrees: 90 }]
 
 /** The optional details of a deployment — its camera, its site, its groups, tags and comments — as three cards, every field in view. */
-export function MoreDetailsForm({ deployment, errors, onField, cameraExtra, cameraNotice, cameraPicker, beforeMounted, hideSetup = false, afterCamera, camtrapTags = false, requiredKeys = [], cameraMissing = 0, hideSetupBy = false }: {
+export function MoreDetailsForm({ deployment, errors, onField, cameraExtra, cameraNotice, cameraPicker, beforeMounted, hideSetup = false, afterCamera, camtrapTags = false, requiredKeys = [], cameraMissing = 0, hideSetupBy = false, askCaptureMethod = false }: {
   deployment: DeploymentFields; errors: ReturnType<typeof shownErrors>
   onField: <K extends keyof DeploymentFields>(key: K, value: DeploymentFields[K]) => void
   /** More fields for the Camera card, of the page that uses the form: how many there are, how many are filled in, and the fields themselves. */
@@ -1129,6 +1131,8 @@ export function MoreDetailsForm({ deployment, errors, onField, cameraExtra, came
   cameraMissing?: number
   /** A page that already asks who went — its visits — does not ask who set the camera up again. */
   hideSetupBy?: boolean
+  /** The research project uses both capture methods: which one this camera has is chosen (#310). */
+  askCaptureMethod?: boolean
 }) {
   const ask = (key: string) => requiredKeys.includes(key)
   const [mount, setMount] = useState<'above' | 'below'>(deployment.camera_depth != null ? 'below' : 'above')
@@ -1149,6 +1153,7 @@ export function MoreDetailsForm({ deployment, errors, onField, cameraExtra, came
     mount === 'above' ? deployment.camera_height != null && `${deployment.camera_height} m above the ground` : deployment.camera_depth != null && `${deployment.camera_depth} m below the surface`,
     deployment.camera_tilt != null && `tilt ${deployment.camera_tilt}°`, deployment.camera_heading != null && `heading ${deployment.camera_heading}°`,
     deployment.camera_interval != null && `delay ${deployment.camera_interval} s`, deployment.detection_distance != null && `detects up to ${deployment.detection_distance} m`,
+    askCaptureMethod && !hideSetup && captureMethodLabel(deployment.capture_method ?? 'activityDetection'),
   ])
   const siteSummary = sum([
     FEATURE_TYPE_OPTIONS.find((o) => o.value === deployment.feature_type)?.label, deployment.habitat, deployment.setup_by && `set up by ${deployment.setup_by}`,
@@ -1158,9 +1163,9 @@ export function MoreDetailsForm({ deployment, errors, onField, cameraExtra, came
   return (
     <CamtrapDpContext.Provider value={camtrapTags}>
     <div>
-      <SectionCard title="Camera" icon={camera.icon} total={7 + (cameraExtra?.total ?? 0)} summary={cameraSummary}
+      <SectionCard title="Camera" icon={camera.icon} total={7 + (askCaptureMethod && !hideSetup ? 1 : 0) + (cameraExtra?.total ?? 0)} summary={cameraSummary}
                    missing={emptyIn(['camera_model', 'camera_id', 'camera_height', 'camera_tilt', 'camera_heading', 'camera_interval', 'detection_distance']) + cameraMissing}
-                   filled={count([deployment.camera_model, deployment.camera_id, mount === 'above' ? deployment.camera_height : deployment.camera_depth, deployment.camera_tilt, deployment.camera_heading, deployment.camera_interval, deployment.detection_distance]) + (cameraExtra?.filled ?? 0)}>
+                   filled={count([deployment.camera_model, deployment.camera_id, mount === 'above' ? deployment.camera_height : deployment.camera_depth, deployment.camera_tilt, deployment.camera_heading, deployment.camera_interval, deployment.detection_distance]) + (askCaptureMethod && !hideSetup ? 1 : 0) + (cameraExtra?.filled ?? 0)}>
         {cameraNotice && <CamtrapDpContext.Provider value={false}>{cameraNotice}</CamtrapDpContext.Provider>}
         {/* what was there, then how the camera is — its state —, then the camera itself: the state is not of the one put up, but of the one that was there */}
         {cameraExtra && cameraExtra.show !== false && (
@@ -1177,6 +1182,15 @@ export function MoreDetailsForm({ deployment, errors, onField, cameraExtra, came
                    value={deployment.camera_model ?? ''} onChange={(v) => onField('camera_model', v || null)} />
             <Field label="Camera id" placeholder="e.g. P800HG08192031" hint={DESCRIPTIONS.cameraID}
                    value={deployment.camera_id ?? ''} onChange={(v) => onField('camera_id', v || null)} />
+          </div>
+        )}
+
+        {askCaptureMethod && !hideSetup && (
+          <div className="mt-4">
+            <CamtrapDpContext.Provider value={false}>
+              <SelectField label="Capture method" hint="What triggers this camera: this research project uses both." allowEmpty={false} options={CAPTURE_METHOD_OPTIONS}
+                           value={deployment.capture_method ?? 'activityDetection'} onChange={(v) => onField('capture_method', v as CaptureMethod)} />
+            </CamtrapDpContext.Provider>
           </div>
         )}
 
@@ -2481,7 +2495,7 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
   const requiredDeploymentChecksOk = mustPass.every((c) => deploymentCheckPassed(c, deploymentCheck) === true
     || mustFailed.some((f) => f.check === c && isAccepted(accepted, sourceDir, f)))
   /** The deployment as it is prepared and saved: with what was accepted of it in its comments. */
-  const deploymentToSave = () => withAccepted(deployment, accepted, sourceDir, mustFailed)
+  const deploymentToSave = () => withAccepted(withCaptureMethod(deployment, selectedProject), accepted, sourceDir, mustFailed)
 
   // Camtrap DP's own rules for the deployment's fields (required ones,
   // ranges, the dates' timezone designator…) — what a new deployment must
@@ -3349,7 +3363,7 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
             )}
             <LockedDetailsContext.Provider value={pickable && detailsSource === 'merge'}>
               <DetailsFromContext.Provider value={[visitSays && `Visit ${visitSays.visit.session}`, previousRevision?.deployment_id].filter(Boolean).join(' & ') || null}>
-                <MoreDetailsForm deployment={deployment} errors={fieldErrors} onField={updateField} />
+                <MoreDetailsForm deployment={deployment} errors={fieldErrors} onField={updateField} askCaptureMethod={asksCaptureMethod(selectedProject)} />
               </DetailsFromContext.Provider>
             </LockedDetailsContext.Provider>
           </WizardStep>

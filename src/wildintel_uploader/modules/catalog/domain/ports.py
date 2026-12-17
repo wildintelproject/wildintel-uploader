@@ -182,6 +182,7 @@ class CatalogProjects(ABC):
             UnknownProject: It is not kept.
             ProjectArchived: It is archived.
             ProjectHasVisits: It has visits, and it was asked to go back to planned.
+            ProjectSensorMethodFixed: It has visits, and its sensor method was asked to change to one only.
             CatalogError: A field that can't be.
 
         Example::
