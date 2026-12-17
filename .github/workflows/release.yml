@@ -127,7 +127,7 @@ jobs:
           mkdir -p build/exiftool
           if [ "$RUNNER_OS" = "Windows" ]; then
             curl -fsSL -o exiftool.zip "https://sourceforge.net/projects/exiftool/files/exiftool-${EXIFTOOL_VERSION}_64.zip/download"
-            unzip -q exiftool.zip -d exiftool_unpacked
+            python -m zipfile -e exiftool.zip exiftool_unpacked   # the runner of Windows has no unzip
             cp -r exiftool_unpacked/*/exiftool_files build/exiftool/exiftool_files
             cp "exiftool_unpacked/"*/"exiftool(-k).exe" build/exiftool/exiftool.exe
           else

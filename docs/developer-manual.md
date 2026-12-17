@@ -814,9 +814,10 @@ opens the default version: `latest` once there's a release, else `main`, else `d
 1. Move the notes under **Upcoming release** in `CHANGELOG.md` to a new
    `### [X.Y.Z](…compare/vA.B.C...vX.Y.Z) - YYYY-MM-DD` section, and bump `version` in
    `pyproject.toml`.
-2. Tag it — on `development`, the only branch for now; on `main` once there is one:
-   `git tag vX.Y.Z && git push origin vX.Y.Z`.
-3. `release.yml` builds everything and creates the release, its notes taken from that
+2. Merge that into `development`, then open a pull request from `development` to `main` and merge it with a merge commit: `main` is what has
+   been released, and `development`, the default branch, what comes next.
+3. Tag `main`: `git fetch && git tag vX.Y.Z origin/main && git push origin vX.Y.Z`.
+4. `release.yml` builds everything and creates the release, its notes taken from that
    `CHANGELOG.md` section; `docs.yml` publishes the docs as `X.Y.Z`, aliased `latest` — the new
    default version.
 
