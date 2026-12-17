@@ -80,6 +80,9 @@ $ wildintel-uploader test-connection
 
 The TRAPPER username is the **email** of your account — its import form only accepts that.
 
+`wildintel-uploader catalog projects add` adds a research project by hand, and `catalog locations add` its locations. The web app's
+[initial setup](user-manual-web.md#initial-setup) walks through it all, and can import the project and its locations from TRAPPER.
+
 ## 3. Settings
 
 `wildintel-uploader config` is the command-line face of the web app's ⚙️ page: the same

@@ -77,3 +77,41 @@ describe('a file of visits loaded as a list', () => {
     expect(problems[1]).toContain('It looks like a file of visits')
   })
 })
+
+describe('readItems, choices of a list that names an item (#306)', () => {
+  const fields = [
+    { key: 'trapper' as const, label: 'Trapper', kind: 'select', strict: true, options: [{ value: 'Ana Pérez' }, { value: 'Luis Gómez' }] },
+    { key: 'role' as const, label: 'Role', kind: 'select', strict: true, options: [{ value: 'contributor' }, { value: 'principalInvestigator', label: 'Principal investigator' }] },
+  ]
+  const blank = { trapper: 'Ana Pérez', role: 'contributor' }
+
+  it('matches them whatever their case, never puts another in their place, and keeps the row of the file', () => {
+    const read = readItems('trapper,role\nluis gómez,principalInvestigator\nEva,contributor\n,contributor\nAna Pérez,boss\nAna Pérez,\nLuis Gómez,Principal Investigator\n', fields, blank, 'role')
+
+    expect(read.items).toEqual([{ trapper: 'Luis Gómez', role: 'principalInvestigator' }, { trapper: 'Ana Pérez', role: 'contributor' }, { trapper: 'Luis Gómez', role: 'principalInvestigator' }])
+    expect(read.rows).toEqual([2, 6, 7])
+    expect(read.problems).toHaveLength(3)
+    expect(read.problems[0]).toMatch(/^Row 3: trapper “Eva” is none of .*; left out\.$/)
+    expect(read.problems[1]).toBe('Row 4: no trapper, so it is not a role; left out.')
+    expect(read.problems[2]).toMatch(/^Row 5: role “boss” .*; left out\.$/)
+  })
+
+  it('takes the one written exactly of two that differ only in case, and neither of them for a third way of writing it', () => {
+    const two = [{ key: 'trapper' as const, label: 'Trapper', kind: 'select', strict: true, options: [{ value: 'Ana' }, { value: 'ana' }] }, fields[1]]
+
+    const read = readItems('trapper,role\nana,contributor\nANA,contributor\n', two, blank, 'role')
+
+    expect(read.items).toEqual([{ trapper: 'ana', role: 'contributor' }])
+    expect(read.problems).toHaveLength(1)
+  })
+})
+
+
+describe('readItems, the number of a row (#306)', () => {
+  it('is the one of the file, blank rows counted', () => {
+    const read = readItems('label,brand\n\nA1,"San\nDisk"\n\n,Nobody\nB2,\n', [{ key: 'label' as const, label: 'Label' }, { key: 'brand' as const, label: 'Brand' }], { label: '', brand: null as string | null }, 'SD card')
+
+    expect(read.rows).toEqual([3, 6])
+    expect(read.problems).toEqual(['Row 5: no label, so it is not a SD card; left out.'])
+  })
+})

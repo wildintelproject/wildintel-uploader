@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { KeyboardEvent } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 
 export interface SearchOption {
   value: string
@@ -15,7 +15,7 @@ export interface SearchOption {
 
 /** A select that opens to a list with a box to filter it at its top — each option a title, a line under it and a word at its right —; and,
  * while nothing is picked, the option suggested, to apply with one click. */
-export default function SearchSelect({ id, ariaLabel, options, value, onChange, placeholder, filterPlaceholder, suggested, clearLabel, invalid = false }: {
+export default function SearchSelect({ id, ariaLabel, options, value, onChange, placeholder, filterPlaceholder, suggested, clearLabel, invalid = false, renderPicked }: {
   id: string
   ariaLabel: string
   options: SearchOption[]
@@ -29,6 +29,8 @@ export default function SearchSelect({ id, ariaLabel, options, value, onChange, 
   /** The name of the button that takes the pick back; none: it cannot be taken back. */
   clearLabel?: string
   invalid?: boolean
+  /** How the one picked is shown in the box, instead of its title alone. */
+  renderPicked?: (option: SearchOption) => ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -70,7 +72,7 @@ export default function SearchSelect({ id, ariaLabel, options, value, onChange, 
                 onClick={() => setOpen((o) => !o)}
                 className={`flex w-full items-center justify-between gap-2 rounded-lg border bg-white dark:bg-zinc-900 px-3 py-2.5 text-left text-sm transition-colors
                   ${open ? 'border-blue-500 ring-1 ring-blue-500' : invalid ? 'border-red-500' : 'border-zinc-300 dark:border-zinc-700 hover:border-zinc-400 dark:hover:border-zinc-500'}`}>
-          <span className={`truncate ${picked ? 'font-mono font-semibold text-zinc-900 dark:text-zinc-100' : 'text-zinc-400 dark:text-zinc-500'}`}>{picked ? picked.title : placeholder}</span>
+          <span className={`truncate ${picked ? 'font-mono font-semibold text-zinc-900 dark:text-zinc-100' : 'text-zinc-400 dark:text-zinc-500'}`}>{picked ? (renderPicked ? renderPicked(picked) : picked.title) : placeholder}</span>
           <span aria-hidden="true" className={`shrink-0 text-xs text-zinc-400 ${picked && clearLabel ? 'mr-5' : ''}`}>▾</span>
         </button>
         {picked && clearLabel && (
