@@ -75,7 +75,10 @@ describe('TimeFixPage', () => {
     await openFolder()
     await userEvent.click(screen.getByRole('radio', { name: 'From an image whose real time I know' }))
     await userEvent.selectOptions(screen.getByLabelText('Image'), 'IMG_0002.JPG')
-    await userEvent.type(screen.getByLabelText(/Was really taken at/), '2020-01-01T01:00:00')
+    await userEvent.type(screen.getByLabelText('Day'), '1')
+    await userEvent.selectOptions(screen.getByLabelText('Month'), 'Jan')
+    await userEvent.type(screen.getByLabelText('Year'), '2020')
+    await userEvent.type(screen.getByLabelText('Time'), '01:00:00')
 
     expect(screen.getByText('+1 h')).toBeInTheDocument()
   })
