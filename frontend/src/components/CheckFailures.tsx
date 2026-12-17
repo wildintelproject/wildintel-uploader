@@ -23,6 +23,12 @@ export function Thumbnail({ reportId, path, size = 'thumb', className }: { repor
 /** Everything the report says of one image, in a panel at the right: a big picture, when it was taken and each test — passed, or what it found. */
 export function ImageDetails({ report, path, onClose }: { report: Report; path: string; onClose: () => void }) {
   const entries = report.entries.filter((e) => e.identifier === path)
+  const [folderError, setFolderError] = useState<string | null>(null)
+  useEffect(() => setFolderError(null), [path])
+  const openFolder = async () => {
+    setFolderError(null)
+    try { await api.openImageFolder(report.id, path) } catch (e) { setFolderError(e instanceof Error ? e.message : String(e)) }
+  }
   useEffect(() => {
     const close = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', close)
@@ -40,6 +46,8 @@ export function ImageDetails({ report, path, onClose }: { report: Report; path: 
           <button type="button" className={`${btnOutline} !px-3 !py-1.5 inline-flex items-center gap-1.5`} onClick={onClose}><svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>Close</button>
         </div>
         <Thumbnail reportId={report.id} path={path} size="large" className="w-full max-h-96 rounded-xl border border-zinc-200 dark:border-zinc-700" />
+        <button type="button" className={`${btnOutline} mt-3 self-start`} onClick={() => void openFolder()}>Open its folder</button>
+        {folderError && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{folderError}</p>}
         <h5 className="mt-6 mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Test results of this image</h5>
         <ul className="space-y-2 text-sm">
           {entries.map((e, i) => {

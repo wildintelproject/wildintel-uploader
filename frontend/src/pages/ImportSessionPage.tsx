@@ -1,4 +1,5 @@
 import { inTheApp } from '../researchProjects'
+import TimeFixPage from './TimeFixPage'
 import AcceptFailedChecks, { isAccepted, withAccepted } from '../components/AcceptFailedChecks'
 import type { Acceptances } from '../components/AcceptFailedChecks'
 import TimezoneCombobox from '../components/TimezoneCombobox'
@@ -234,6 +235,8 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   const [checks, setChecks] = useState<Record<string, Outcome<DeploymentCheckResult>>>({})
   const [accepted, setAccepted] = useState<Acceptances>({})
   const [checking, setChecking] = useState(false)
+  // The folder whose dates are being checked and fixed, from a failing check: the import stays as it is behind, to come back to (#308).
+  const [fixingDates, setFixingDates] = useState<string | null>(null)
   const [runs, setRuns] = useState<Record<string, ImportRun>>({})
   const [importing, setImporting] = useState(false)
   // The deployments prepared — before they are saved —, whether they are being prepared, and whether their results were looked at.
@@ -249,8 +252,8 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   // The deployments ticked in the session folder; each is a unit in the image checks, and only those free of errors go on to the next steps.
   const candidates = (scan?.deployments ?? []).filter((d) => included.has(d.name))
   /** Whether a deployment may go on: its images could be checked, and it passed every check set to Must pass. */
-  const freeOfErrors = (name: string) => {
-    const outcome = validations[name]
+  const freeOfErrors = (name: string, found = validations) => {
+    const outcome = found[name]
     if (outcome?.error) return false
     return [...requiredImageChecks].filter((c) => checkSettings.VALIDATION[c]).every((c) => imageCheckPassed(c, outcome?.result ?? null) === true)
   }
@@ -855,10 +858,10 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   const toleranceHours = String(checkSettings.POSTVALIDATION.tolerance_hours)
   const statistics: StatisticsParams | null = statParamsValid(statParamsOf(checkSettings.POSTVALIDATION))
 
-  async function handleCheck() {
+  async function handleCheck(toCheck = chosen) {
     setChecking(true); setChecks({})
     setAccepted({})   // what was accepted was of the run before
-    for (const d of chosen) {
+    for (const d of toCheck) {
       try {
         const result = await api.validateDeployment(d.path, fieldsOf(d.name), runnableDeploymentChecks, {
           collectionName: null, expectedLocationId: drafts[d.name].fields.location_id || null, toleranceHours: Number(toleranceHours),
@@ -875,6 +878,27 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
       }
     }
     setChecking(false)
+  }
+
+  /** Back from fixing dates: the folder fixed may be any of them, so nothing prepared — from the files as they were — is to be saved, and the images and the deployments are checked again. */
+  async function backFromFixing() {
+    setFixingDates(null)
+    setPrepared({})
+    setReviewing(false)
+    setChecking(true); setChecks({})
+    // the order of the shots, among other things, depends on the dates; each result replaces its own, so that no deployment leaves the list meanwhile
+    const found = { ...validations }   // as they are now: the state is not seen here until the next render
+    for (const d of Object.keys(validations).length ? candidates : []) {
+      try {
+        const result = await api.validateImages(d.path, runnableImageChecks, projectId, null, setCheckProgress)
+        found[d.name] = { result }
+      } catch (e) {
+        found[d.name] = { error: e instanceof Error ? e.message : 'Could not validate the images.' }
+      }
+      setValidations((v) => ({ ...v, [d.name]: found[d.name] }))
+    }
+    setCheckProgress(null)
+    await handleCheck(candidates.filter((d) => freeOfErrors(d.name, found)))
   }
 
   const mustPass = [...requiredDeploymentChecks]
@@ -981,7 +1005,9 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   const listOf = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`)
   const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`
   const deploymentsCount = plural(chosen.length, 'deployment', 'deployments')
-  const imagesTotal = chosen.reduce((n, d) => n + d.image_count, 0)
+  /** The images of a deployment: as its last check counted them — some may have been removed while fixing its dates —, else as the scan did. */
+  const imagesOf = (d: { name: string; image_count: number }) => checks[d.name]?.result?.checked_count ?? d.image_count
+  const imagesTotal = chosen.reduce((n, d) => n + imagesOf(d), 0)
   const revisionName = revisionValid ? `R${String(revisionNumber).padStart(4, '0')}` : ''
   /** What has been settled so far, as chips that fill in with each step: the research project, the visits with their range, the photos and the cards, and — once the
    * dates and details are set — the revision, the deployments and the dates they cover. */
@@ -1033,11 +1059,21 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
     setRequiredDeploymentChecks((prev) => { const next = new Set(prev); if (strictness === 'must') next.add(check); else next.delete(check); return next })
   }
 
+  const fixed = chosen.find((d) => d.name === fixingDates)
+
   return (
-    <div className={PAGE_CLASS}>
-      <PageHeader icon={MENU_ICONS.deployment} title={title}
-        description="Imports a folder of images — one subfolder each — into their collection. The images are validated and processed before they are stored."
-        parent="Menu" onParent={onBack} />
+    <>
+    {fixed && (
+      <TimeFixPage initial={{ folder: fixed.path, researchProjectId: projectId, visit: visitOf(fixed.name)?.visit }} onBack={() => void backFromFixing()}
+                   onOpenSettings={onOpenSettings} settingsOpen={settingsOpen} parent={title} />
+    )}
+    <div className={fixed ? 'hidden' : PAGE_CLASS}>
+      {/* not while hidden: its path in the header would not come back with it */}
+      {!fixed && (
+        <PageHeader icon={MENU_ICONS.deployment} title={title}
+          description="Imports a folder of images — one subfolder each — into their collection. The images are validated and processed before they are stored."
+          parent="Menu" onParent={onBack} />
+      )}
 
       {/* Step indicator */}
       <div className="flex items-start mb-10">
@@ -1901,10 +1937,14 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
                 deployments={chosen.filter((d) => checks[d.name]).map((d) => {
                   const outcome = checks[d.name]
                   return {
-                    name: fieldsOf(d.name).deployment_id, images: d.image_count, error: outcome.error,
+                    name: fieldsOf(d.name).deployment_id, images: imagesOf(d), error: outcome.error,
                     failed: runnableDeploymentChecks.filter((c) => deploymentCheckPassed(c, outcome.result ?? null) === false).map((c) => DEPLOYMENT_CHECK_DISPLAY[c].label),
                     reportId: outcome.result?.report_id ?? null,
                     detail: outcome.result && !outcome.result.report_id ? <DeploymentCheckReport result={outcome.result} toleranceHours={toleranceHours} /> : undefined,
+                    action: deploymentCheckPassed('time_range', outcome.result ?? null) === false ? (
+                      <button type="button" className={btnOutline} aria-label={`Fix the dates and times of ${fieldsOf(d.name).deployment_id}`}
+                              onClick={() => setFixingDates(d.name)}>Fix the dates and times…</button>
+                    ) : undefined,
                   }
                 })}
                 banner={outcomeBannerOf(problems.length, blocking.length, requiredDeploymentChecks.size, plural(withProblems.length, 'deployment', 'deployments'))}
@@ -1931,7 +1971,6 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
         const saving = importing
         const started = preparing || Object.keys(prepared).length > 0
         const preparedCount = chosen.filter((d) => prepared[d.name]?.done).length
-        const prepareFailures = chosen.filter((d) => prepared[d.name]?.error && !prepared[d.name]?.done).length
         const allPrepared = chosen.length > 0 && preparedCount === chosen.length
         const savedCount = chosen.filter((d) => runs[d.name]?.done).length
         const saveFailures = chosen.filter((d) => runs[d.name]?.error && !runs[d.name]?.done).length
@@ -1994,14 +2033,14 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
                                 </button>
                               )
                             })()}
-                            {!saving && !anySaved && prepareFailures > 0 && <button type="button" className={`${btnOutline} flex items-center gap-2`} onClick={() => void handlePrepare()}><RunAgainIcon />{`Prepare the ${prepareFailures} left`}</button>}
+                            {!saving && !anySaved && chosen.length > preparedCount && <button type="button" className={`${btnOutline} flex items-center gap-2`} onClick={() => void handlePrepare()}><RunAgainIcon />{`Prepare the ${chosen.length - preparedCount} left`}</button>}
                             {!saving && !anySaved && <button type="button" className={`${btnOutline} flex items-center gap-2`} onClick={() => void handlePrepare(true)}><RunAgainIcon />Prepare again</button>}
                           </div>
                         ) : undefined}>
               {progress('Deployments prepared', preparedCount, 'prepared')}
               <div className="mb-4">
                 <PreparationResults did={did.join(', ').replace(/, ([^,]*)$/, ' and $1')}
-                                    deployments={chosen.map((d) => ({ name: fieldsOf(d.name).deployment_id, images: d.image_count, run: prepared[d.name] }))} />
+                                    deployments={chosen.map((d) => ({ name: fieldsOf(d.name).deployment_id, images: imagesOf(d), run: prepared[d.name] }))} />
               </div>
               {!preparing && started && !reviewing && (
                 <div className="flex items-center justify-end gap-3">
@@ -2207,6 +2246,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
         )}
       </div>
     </div>
+    </>
   )
 }
 

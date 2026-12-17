@@ -731,7 +731,7 @@ Pressing a card filters the **table of results** below, and each block filters o
 - **By test**, one row per check with its status (✔ passed, ⚠ failed, ✘ failed and *Must pass*), how strict it is and how many images failed it. The **chevron** of a check that failed opens **which images failed it**: as pictures, each with what is wrong with it (*No date*, *Duplicate*, *Out of order*…) and when it was taken, or as a list (the two buttons of the view). You can **search by file name**, filter by the kind of error and go through the pages. A check of the whole folder (the structure, or the camera) has no pictures: it says what it found.
 - **By image**, one row per image with how many checks it failed (*1 failure of 4*); the chevron lists **every** check, passed or not, and the two buttons of the toolbar show the images as a list or as pictures.
 
-**View details** of an image opens a panel at the right with the image bigger, when it was taken and the result of each check on it. **Run again** repeats the checks.
+**View details** of an image opens a panel at the right with the image bigger, when it was taken and the result of each check on it. **Open its folder** shows the folder of the image in the file explorer, to look at it or remove it. **Run again** repeats the checks.
 
 ![The images that failed a check](img/screenshots/validation-failures.png)
 
@@ -811,7 +811,7 @@ the results, *Failed checks that must pass* lists each one; say why and press **
 the other deployments, and the reason is added to the comments of the deployment, with what had failed; that note is not copied to the next deployment of the location. Running the checks again asks for it
 again, and the acceptance is not kept if the import is left and resumed later. The checks of the images cannot be accepted this way.
 
-For a single deployment the results are laid out as those of the images' checks — the *Images* and *Checks* blocks and the table of results, by test or by image. If some images were taken outside the deployment's dates, a notice offers **Fix the dates and times**, which goes to [Check and fix dates and times](#check-and-fix-dates-and-times); fix them there and run the checks again.
+For a single deployment the results are laid out as those of the images' checks — the *Images* and *Checks* blocks and the table of results, by test or by image. If some images were taken outside the deployment's dates, a notice offers **Fix the dates and times**, which goes to [Check and fix dates and times](#check-and-fix-dates-and-times); fix them there and run the checks again. Importing several deployments, the same button is in the row, once opened, of each deployment whose dates fail, and coming back leaves the import at the same step, with the checks run again.
 
 When the checks are run on a **collection**, the results show the same as those of its deployments: the figures, a message that says
 whether you can continue, and the deployments — or, by check, the table — with the checks each one failed, **View the images**

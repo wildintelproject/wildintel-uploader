@@ -598,6 +598,7 @@ bodies are JSON, and every `POST` that talks to TRAPPER takes optional `url`, `u
 | | `GET /reports/{id}`, `DELETE /reports/{id}` | A report, with its entries; delete it. |
 | | `GET /reports/{id}/download?format=json\|csv` | The report as a file. |
 | | `GET /reports/{id}/image?path=…&size=thumb\|large` | An image the report lists, as a JPEG (320 or 1280 px). Only the images in the report are served, and `path` is only ever looked up in it. |
+| | `POST /reports/{id}/open-folder?path=…` | Opens in the file explorer the folder of an image the report lists; anything it does not list is refused. |
 | sessions | `GET /sessions`; `POST /sessions/scan`, `/selection`, `/details`; `DELETE /sessions/{id}` | Resumable runs. |
 | upload | `POST /upload/collections` | The collections kept for a research project, with their deployments. |
 | | `…/classification-projects`, `/check-access` | For the page's pickers and *Test connection*. |
