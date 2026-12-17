@@ -1843,7 +1843,7 @@ function LocationsTab({ project, onDetail, used, openItem }: { project: LocalRes
               if (there(t.location_id)) { problems.push(`${t.location_id} is already there.`); continue }
               if (t.latitude == null || t.longitude == null) { problems.push(`“${t.location_id}” has no coordinates in TRAPPER, and a deployment needs them. Add it by hand instead.`); continue }
               try {
-                await keep({ ...BLANK_LOCATION, in_service: today(), location_id: t.location_id, name: t.name, latitude: String(t.latitude), longitude: String(t.longitude), timezone: t.timezone && isValidTimezone(t.timezone) ? t.timezone : null, ignore_dst: t.ignore_dst ? 'yes' : null }, t.pk)
+                await keep({ ...BLANK_LOCATION, in_service: today(), location_id: t.location_id, name: t.name, latitude: String(t.latitude), longitude: String(t.longitude), timezone: t.timezone && isValidTimezone(t.timezone) ? t.timezone : 'UTC', ignore_dst: t.ignore_dst ? 'yes' : null }, t.pk)
                 added++
               } catch (e) { problems.push(`“${t.location_id}”: ${e instanceof Error ? e.message : 'could not be saved.'}`) }
             }

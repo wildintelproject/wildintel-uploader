@@ -1804,6 +1804,19 @@ describe('SettingsPage — Entities', () => {
       expect(mockedApi.updateLocalLocation).not.toHaveBeenCalled()
     })
 
+    it('takes as UTC the timezone of a location TRAPPER has none for: a location is not kept without one (#306)', async () => {
+      mockedApi.trapperLocations.mockResolvedValue({ results: [{ pk: 14, location_id: 'DONA_09', name: null, timezone: null, latitude: 37, longitude: -6 }] })
+      mockedApi.saveLocalLocation.mockImplementation(async (_rp, l) => l)
+      await openLocations()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Import from TRAPPER' }))
+      const panel = within(await screen.findByRole('group', { name: 'Import locations from TRAPPER' }))
+      await userEvent.click(await panel.findByRole('checkbox', { name: /DONA_09/ }))
+      await userEvent.click(panel.getByRole('button', { name: 'Add 1 location' }))
+
+      await waitFor(() => expect(mockedApi.saveLocalLocation).toHaveBeenCalledWith('DONA', expect.objectContaining({ location_id: 'DONA_09', timezone: 'UTC', ignore_dst: false }), false))
+    })
+
     it('cannot take them from Trapper for a research project that was not taken from there', async () => {
       mockedApi.listResearchProjects.mockResolvedValue({ results: [{ ...DONA, trapper_pk: null }] })
       await openLocations()
