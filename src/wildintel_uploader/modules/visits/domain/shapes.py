@@ -52,6 +52,7 @@ class Visit(TypedDict, total=False):
     detection_distance: float | None
     timestamp_issues: bool | None
     bait_use: bool | None
+    capture_method: str | None        # activityDetection or timeLapse: how the camera left is triggered (#310)
     feature_type: str | None
     habitat: str | None
     deployment_groups: str | None

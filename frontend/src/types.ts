@@ -313,6 +313,8 @@ export interface DeploymentFields {
 
   timestamp_issues?: boolean | null
   bait_use?: boolean | null
+  /** How the camera is triggered (#310): not a column of Camtrap DP's deployments, of its images. */
+  capture_method?: 'activityDetection' | 'timeLapse' | null
   feature_type?: FeatureType | null
   habitat?: string | null
   /** deploymentGroups — the standard's single field for what Trapper keeps
@@ -328,7 +330,7 @@ export const EMPTY_DEPLOYMENT_FIELDS: DeploymentFields = {
   start_date: '', end_date: null,
   setup_by: null, camera_id: null, camera_model: null, camera_interval: null,
   camera_height: null, camera_depth: null, camera_tilt: null, camera_heading: null, detection_distance: null,
-  timestamp_issues: null, bait_use: null, feature_type: null, habitat: null, deployment_groups: null, comments: null,
+  timestamp_issues: null, bait_use: null, capture_method: null, feature_type: null, habitat: null, deployment_groups: null, comments: null,
   tags: [],
 }
 

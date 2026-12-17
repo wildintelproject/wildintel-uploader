@@ -2588,3 +2588,32 @@ def test_a_visit_by_hand_to_a_past_revision_cannot_be_after_the_later_ones(tmp_p
         kept = _of_site_4()
 
     assert refused.status_code == 422 and "has to be before R0002" in refused.json()["detail"] and kept == []
+
+
+@pytest.mark.parametrize(("sensor_method", "said", "kept"), [
+    (1, None, "activityDetection"), (2, None, "timeLapse"), (2, "activityDetection", "timeLapse"),
+    (3, None, "activityDetection"), (3, "timeLapse", "timeLapse"),
+])
+def test_a_visit_keeps_how_its_camera_is_triggered_as_the_research_project_says(tmp_path: Path, sensor_method, said, kept):
+    """#310: with one method, the project's; with both, what the visit says, else activity detection."""
+    with _in(tmp_path):
+        _project(archived=(2, 3))
+        assert _client().post("/api/deployment-import/research-projects/update", json={**PROJECT, "sensor_method": sensor_method}).json()["sensor_method"] == sensor_method
+        visit = {**VISIT, "session": "R0001", "actions": ["Installation"], "num_photos": None, "sd": "SD 1", **({"capture_method": said} if said else {})}
+        saved = _client().post("/api/visits/save", json={"research_project_id": "DONA", "visit": visit})
+        assert saved.status_code == 200, saved.text
+        assert saved.json()["capture_method"] == kept
+
+
+def test_the_capture_method_of_a_file_is_read_in_a_research_project_that_uses_both(tmp_path: Path):
+    """#310: an optional column; a wrong value is an error of its row."""
+    def read(value: str):
+        columns = ["location_id", "actions", "date", "time", "sd", "camera_id", "capture_method"]
+        return _client().post("/api/visits/import-csv", json={"research_project_id": "DONA", "csv": ",".join(columns) + f"\nDONA_01,Installation,2026-10-02,08:00:00,SD 1,12,{value}\n",
+                                                             "format": "mapped", "mapping": {c: c for c in columns}}).json()
+    with _in(tmp_path):
+        _project(archived=(2, 3))
+        assert _client().post("/api/deployment-import/research-projects/update", json={**PROJECT, "sensor_method": 3}).json()["sensor_method"] == 3
+        assert read("Time lapse")["visits"][0]["capture_method"] == "timeLapse"
+        assert read("")["visits"][0]["capture_method"] == "activityDetection"
+        assert "is not activityDetection or timeLapse" in json.dumps(read("often"))

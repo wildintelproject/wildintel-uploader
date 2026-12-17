@@ -980,7 +980,7 @@ function ProjectForm({ item, others, isNew, onChange, onClose, onDone, doneLabel
       </ProjectSection>
       <ProjectSection spacious icon={<SlidersIcon />} title="How was it done?" hint="The design of the study, as TRAPPER asks for it. It goes into the metadata of the deployments.">
         <ProjectChoice label="Sampling design" hint="How the places of the cameras were chosen." options={SAMPLING_DESIGN_OPTIONS} value={item.sampling_design} onChange={(v) => onChange({ sampling_design: v })} />
-        <ProjectChoice label="Sensor method" hint="What makes the camera take a picture." options={SENSOR_METHOD_OPTIONS} value={item.sensor_method} onChange={(v) => onChange({ sensor_method: v })} />
+        <ProjectChoice label="Sensor method" hint="What makes the camera take a picture. Once the project has visits, it can only be changed to both." options={SENSOR_METHOD_OPTIONS} value={item.sensor_method} onChange={(v) => onChange({ sensor_method: v })} />
         <ProjectChoice label="Animal types" hint="Whether the animals are marked, so they can be told apart." options={ANIMAL_TYPES_OPTIONS} value={item.animal_types} onChange={(v) => onChange({ animal_types: v })} />
         <ProjectChoice label="Bait use" hint="What was used to attract the animals, if anything." options={BAIT_USE_OPTIONS} value={item.bait_use} onChange={(v) => onChange({ bait_use: v })} />
         <LabelledField label="Event interval" htmlFor="rp-interval" hint="The minutes between two pictures that still belong to the same event. 0 if it does not apply.">

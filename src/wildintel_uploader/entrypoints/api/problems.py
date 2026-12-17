@@ -90,6 +90,7 @@ KINDS: dict[type[BaseException], Kind] = {
     catalog.ProjectArchived: Kind("project-archived", "The research project is archived"),
     catalog.ProjectHasVisits: Kind("project-has-visits", "The research project has visits"),
     catalog.ProjectNotEmpty: Kind("project-not-empty", "The research project holds collections"),
+    catalog.ProjectSensorMethodFixed: Kind("project-sensor-method-fixed", "The sensor method can only be changed to both"),
     catalog.ProjectNotActive: Kind("project-not-active", "The research project is not active"),
     catalog.UnknownProject: Kind("unknown-project", "No such research project"),
     catalog.LocationExists: Kind("location-exists", "The location exists already"),

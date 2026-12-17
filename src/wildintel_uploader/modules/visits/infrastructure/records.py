@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from wildintel_uploader.modules.visits.domain import integrity
 from wildintel_uploader.modules.visits.domain.shapes import Visit
 from wildintel_uploader.modules.visits.domain.wall_clock import is_utc
+from wildintel_uploader.shared.camtrap import CaptureMethod, capture_method_code
 from wildintel_uploader.shared.camtrap_ranges import HEADING, LATITUDE, LONGITUDE, TILT
 from wildintel_uploader.modules.visits.domain.rules import CAMERA_STATUSES, battery_status_code, camera_status_code, card_status_code, split_card_batteries
 
@@ -81,6 +82,7 @@ class VisitRecord(BaseModel):
     detection_distance: Optional[float] = Field(default=None, ge=0)
     timestamp_issues: Optional[bool] = None
     bait_use: Optional[bool] = None
+    capture_method: Optional[CaptureMethod] = None   # how the camera left is triggered (#310)
     feature_type: Optional[FeatureType] = None
     habitat: Optional[str] = None
     deployment_groups: Optional[str] = None
@@ -99,6 +101,16 @@ class VisitRecord(BaseModel):
             if card and not data.get("card_status"):
                 data["card_status"] = card
         return data
+
+    @field_validator("capture_method", mode="before")
+    @classmethod
+    def _capture_code(cls, value):
+        """The capture method, as it is written now.
+
+        Raises:
+            ValueError: It is neither activity detection nor time-lapse.
+        """
+        return None if value in (None, "") else (capture_method_code(value) or value)
 
     @field_validator("battery_status", mode="before")
     @classmethod

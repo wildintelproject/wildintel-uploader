@@ -8,6 +8,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## Upcoming release
 
 ### Added
+- **The capture method of a camera** — activity detection or time-lapse — is kept in the visit and in the deployment (#310). A research project that uses one
+  gives it to them, and it is not asked; with both, it is chosen in each, activity detection unless said. A file of visits can give it in `capture_method`.
+  It is not sent to TRAPPER. Once a project has visits, its sensor method can only be changed to both.
 - **The initial setup offers to import the research project from TRAPPER** (#306), besides creating a new one, and then its locations.
 - **The steps of the initial setup are redesigned** (#306): each record is entered by hand or from a CSV file, chosen or dropped, and what was added is listed in a table.
 - **Two shortcuts when importing** (#308): **Open its folder** in the details of an image with a problem, and, when importing several deployments, **Fix the dates and times…** in the row of one whose dates fail, coming back to the same step.

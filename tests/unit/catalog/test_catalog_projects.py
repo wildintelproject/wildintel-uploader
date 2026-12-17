@@ -9,7 +9,7 @@ from typer.testing import CliRunner
 
 from wildintel_uploader.modules.catalog.application.use_cases import CatalogUseCases
 from wildintel_uploader.modules.catalog.domain.models import (
-    CatalogError, ProjectArchived, ProjectExists, ProjectHasVisits, ProjectNotActive, ProjectNotEmpty, ResearchProject, UnknownProject,
+    CatalogError, ProjectArchived, ProjectExists, ProjectHasVisits, ProjectNotActive, ProjectNotEmpty, ProjectSensorMethodFixed, ResearchProject, UnknownProject,
 )
 from wildintel_uploader.modules.catalog.infrastructure.mapping import project_from_record, project_to_record
 
@@ -157,6 +157,12 @@ def test_a_research_project_changes_what_is_asked_and_never_its_acronym(world):
     visits.of.add("DONA")
     with pytest.raises(ProjectHasVisits):
         catalog.update_project("DONA", {"status": "planned"})
+    with pytest.raises(ProjectSensorMethodFixed):
+        catalog.update_project("DONA", {"sensor_method": 2})
+    assert catalog.update_project("DONA", {"sensor_method": 1}).sensor_method == 1   # as it is
+    assert catalog.update_project("DONA", {"sensor_method": 3}).sensor_method == 3
+    with pytest.raises(ProjectSensorMethodFixed):
+        catalog.update_project("DONA", {"sensor_method": 1})
     catalog.update_project("DONA", {"status": "archived"})
     with pytest.raises(ProjectArchived) as archived:
         catalog.update_project("DONA", {"name": "Other"})

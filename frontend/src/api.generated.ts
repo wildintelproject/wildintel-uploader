@@ -2849,6 +2849,8 @@ export interface components {
             camera_status?: string | null;
             /** Camera Tilt */
             camera_tilt?: number | null;
+            /** Capture Method */
+            capture_method?: ("activityDetection" | "timeLapse") | null;
             /** Card Status */
             card_status?: ("OK" | "CardFull") | null;
             /** Comments */
@@ -3448,6 +3450,8 @@ export interface components {
             camera_status?: string | null;
             /** Camera Tilt */
             camera_tilt?: number | null;
+            /** Capture Method */
+            capture_method?: ("activityDetection" | "timeLapse") | null;
             /** Card Status */
             card_status?: ("OK" | "CardFull") | null;
             /** Comments */
@@ -4067,6 +4071,8 @@ export interface components {
             camera_model?: string | null;
             /** Camera Tilt */
             camera_tilt?: number | null;
+            /** Capture Method */
+            capture_method?: ("activityDetection" | "timeLapse") | null;
             /** Comments */
             comments?: string | null;
             /** Coordinate Uncertainty */
@@ -4145,6 +4151,8 @@ export interface components {
             camera_model: string | null;
             /** Camera Tilt */
             camera_tilt: number | null;
+            /** Capture Method */
+            capture_method: ("activityDetection" | "timeLapse") | null;
             /** Comments */
             comments: string | null;
             /** Coordinate Uncertainty */
@@ -5568,6 +5576,8 @@ export interface components {
             camera_status?: string | null;
             /** Camera Tilt */
             camera_tilt?: number | null;
+            /** Capture Method */
+            capture_method?: ("activityDetection" | "timeLapse") | null;
             /** Card Status */
             card_status?: ("OK" | "CardFull") | null;
             /** Comments */
@@ -5688,6 +5698,8 @@ export interface components {
             camera_status?: string | null;
             /** Camera Tilt */
             camera_tilt?: number | null;
+            /** Capture Method */
+            capture_method?: ("activityDetection" | "timeLapse") | null;
             /** Card Status */
             card_status?: ("OK" | "CardFull") | null;
             /** Comments */
@@ -5911,7 +5923,7 @@ export interface components {
         };
         /**
          * LocalDeployment
-         * @description A deployment found in a folder.
+         * @description A deployment found in a folder: its deployment.json, whole — the keys every one has are said, and the rest it holds is passed on.
          *
          *     Attributes:
          *         deployment_id: Its id.
@@ -5925,6 +5937,8 @@ export interface components {
             location_id: string | null;
             /** Start Date */
             start_date: string | null;
+        } & {
+            [key: string]: unknown;
         };
         /**
          * LocalLocationsRequest
@@ -7797,6 +7811,8 @@ export interface components {
             camera_status?: string | null;
             /** Camera Tilt */
             camera_tilt?: number | null;
+            /** Capture Method */
+            capture_method?: ("activityDetection" | "timeLapse") | null;
             /** Card Status */
             card_status?: ("OK" | "CardFull") | null;
             collection_folders?: components["schemas"]["CollectionFolders"] | null;
@@ -9363,6 +9379,8 @@ export interface components {
             camera_status?: string | null;
             /** Camera Tilt */
             camera_tilt?: number | null;
+            /** Capture Method */
+            capture_method?: ("activityDetection" | "timeLapse") | null;
             /** Card Status */
             card_status?: ("OK" | "CardFull") | null;
             collection_folders?: components["schemas"]["CollectionFolders"] | null;
@@ -9928,6 +9946,8 @@ export interface components {
             camera_status?: string | null;
             /** Camera Tilt */
             camera_tilt?: number | null;
+            /** Capture Method */
+            capture_method?: ("activityDetection" | "timeLapse") | null;
             /** Card Status */
             card_status?: ("OK" | "CardFull") | null;
             /** Comments */
@@ -10029,6 +10049,7 @@ export interface components {
          *         detection_distance: In metres.
          *         timestamp_issues: Whether its dates have problems.
          *         bait_use: Whether bait was used.
+         *         capture_method: How the camera left is triggered.
          *         feature_type: Where it is.
          *         habitat: Its habitat.
          *         deployment_groups: The groups it is of.
@@ -10064,6 +10085,8 @@ export interface components {
             camera_status?: string | null;
             /** Camera Tilt */
             camera_tilt?: number | null;
+            /** Capture Method */
+            capture_method?: ("activityDetection" | "timeLapse") | null;
             /** Card Status */
             card_status?: ("OK" | "CardFull") | null;
             /** Comments */
@@ -10245,6 +10268,8 @@ export interface components {
             camera_status?: string | null;
             /** Camera Tilt */
             camera_tilt?: number | null;
+            /** Capture Method */
+            capture_method?: ("activityDetection" | "timeLapse") | null;
             /** Card Status */
             card_status?: ("OK" | "CardFull") | null;
             /** Comments */

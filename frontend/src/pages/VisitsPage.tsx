@@ -1,3 +1,4 @@
+import { asksCaptureMethod, cameraStays, captureMethodLabel } from '../captureMethod'
 import { inTheApp } from '../researchProjects'
 import { formatLocal, formatVisitWhen } from '../dateFormat'
 import { Glyph } from '../components/ViewSwitch'
@@ -39,7 +40,7 @@ const MAPPING_FIELDS: Record<string, string[]> = {
   'Where': ['location_id', 'location_name', 'latitude', 'longitude', 'location_latitude', 'location_longitude', 'coordinate_uncertainty', 'timezone', 'daylight_saving'],
   'When': ['session', 'date', 'time', 'when', 'created_at'],
   'SD card': ['sd', 'card_status', 'num_photos', 'sd_brand', 'sd_capacity'],
-  'Camera': ['camera_status', 'battery_status', 'date_time_ok', 'camera_id', 'camera_model', 'camera_interval', 'detection_distance', 'camera_height', 'camera_depth', 'camera_tilt', 'camera_heading', 'calibration'],
+  'Camera': ['camera_status', 'battery_status', 'date_time_ok', 'camera_id', 'camera_model', 'camera_interval', 'detection_distance', 'camera_height', 'camera_depth', 'camera_tilt', 'camera_heading', 'calibration', 'capture_method'],
   'Site': ['feature_type', 'habitat', 'bait_use', 'timestamp_issues'],
   'Grouping and notes': ['deployment_groups', 'tags', 'comments'],
 }
@@ -224,12 +225,12 @@ const EMPTY_VISIT: Visit = {
 }
 
 /** The fields of the Camera, the Site and the Grouping sections of the form, taken from a visit kept — not the notes. The day and the time, what was
- * done, who went and the card and its photos are of the visit being entered. */
+ * done, who went and the card and its photos are of the visit being entered, and so is the capture method: what was chosen in it is kept (#310). */
 export function visitFrom(previous: StoredVisit, now: Visit): Visit {
-  const details = { ...EMPTY_DEPLOYMENT_FIELDS }
+  const details = { ...EMPTY_DEPLOYMENT_FIELDS, capture_method: now.details.capture_method }
   for (const key of Object.keys(details) as (keyof DeploymentFields)[]) {
     const value = (previous as unknown as Record<string, unknown>)[key]
-    if (value !== undefined && value !== null && !['deployment_id', 'location_id', 'location_name', 'coordinate_uncertainty', 'start_date', 'end_date', 'latitude', 'longitude', 'comments'].includes(key)) {
+    if (value !== undefined && value !== null && !['deployment_id', 'location_id', 'location_name', 'coordinate_uncertainty', 'start_date', 'end_date', 'latitude', 'longitude', 'comments', 'capture_method'].includes(key)) {
       (details as Record<string, unknown>)[key] = value
     }
   }
@@ -252,6 +253,7 @@ export function withoutWhatIsNotAsked(v: Visit): Visit {
     details: onlyNotes(v.actions) ? { ...EMPTY_DEPLOYMENT_FIELDS, setup_by: v.details.setup_by, comments: v.details.comments } : { ...(asked.camera === 'off' ? { ...v.details, camera_id: null, camera_model: null } : v.details),
                ...(takesAwayOnly(v.actions) ? { camera_height: null, camera_depth: null, camera_tilt: null, camera_heading: null, camera_interval: null, detection_distance: null } : {}),
                // the switch of the bait is off — "no" — until it is turned on: an Installation always has the answer
+               ...(cameraStays(v.actions) ? {} : { capture_method: null }),
                ...(v.actions.includes('Installation') && v.details.bait_use == null ? { bait_use: false } : {}) },
   }
 }
@@ -404,7 +406,7 @@ const REVIEW_CARD = 'rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-
 const REVIEW_HEAD = 'flex items-center gap-2 border-b border-zinc-200 dark:border-zinc-700 pb-3 mb-4 text-sm font-bold uppercase tracking-wide text-zinc-800 dark:text-zinc-100'
 
 /** What a visit says, in the groups of cards to read before it is kept: only what was filled in. */
-export function visitSummary(v: Visit, session: string, timezone?: string | null): VisitSummaryData {
+export function visitSummary(v: Visit, session: string, timezone?: string | null, askCapture = false): VisitSummaryData {
   const asked = askedOf(v)
   const d = v.details
   const notVisitedVisit = isNotVisited(v.status)
@@ -440,6 +442,7 @@ export function visitSummary(v: Visit, session: string, timezone?: string | null
         ['Heading', heading],
         ['Camera trigger delay', d.camera_interval != null && `${d.camera_interval} s`],
         ['Detection distance', d.detection_distance != null && `${d.detection_distance} m`],
+        ['Capture method', askCapture && cameraStays(v.actions) && captureMethodLabel(d.capture_method ?? 'activityDetection')],
       ]) },
       { key: 'sd', title: 'SD card', icon: SD_ICON, rows: rows([
         ['SD card left', asked.sdLeft !== 'off' && v.sd.trim()],
@@ -553,7 +556,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   const [project, setProject] = useState<LocalResearchProject | undefined>(undefined)
   // The visits are of the default research project of the settings — it is not picked here, as in Import deployment.
   const { project: defaultProject } = useDefaultResearchProject(settingsOpen)
-  useEffect(() => { if (defaultProject && project?.acronym !== defaultProject.acronym) setProject(defaultProject) }, [defaultProject, project])
+  useEffect(() => { if (defaultProject && (project?.acronym !== defaultProject.acronym || project.sensor_method !== defaultProject.sensor_method)) setProject(defaultProject) }, [defaultProject, project])
   const [location, setLocation] = useState<LocalLocation | undefined>(undefined)
   // A planned visit is created from the book: it opens by hand, on its research project and its location.
   useEffect(() => {
@@ -785,7 +788,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
       .then(({ results }) => { if (!cancelled) setAllVisits(results) })
       .catch(() => {})
     return () => { cancelled = true }
-  }, [project])
+  }, [project?.acronym]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!project || !location) { setKept(null); return }
@@ -794,7 +797,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
       .then(({ results }) => { if (!cancelled) setKept(results) })
       .catch(() => { if (!cancelled) setKept(null) })
     return () => { cancelled = true }
-  }, [project, location])
+  }, [project?.acronym, location]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function selectProject(picked: LocalResearchProject | undefined) {
     setProject(picked); setLocation(undefined)
@@ -1516,7 +1519,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
                   <textarea id="visit-notes" rows={3} className={inputClass} placeholder="e.g. the lock was cut" value={visit.details.comments ?? ''} onChange={(e) => setDetail('comments', e.target.value || null)} />
                 </FormCard>
               ) : (
-              <MoreDetailsForm deployment={visit.details} errors={{ ...detailsErrors(visit.details), ...Object.fromEntries(Object.keys(installationErrors(visit)).map((k) => [k, ''])) }} onField={setDetail} camtrapTags hideSetupBy hideSetup={takesAwayOnly(visit.actions)} requiredKeys={[...Object.keys(installationErrors(visit)), ...(visit.actions.includes('Installation') ? ['bait_use'] : [])]} cameraMissing={errors.camera ? 1 : 0}
+              <MoreDetailsForm deployment={visit.details} errors={{ ...detailsErrors(visit.details), ...Object.fromEntries(Object.keys(installationErrors(visit)).map((k) => [k, ''])) }} onField={setDetail} camtrapTags hideSetupBy hideSetup={takesAwayOnly(visit.actions)} requiredKeys={[...Object.keys(installationErrors(visit)), ...(visit.actions.includes('Installation') ? ['bait_use'] : [])]} cameraMissing={errors.camera ? 1 : 0} askCaptureMethod={asksCaptureMethod(project) && cameraStays(visit.actions)}
                 afterCamera={(on(asked.sdLeft) || on(asked.photos) || on(asked.card)) ? (
               <SectionCard
                 title="SD card" icon={SD_ICON} total={sdValues.length} filled={sdValues.filter((v) => v.trim()).length} missing={(errors.sd ? 1 : 0) + (errors.numPhotos === 'Required.' ? 1 : 0)}
@@ -1641,7 +1644,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
           </WizardStep>
 
           <WizardStep n={5} title="Check and add the visit" status={confirming ? 'open' : 'locked'} canEdit={false} onEdit={() => {}} description="What is going to be kept, before it is.">
-            <VisitSummary data={visitSummary(visit, nextSession ?? '', location?.timezone)} />
+            <VisitSummary data={visitSummary(visit, nextSession ?? '', location?.timezone, asksCaptureMethod(project))} />
             <div role="status" className="mt-4 mb-4 flex items-start gap-4 rounded-2xl border border-amber-300 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 px-6 py-5 text-amber-900 dark:text-amber-200">
               <span className="mt-0.5 text-amber-500"><Glyph className="h-6 w-6"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></Glyph></span>
               <div>

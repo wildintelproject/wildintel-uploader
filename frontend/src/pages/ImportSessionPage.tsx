@@ -1,3 +1,4 @@
+import { asksCaptureMethod, withCaptureMethod } from '../captureMethod'
 import { inTheApp } from '../researchProjects'
 import TimeFixPage from './TimeFixPage'
 import AcceptFailedChecks, { isAccepted, withAccepted } from '../components/AcceptFailedChecks'
@@ -168,7 +169,12 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   // As Import deployment does, Import deployments has the default research project of the settings, which is not picked here.
   const { project: defaultProject, defaultAcronym } = useDefaultResearchProject(settingsOpen)
   const fixedProject = Boolean(onSingleVisit) && Boolean(defaultProject)
-  useEffect(() => { if (fixedProject && defaultProject && project?.acronym !== defaultProject.acronym) { setProject(defaultProject); setDrafts({}) } }, [fixedProject, defaultProject]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!fixedProject || !defaultProject) return
+    // Read again with another sensor method, the same project is taken as it is now, and what was entered stays (#310).
+    if (project?.acronym !== defaultProject.acronym) { setProject(defaultProject); setDrafts({}) }
+    else if (project.sensor_method !== defaultProject.sensor_method) setProject(defaultProject)
+  }, [fixedProject, defaultProject]) // eslint-disable-line react-hooks/exhaustive-deps
   const [localLocations, setLocalLocations] = useState<LocalLocation[]>([])
   // The visits of the project that closed a deployment with none yet: the ones the session is of are picked in the origin, and each folder is linked to one.
   const [closedVisits, setClosedVisits] = useState<ClosedVisit[] | null>(null)
@@ -577,7 +583,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   function fieldsOf(name: string): DeploymentFields {
     const entry = drafts[name]
     if (!entry) return EMPTY_DEPLOYMENT_FIELDS
-    return { ...entry.fields, deployment_id: buildDeploymentId(revision, entry.fields.location_id) }
+    return withCaptureMethod({ ...entry.fields, deployment_id: buildDeploymentId(revision, entry.fields.location_id) }, project)
   }
 
   const errorsOf = (name: string) => validateDeployment(fieldsOf(name), drafts[name]?.timezone ?? '')
@@ -1836,7 +1842,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
 
                       <LockedDetailsContext.Provider value={Boolean(visitOf(d.name) || previousFound[`${projectId}|${fieldsOf(d.name).deployment_id}`]) && (detailsPick[d.name] ?? 'merge') !== 'manual'}>
                         <DetailsFromContext.Provider value={[visitOf(d.name) && `Visit ${visitOf(d.name)!.visit.session}`, previousFound[`${projectId}|${fieldsOf(d.name).deployment_id}`]?.deployment_id].filter(Boolean).join(' & ') || null}>
-                          <MoreDetailsForm deployment={fields} errors={activeErrors_of(d.name)} onField={(key, value) => updateField(d.name, key, value)} />
+                          <MoreDetailsForm deployment={fields} errors={activeErrors_of(d.name)} onField={(key, value) => updateField(d.name, key, value)} askCaptureMethod={asksCaptureMethod(project)} />
                         </DetailsFromContext.Provider>
                       </LockedDetailsContext.Provider>
                     </div>

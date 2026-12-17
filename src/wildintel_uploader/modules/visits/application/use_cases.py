@@ -151,6 +151,21 @@ class VisitsUseCases(VisitsService):
         """
         return cast(list[SdCard], self._catalog.equipment(project, "sd_cards"))
 
+    def _triggered(self, project: str, visits: list, new: bool = False) -> list:
+        """The visits with how the camera each one leaves is triggered (#310): a visit kept without it says what its research project uses, and one being
+        saved takes the only method of a project that has one, whatever it says.
+
+        Args:
+            project: The research project.
+            visits: The visits.
+            new: Whether they are being saved.
+
+        Returns:
+            Them.
+        """
+        fixed = self._catalog.capture_method(project)
+        return [visit_deployments.with_capture_method(v, fixed, saving=new) for v in visits]
+
     def _refresh_states(self, project: str) -> None:
         """Writes the state of the visits again: a visit that left a camera is collected once a later one took its card, and one just added has its own.
 
@@ -291,7 +306,7 @@ class VisitsUseCases(VisitsService):
 
     def visits(self, project: str, location_id: str | None = None) -> list[Visit]:
         """See VisitsKept.visits."""
-        return self._visits.list(project, location_id)
+        return self._triggered(project, self._visits.list(project, location_id))
 
     def unknown(self, project: str) -> list[UnknownVisit]:
         """See VisitsKept.unknown."""
@@ -339,6 +354,8 @@ class VisitsUseCases(VisitsService):
             marks = rules.late_marks({site: number}, latest, everything, archived_by(locations, everything), unknown)
             for mark in marks:
                 mark["when"] = wall_clock.to_when(mark["date"], mark["time"], location)
+        visit = self._triggered(project, [visit], new=True)[0]
+
         def write() -> SavedVisit:
             if marks:
                 self._visits.add_many(project, [self._file.normalized(m) for m in marks])
@@ -371,6 +388,8 @@ class VisitsUseCases(VisitsService):
                                                                               self._visits.unknown(project))
         if reasons:
             raise VisitRefused(" ".join(reasons))
+        visit = self._triggered(project, [visit], new=True)[0]
+
         def write() -> SavedVisit:
             kept = self._visits.update(project, location_id, session, visit)
             self._refresh_states(project)
@@ -480,6 +499,7 @@ class VisitsUseCases(VisitsService):
             "close_after": options.close_after, "add_to_past": options.add_to_past, "coordinates_from_location": options.coordinates_from_location,
             "photos_not_counted": options.photos_not_counted, "defaults": defaults, "new_site_makes_location": from_epicollect, "progress": options.progress,
             "trappers": self._catalog.trapper_names(), "trapper_usernames": [t.get("username", "") for t in trappers], "unknown": self._visits.unknown(project)})
+        result["visits"] = self._triggered(project, result["visits"], new=True)
         saved = collection_folders = report = None
         if options.save and result["problems"]:
             # all or nothing (#206): a file with rows that cannot be added is not kept in part — the rows are corrected and the file read again
@@ -570,7 +590,7 @@ class VisitsUseCases(VisitsService):
 
     def export_file(self, project: str, location_id: str | None = None) -> dict:
         """See VisitsFiles.export_file."""
-        visits = self._visits.list(project)
+        visits = self._triggered(project, self._visits.list(project))
         if location_id:
             visits = [v for v in visits if str(v.get("location_id", "")).lower() == location_id.lower()]
         return {"csv": self._file.export(visits), "filename": f"{project}_visits.csv", "count": len(visits)}
@@ -594,19 +614,21 @@ class VisitsUseCases(VisitsService):
     def closed(self, project: str) -> list[ClosedDeployment]:
         """See VisitsAndDeployments.closed."""
         closed = self._visits.closed(project)
+        fixed = self._catalog.capture_method(project)
         # each visit is told on the wall clock of its location: the timezone of the location goes with it
         zones = _zones(self._catalog.locations(project, include_deleted=True))
 
         def zoned(visit: Visit) -> ZonedVisit:
             return cast(ZonedVisit, {**visit, "timezone": zones.get(str(visit.get("location_id", "")).lower())})
-        return [{"visit": zoned(c["visit"]), "end": zoned(c["end"]), "deployment_id": c["deployment_id"], "collection": c["collection"],
-                 "details": visit_deployments.merged_details(c["visit"], c["end"])} for c in closed]
+        starts = [visit_deployments.with_capture_method(c["visit"], fixed) for c in closed]
+        return [{"visit": zoned(start), "end": zoned(c["end"]), "deployment_id": c["deployment_id"], "collection": c["collection"],
+                 "details": visit_deployments.merged_details(start, c["end"])} for c, start in zip(closed, starts)]
 
     def link(self, project: str, location_id: str, date: str, time: str, deployment_id: str) -> Visit:
         """See VisitsAndDeployments.link."""
         linked = self._visits.link(project, location_id, date, time, deployment_id)
         self._refresh_states(project)
-        return linked
+        return self._triggered(project, [linked])[0]
 
     def close_without_images(self, project: str, location_id: str, date: str, time: str, reason: str | None, note: str | None = None) -> Visit:
         """See VisitsAndDeployments.close_without_images."""
@@ -617,7 +639,8 @@ class VisitsUseCases(VisitsService):
         visit = self._visits.set_no_images(project, location_id, date, time, reason, (note or "").strip() or None)
         self._refresh_states(project)
         # as it is now, with its state: the visit that was changed is the one asked for
-        return next((v for v in self._visits.list(project, location_id) if (v.get("date"), v.get("time")) == (date, time)), visit)
+        changed = next((v for v in self._visits.list(project, location_id) if (v.get("date"), v.get("time")) == (date, time)), visit)
+        return self._triggered(project, [changed])[0]
 
     def deployments(self, project: str, location_id: str | None = None) -> list[dict]:
         """See VisitsAndDeployments.deployments."""
@@ -644,7 +667,7 @@ class VisitsUseCases(VisitsService):
         """See VisitsBook.book."""
         self._catalog.require_project(project)
         self._refresh_states(project)  # what was kept before the states were is given its own
-        visits = self._visits.list(project, location_id)
+        visits = self._triggered(project, self._visits.list(project, location_id))
         locations = self._catalog.locations(project) if location_id is None else None
         unknown = [u for u in self._visits.unknown(project) if location_id is None or u["location_id"].lower() == location_id.lower()]
         book = visit_deployments.visit_book(visits, self._settings.keep_seconds(), locations, unknown, self._visits.planned_revisions(project))

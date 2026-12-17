@@ -340,3 +340,20 @@ def test_deployment_json_left_with_less_than_it_had_keeps_what_it_has_and_gets_t
     assert after["habitat"] == "marsh" and after["camera_model"] == "Mine"                 # what was left prevails
     assert after["latitude"] == 37.0 and after["location_name"] == "Doñana site 1"          # the location says the rest
     assert after["start_date"] and after["end_date"]                                        # and the period is rebuilt
+
+
+@pytest.mark.parametrize(("sensor_method", "left", "rebuilt"), [
+    (2, None, "timeLapse"), (3, None, "activityDetection"), (3, "timeLapse", "timeLapse"),
+])
+def test_a_repair_says_how_the_camera_of_an_older_deployment_was_triggered(kept, sensor_method, left, rebuilt):
+    root, dest = kept
+    project = root / "DONA" / catalog_files.RESEARCH_PROJECT_METADATA_FILE
+    project.write_text(json.dumps({"name": "Doñana", "acronym": "DONA", "sensor_method": sensor_method}), encoding="utf-8")
+    metadata = dest / layout.DEPLOYMENT_METADATA_FILE
+    old = json.loads(metadata.read_text(encoding="utf-8"))
+    old.pop("capture_method", None)
+    metadata.write_text(json.dumps({**old, **({"capture_method": left} if left else {})}), encoding="utf-8")
+
+    _repair(root)
+
+    assert json.loads(metadata.read_text(encoding="utf-8"))["capture_method"] == rebuilt

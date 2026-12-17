@@ -29,6 +29,23 @@ def record_content(record) -> dict:
     return {f.name: getattr(record, f.name) for f in fields(record) if f.name != "audit" and getattr(record, f.name) not in (None, "")}
 
 
+def narrows_sensor_method(kept: int, wanted: int) -> bool:
+    """Whether a change of the sensor method of a research project leaves it with another one only: a project with visits refuses it (#310).
+
+    Args:
+        kept: The sensor method it has: 1 activity detection, 2 time-lapse, 3 both.
+        wanted: The one asked for.
+
+    Returns:
+        True unless it stays or becomes both.
+
+    Examples:
+        >>> narrows_sensor_method(3, 1), narrows_sensor_method(1, 3), narrows_sensor_method(2, 2)
+        (True, False, False)
+    """
+    return wanted not in (kept, 3)
+
+
 def stamped(record: R, before: R | None, at: str, new_id: Callable[[], str]) -> R:
     """A record with its audit, given what was kept of it.
 

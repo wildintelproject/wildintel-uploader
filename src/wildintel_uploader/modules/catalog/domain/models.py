@@ -316,6 +316,16 @@ class ProjectHasVisits(CatalogError):
         super().__init__("status", f"The research project '{acronym}' has visits: it can't go back to planned.")
 
 
+class ProjectSensorMethodFixed(CatalogError):
+    """The sensor method of a research project with visits can only be changed to both: what they kept of their cameras stays true (#310).
+
+    Args:
+        acronym: Its acronym.
+    """
+    def __init__(self, acronym: str) -> None:
+        super().__init__("sensor_method", f"The research project '{acronym}' has visits: its sensor method can only be changed to both.")
+
+
 class ProjectNotEmpty(CatalogError):
     """A research project whose folder holds collections, deployments or images is not removed: they would be left with no project to be seen in.
 

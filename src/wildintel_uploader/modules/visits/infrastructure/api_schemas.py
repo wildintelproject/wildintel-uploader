@@ -229,6 +229,7 @@ class VisitTold(ExactAnswer):
         detection_distance: In metres.
         timestamp_issues: Whether its dates have problems.
         bait_use: Whether bait was used.
+        capture_method: How the camera left is triggered.
         feature_type: Where it is.
         habitat: Its habitat.
         deployment_groups: The groups it is of.
@@ -271,6 +272,7 @@ class VisitTold(ExactAnswer):
     detection_distance: float | None = None
     timestamp_issues: bool | None = None
     bait_use: bool | None = None
+    capture_method: Annotated[str, listed("activityDetection", "timeLapse")] | None = None
     feature_type: Annotated[str, listed(*get_args(FeatureType))] | None = None
     habitat: str | None = None
     deployment_groups: str | None = None

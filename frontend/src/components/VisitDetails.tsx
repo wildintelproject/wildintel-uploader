@@ -1,3 +1,4 @@
+import { captureMethodLabel } from '../captureMethod'
 import { useState, type ReactNode } from 'react'
 import { api } from '../api'
 import { daysBetween, formatVisitWhen } from '../dateFormat'
@@ -53,7 +54,7 @@ function Stage({ title, visit, kind, children }: { title: string; visit: StoredV
 const MORE: [keyof StoredVisit, string][] = [
   ['setup_by', 'Set up by'], ['camera_model', 'Camera model'], ['sd', 'SD card left'], ['camera_status', 'Status of the camera'], ['battery_status', 'Batteries'], ['card_status', 'SD card status'],
   ['calibration', 'Camera calibrated'], ['latitude', 'Latitude'], ['longitude', 'Longitude'], ['camera_interval', 'Camera delay (s)'], ['camera_height', 'Camera height (m)'], ['camera_depth', 'Camera depth (m)'],
-  ['camera_tilt', 'Camera tilt (°)'], ['camera_heading', 'Camera heading (°)'], ['detection_distance', 'Detection distance (m)'], ['timestamp_issues', 'Image dates may be wrong'], ['bait_use', 'Bait use'],
+  ['camera_tilt', 'Camera tilt (°)'], ['camera_heading', 'Camera heading (°)'], ['detection_distance', 'Detection distance (m)'], ['timestamp_issues', 'Image dates may be wrong'], ['bait_use', 'Bait use'], ['capture_method', 'Capture method'],
   ['feature_type', 'Feature type'], ['habitat', 'Habitat'], ['deployment_groups', 'Deployment groups'], ['tags', 'Tags'], ['actions', 'Actions'], ['when', 'Instant (UTC)'], ['deployment_id', 'Deployment imported'],
 ]
 const told = (v: unknown) => (typeof v === 'boolean' ? (v ? 'Yes' : 'No') : Array.isArray(v) ? v.join(', ') : String(v))
@@ -66,7 +67,7 @@ function MoreData({ visit, shown }: { visit: StoredVisit; shown: (keyof StoredVi
   return (
     <div className="border-t border-zinc-200 dark:border-zinc-700/70 pt-4">
       <p className="mb-3 text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400">More data</p>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-4">{lines.map(([label, v]) => <Field key={label} label={label}>{told(v)}</Field>)}</dl>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-4">{lines.map(([label, v]) => <Field key={label} label={label}>{label === 'Capture method' ? captureMethodLabel(v) : told(v)}</Field>)}</dl>
     </div>
   )
 }

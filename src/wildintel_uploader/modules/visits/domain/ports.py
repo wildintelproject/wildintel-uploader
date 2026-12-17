@@ -523,6 +523,17 @@ class VisitCatalog(ABC):
         """
 
     @abstractmethod
+    def capture_method(self, project: str) -> str | None:
+        """The only way the cameras of a research project are triggered (#310).
+
+        Args:
+            project: The research project.
+
+        Returns:
+            ``activityDetection`` or ``timeLapse``; None when it uses both, or is not kept.
+        """
+
+    @abstractmethod
     def locations(self, project: str, include_deleted: bool = False) -> list[Location]:
         """The locations of a research project, as the visits see them.
 
