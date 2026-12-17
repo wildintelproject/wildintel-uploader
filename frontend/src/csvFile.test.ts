@@ -95,6 +95,15 @@ describe('readItems, choices of a list that names an item (#306)', () => {
     expect(read.problems[1]).toBe('Row 4: no trapper, so it is not a role; left out.')
     expect(read.problems[2]).toMatch(/^Row 5: role “boss” .*; left out\.$/)
   })
+
+  it('takes the one written exactly of two that differ only in case, and neither of them for a third way of writing it', () => {
+    const two = [{ key: 'trapper' as const, label: 'Trapper', kind: 'select', strict: true, options: [{ value: 'Ana' }, { value: 'ana' }] }, fields[1]]
+
+    const read = readItems('trapper,role\nana,contributor\nANA,contributor\n', two, blank, 'role')
+
+    expect(read.items).toEqual([{ trapper: 'ana', role: 'contributor' }])
+    expect(read.problems).toHaveLength(1)
+  })
 })
 
 

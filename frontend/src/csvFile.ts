@@ -84,8 +84,10 @@ export function readItems<T extends object>(
       item[f.key] = j === 0 ? value : value || null
       if (f.kind === 'bool') item[f.key] = /^(yes|true|1|y|si|sí)$/i.test(value) ? 'yes' : null
       if (f.kind === 'select') {
-        // A blank is what a new item starts with; another value has to be one of the options, by its value or its label (whatever its case).
-        const chosen = f.options?.find((o) => [o.value, o.label].some((x) => x?.toLowerCase() === value.toLowerCase()))
+        // A blank is what a new item starts with; another value has to be one of the options, by its value or its label. One written exactly is that one;
+        // else whatever its case, when only one is like that: two that differ only in case are not guessed between.
+        const alike = f.options?.filter((o) => [o.value, o.label].some((x) => x?.toLowerCase() === value.toLowerCase())) ?? []
+        const chosen = f.options?.find((o) => o.value === value) ?? f.options?.find((o) => o.label === value) ?? (alike.length === 1 ? alike[0] : undefined)
         item[f.key] = chosen ? chosen.value : (blank as Record<string, unknown>)[f.key] ?? null
         if (f.strict && !chosen && (value || j === 0)) {   // another one is never put in its place
           if (value) problems.push(`Row ${number}: ${f.label.toLowerCase()} “${value}” is none of ${f.options?.map((o) => o.label ?? o.value).join(', ')}; left out.`)
