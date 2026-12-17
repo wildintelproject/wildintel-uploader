@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api } from '../api'
-import { download, readItems, toCsv } from '../csvFile'
 import { PageHeader, UTIL_ICONS } from '../components/TaskCard'
 import WizardStep from '../components/WizardStep'
 import { DEFAULT_PROJECT_CHANGED } from '../components/DefaultResearchProject'
 import { EMPTY_RESEARCH_PROJECT } from '../types'
-import type { TrapperRoleName } from '../types'
-import { isUtcZone } from '../deploymentValidation'
+import type { Location, ResearchProject, TrapperRoleName } from '../types'
+import { isUtcZone, isValidTimezone } from '../deploymentValidation'
 import { validateResearchProject } from '../researchProjectValidation'
-import { btnOutline, btnPrimary, hintClass, inputClass, labelClass } from './ImportDeploymentPage'
+import { NO_CREDENTIALS, btnOutline, btnPrimary, hintClass, inputClass, labelClass } from './ImportDeploymentPage'
+import SearchSelect from '../components/SearchSelect'
+import SetupList from '../components/SetupList'
+import { TAB, TABS, TAB_OFF, TAB_ON } from '../components/tabStyles'
 import { PAGE_CLASS } from '../components/PageBar'
 import { Glyph } from '../components/ViewSwitch'
 import Notice from '../components/Notice'
@@ -24,129 +26,10 @@ const ROLES: { value: TrapperRoleName; label: string }[] = [
 
 const ZONES: string[] = typeof Intl !== 'undefined' && 'supportedValuesOf' in Intl ? (Intl as unknown as { supportedValuesOf: (k: string) => string[] }).supportedValuesOf('timeZone') : ['UTC']
 
-interface Field { name: string; label: string; required?: boolean; type?: 'text' | 'number' | 'select' | 'zone' | 'check'; /** When it does not apply, given what is entered: it is off and cannot be changed. */ off?: (values: Record<string, string>) => string | null; options?: { value: string; label: string }[]; hint?: string; initial?: string }
-
-/** A step that collects things one by one: a small form — or a CSV file — and the list of what was entered, each with its way to take it out. Nothing is kept until the review. */
-function AddList({ noun, fields, onAdd, added, onRemove, onContinue, continueLabel = 'Continue', onSkip }: {
-  noun: string; fields: Field[]; onAdd: (values: Record<string, string>) => string | void; added: { key: string; label: string }[]; onRemove: (key: string) => void; onContinue: () => void; continueLabel?: string; onSkip: () => void
-}) {
-  const empty = () => Object.fromEntries(fields.map((f) => [f.name, f.initial ?? '']))
-  const [values, setValues] = useState<Record<string, string>>(empty)
-  const [error, setError] = useState<string | null>(null)
-  const ready = fields.every((f) => !f.required || values[f.name].trim() !== '')
-  const file = useRef<HTMLInputElement>(null)
-  const [report, setReport] = useState<string[]>([])
-
-  /** The rows of a CSV file are entered one by one, as the form enters them: the columns are found by the name or the label of the fields; what is wrong is said and left out. */
-  async function importCsv(e: ChangeEvent<HTMLInputElement>) {
-    const chosen = e.target.files?.[0]
-    e.target.value = ''
-    if (!chosen) return
-    setError(null); setReport([])
-    const { items, problems } = readItems<Record<string, string | null>>(await chosen.text(), fields.map((f) => ({ key: f.name, label: f.label, strict: f.required, kind: f.type === 'select' ? 'select' : f.type === 'check' ? 'bool' : undefined, options: f.options })), empty(), noun)
-    const lines = [...problems]
-    let entered = 0
-    for (const [i, item] of items.entries()) {
-      try {
-        onAdd(Object.fromEntries(fields.map((f) => [f.name, item[f.name] ?? f.initial ?? ''])) as Record<string, string>)
-        entered += 1
-      } catch (err) {
-        lines.push(`Row ${i + 2}: ${err instanceof Error ? err.message : `the ${noun} could not be entered.`}`)
-      }
-    }
-    setReport([`${entered} ${noun}${entered === 1 ? '' : 's'} entered from ${chosen.name}.`, ...lines])
-  }
-
-  function submit(e: FormEvent) {
-    e.preventDefault()
-    if (!ready) return
-    setError(null)
-    try {
-      onAdd(values)
-      setValues(empty())
-    } catch (err) {
-      setError(err instanceof Error ? err.message : `The ${noun} could not be entered.`)
-    }
-  }
-
-  /** Going on with something typed and not added: it is added when it is complete, and said when it is not — what is typed is never lost without a word. */
-  function goOn() {
-    // only what is typed counts: a choice of a list or a box ticked is not something the user expects to be added on its own
-    const typed = fields.some((f) => f.type !== 'check' && f.type !== 'select' && values[f.name].trim() !== '' && values[f.name] !== (f.initial ?? ''))
-    if (!typed) { onContinue(); return }
-    if (!ready) { setError(`You typed a ${noun} but did not add it: complete it and add it, or clear it.`); return }
-    try {
-      onAdd(values)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : `The ${noun} could not be entered.`)
-      return
-    }
-    setValues(empty())
-    setError(null)
-    onContinue()
-  }
-
-  return (
-    <div>
-      <form onSubmit={submit} className="grid grid-cols-1 gap-3 sm:grid-cols-2" aria-label={`Add a ${noun}`}>
-        {fields.map((f) => (
-          <div key={f.name}>
-            {f.type === 'check' ? (
-              <label className="flex items-start gap-2 pt-7 text-sm text-zinc-700 dark:text-zinc-300">
-                <input type="checkbox" className="mt-0.5" checked={!f.off?.(values) && values[f.name] === 'yes'} disabled={!!f.off?.(values)} onChange={(e) => setValues({ ...values, [f.name]: e.target.checked ? 'yes' : '' })} />
-                <span>{f.label}{f.off?.(values) && <span className="block text-xs text-zinc-500 dark:text-zinc-400">{f.off(values)}</span>}</span>
-              </label>
-            ) : (
-              <label className={labelClass} htmlFor={`setup-${noun}-${f.name}`}>{f.label}{f.required ? ' *' : ''}</label>
-            )}
-            {f.type === 'check' ? null : f.type === 'select' ? (
-              <select id={`setup-${noun}-${f.name}`} className={inputClass} value={values[f.name]} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}>
-                {f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
-            ) : (
-              <input id={`setup-${noun}-${f.name}`} className={inputClass} type={f.type === 'number' ? 'number' : 'text'} step={f.type === 'number' ? 'any' : undefined}
-                     list={f.type === 'zone' ? 'setup-zones' : undefined} value={values[f.name]} onChange={(e) => setValues({ ...values, [f.name]: e.target.value })} />
-            )}
-            {f.hint && <p className={hintClass}>{f.hint}</p>}
-          </div>
-        ))}
-        <div className="sm:col-span-2">
-          <button type="submit" className={btnOutline} disabled={!ready}>Add the {noun}</button>
-          <span className="mx-3 text-sm text-zinc-500 dark:text-zinc-400">or</span>
-          <input ref={file} type="file" accept=".csv,text/csv" className="sr-only" aria-label={`CSV file of ${noun}s`} tabIndex={-1} onChange={(e) => void importCsv(e)} />
-          <button type="button" className={btnOutline} onClick={() => file.current?.click()}>Import from CSV</button>
-          <button type="button" className="ml-3 text-sm text-blue-600 dark:text-blue-400 hover:underline" onClick={() => download(`${noun.replace(' ', '_')}s_template.csv`, toCsv([fields.map((f) => f.name)]))}>Download a template</button>
-        </div>
-      </form>
-      {error && <p role="alert" className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
-      {report.length > 0 && (
-        <div role="status" className="mt-3 text-sm text-zinc-700 dark:text-zinc-300">
-          <p>{report[0]}</p>
-          {report.length > 1 && <ul className="mt-1 list-disc pl-5 text-amber-700 dark:text-amber-400">{report.slice(1).map((r) => <li key={r}>{r}</li>)}</ul>}
-        </div>
-      )}
-      {added.length > 0 && <p className="mt-4 text-sm font-medium text-zinc-700 dark:text-zinc-300">The {noun}s added ({added.length}): the form is empty again to add the next one.</p>}
-      {added.length > 0 && (
-        <ul aria-label={`The ${noun}s entered`} className="mt-2 flex flex-wrap gap-2">
-          {added.map((a) => (
-            <li key={a.key} className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/50 bg-emerald-100 dark:bg-emerald-950/60 px-3 py-1 text-sm text-zinc-800 dark:text-zinc-100">
-              {a.label}
-              <button type="button" aria-label={`Remove ${a.label}`} className="text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100" onClick={() => onRemove(a.key)}>×</button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="mt-5 flex gap-2">
-        <button type="button" className={btnPrimary} onClick={goOn}>{continueLabel}<span aria-hidden="true"> →</span></button>
-        {added.length === 0 && <button type="button" className={btnOutline} onClick={onSkip}>Skip this step</button>}
-      </div>
-    </div>
-  )
-}
-
 interface Outcome { added: string[]; skipped: string[]; problems: string[] }
-interface Result { project: Outcome; trappers: Outcome; roles: Outcome; sites: Outcome; cameras: Outcome; cards: Outcome; made: boolean; dataDir?: string }
+interface Result { warnings: string[]; project: Outcome; trappers: Outcome; roles: Outcome; sites: Outcome; cameras: Outcome; cards: Outcome; made: boolean; dataDir?: string }
 
+const ADDED = 'rounded-full border border-zinc-200 dark:border-zinc-700 px-3 py-1 font-mono text-xs text-zinc-500 dark:text-zinc-400'
 const CARD = 'rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50/60 dark:bg-zinc-800/30 p-5'
 const HEAD = 'flex items-center gap-2 border-b border-zinc-200 dark:border-zinc-700 pb-3 mb-4 text-sm font-bold uppercase tracking-wide text-zinc-800 dark:text-zinc-100'
 /** The book that heads the cards of what is going to be done and of what was done, as in the review of the visits. */
@@ -159,15 +42,21 @@ const message = (e: unknown, fallback: string) => (e instanceof Error ? e.messag
 
 interface TrapperIn { username: string; name: string; affiliation: string; email: string }
 interface RoleIn { trapper: string; role: string }
-interface SiteIn { id: string; name: string; latitude: number; longitude: number; timezone: string; ignoreDst: boolean }
+interface SiteIn { id: string; name: string; latitude: number; longitude: number; timezone: string; ignoreDst: boolean; trapperPk?: number }
 interface ItemIn { label: string; a: string; b: string }   // a camera: its serial number and its model; an SD card: its brand and its capacity
 
 /** The initial setup: a guide that asks, step by step, for the research project, its trappers and their roles, its sites, its cameras and its SD cards; then says what it is going to do, does it, and says what was done. */
 export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }: { onBack: () => void; onMainMenu?: () => void; onRegisterVisit?: () => void }) {
   const [step, setStep] = useState(1)
   const [optional, setOptional] = useState(false)   // the optional steps (3–7) were gone through: the review goes back to the last of them, not to the data folder
-  const [acronym, setAcronym] = useState('')
-  const [name, setName] = useState('')
+  const [typed, setTyped] = useState({ acronym: '', name: '' })   // the research project as entered by hand
+  // Or as it is in TRAPPER: how it is being entered, the list once it is asked for, and the one picked.
+  const [source, setSource] = useState<'manual' | 'trapper'>('manual')
+  const [trapperList, setTrapperList] = useState<ResearchProject[] | null>(null)
+  const [picked, setPicked] = useState<ResearchProject | null>(null)
+  const [trapperUrl, setTrapperUrl] = useState('')
+  const [trapperError, setTrapperError] = useState<string | null>(null)
+  const copied = useRef<number | null>(null)   // the TRAPPER project already copied into what is entered by hand
   const [dataDir, setDataDir] = useState('')   // starts as the one Camtrap Flow has now
   const [currentDir, setCurrentDir] = useState('')
   const [browsing, setBrowsing] = useState(false)
@@ -183,10 +72,72 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
 
   useEffect(() => {
     api.listResearchProjects().then((r) => setProjectCount(r.results.length)).catch(() => setProjectCount(0))
-    api.getSettings().then((s) => { setKnown((s.FIELDWORK?.trappers ?? []).map((t) => t.name)); setCurrentDir(s.DATA?.dir ?? ''); setDataDir((d) => d || (s.DATA?.dir ?? '')) }).catch(() => {})
+    api.getSettings().then((s) => { setKnown((s.FIELDWORK?.trappers ?? []).map((t) => t.name)); setCurrentDir(s.DATA?.dir ?? ''); setTrapperUrl(s.TRAPPER?.base_url ?? ''); setDataDir((d) => d || (s.DATA?.dir ?? '')) }).catch(() => {})
   }, [])
 
+  /** Asks TRAPPER, with the account of the settings, for the research projects it has. */
+  async function askTrapper() {
+    setTrapperList(null); setTrapperError(null)
+    try {
+      const { results } = await api.trapperResearchProjects(NO_CREDENTIALS)
+      setTrapperList(results)
+      // what was picked is as TRAPPER has it now; if it is no longer there, it is let go with its locations
+      if (picked) {
+        const now = results.find((p) => p.pk === picked.pk) ?? null
+        setPicked(now)
+        if (!now) dropTrapperSites()
+      }
+    } catch (e) {
+      setTrapperError(`${message(e, 'Could not reach TRAPPER.')} Check the TRAPPER account in the settings (⚙️) and try again.`)
+    }
+  }
+
+  function takeFromTrapper(pk: string) {
+    const found = trapperList?.find((p) => String(p.pk) === pk)
+    if (!found) return
+    if (validateResearchProject({ ...EMPTY_RESEARCH_PROJECT, name: found.name, acronym: (found.acronym ?? '').trim() }).acronym) {
+      setTrapperError(`“${found.name}” has no acronym of 3 to 10 characters in TRAPPER: enter it by hand.`)
+      return
+    }
+    if (found.pk !== picked?.pk) dropTrapperSites()
+    setPicked(found); setTrapperError(null)
+  }
+
+  /** The locations taken from TRAPPER were of the project that was linked: they leave with it. */
+  function dropTrapperSites() {
+    setSites((l) => l.filter((x) => x.trapperPk === undefined))
+  }
+
+  function fromTrapper() {
+    setSource('trapper'); setTrapperError(null)
+    if (!trapperList) void askTrapper()
+  }
+
+  /** What was taken stays in the fields, to be changed: it is then a project of its own, not linked to TRAPPER. */
+  function byHand() {
+    if (source === 'manual') return
+    if (picked) {
+      // copied once: what is changed by hand afterwards is kept when going to TRAPPER and back
+      if (copied.current !== picked.pk) setTyped({ acronym: (picked.acronym ?? '').trim(), name: picked.name })
+      copied.current = picked.pk
+      dropTrapperSites()
+    }
+    setSource('manual'); setTrapperError(null)
+  }
+
+  const linked = source === 'trapper'
+  const trapperPk = linked ? picked?.pk ?? null : null
+  const acronym = linked ? (picked?.acronym ?? '').trim() : typed.acronym
+  const name = linked ? picked?.name ?? '' : typed.name
   const code = acronym.trim()
+
+  /** The locations ticked in TRAPPER join the ones entered. */
+  function addTrapperSites(chosen: Location[]) {
+    setSites((l) => [...l, ...chosen.filter((t) => !l.some((x) => lower(x.id) === lower(t.location_id))).map((t) => {
+      const timezone = t.timezone && isValidTimezone(t.timezone) ? t.timezone : 'UTC'
+      return { id: t.location_id, name: t.name ?? '', latitude: t.latitude!, longitude: t.longitude!, timezone, ignoreDst: !!t.ignore_dst && !isUtcZone(timezone ?? ''), trapperPk: t.pk }
+    })])
+  }
   const draft = { ...EMPTY_RESEARCH_PROJECT, name, acronym: code }
   const errors = validateResearchProject(draft)
   const projectOk = !errors.name && !errors.acronym
@@ -214,7 +165,7 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
 
   /** What the review says is going to be done, line by line. */
   const plan: [string, ReactNode][] = [
-    ['Research project', <><span className="font-mono">{code}</span> — {name.trim()}</>],
+    ['Research project', <><span className="font-mono">{code}</span> — {name.trim()}{trapperPk !== null && ' (from TRAPPER)'}</>],
     ['Data folder', <><span className="font-mono">{chosenDir || '—'}</span>{!folderStep && <span className="block font-sans text-xs text-zinc-500 dark:text-zinc-400">The same for every research project: it is changed in Settings › General.</span>}</>],
     ['Trappers', trappers.length ? trappers.map((t) => t.name).join(', ') : '—'],
     ['Roles', roles.length ? roles.map((r) => `${r.trapper} · ${roleName(r.role)}`).join(', ') : '—'],
@@ -226,7 +177,7 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
   /** Keeps everything that was entered, a kind after the other, saying what each did: what is kept already is left as it is. The research project comes first — the rest hangs from it. */
   async function apply() {
     setApplying(true)
-    const r: Result = { project: none(), trappers: none(), roles: none(), sites: none(), cameras: none(), cards: none(), made: false }
+    const r: Result = { warnings: [], project: none(), trappers: none(), roles: none(), sites: none(), cameras: none(), cards: none(), made: false }
     if (dataDir.trim() && dataDir.trim() !== currentDir) {
       try { await api.setDataDir(dataDir); r.dataDir = dataDir.trim() } catch (e) {
         r.project.problems.push(message(e, 'The data folder could not be changed.'))
@@ -234,10 +185,20 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
         return   // the research project would be made in the wrong folder
       }
     }
+    let project = code   // the acronym as it is kept, which names its folder: what follows is kept under it
+    let linkedSites = true   // whether the locations taken from TRAPPER stay linked to it: only if their research project is
     try {
       const { results } = await api.listResearchProjects()
-      if (results.some((p) => lower(p.acronym) === lower(code))) r.project.skipped.push(code)
-      else { await api.saveResearchProject({ ...draft, trapper_pk: null }); r.project.added.push(code) }
+      const here = results.find((p) => lower(p.acronym) === lower(code))
+      if (here) {
+        project = here.acronym
+        r.project.skipped.push(code)
+        if (trapperPk !== null && here.trapper_pk !== trapperPk) {
+          linkedSites = false
+          r.warnings.push(`${code} was here already and is left as it is: it has not been linked to TRAPPER.`)
+        }
+      }
+      else { await api.saveResearchProject({ ...draft, trapper_pk: trapperPk }); r.project.added.push(code) }
     } catch (e) {
       r.project.problems.push(message(e, 'The research project could not be kept.'))
       setResult(r); setStep(9); setApplying(false)
@@ -252,22 +213,32 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
       } catch (e) { r.trappers.problems.push(message(e, 'The trappers could not be kept.')) }
     }
     if (roles.length) {
-      try { r.roles.added = (await api.setupRoles(code, roles)).added.map(([t, role]) => `${t} · ${roleName(role)}`) } catch (e) { r.roles.problems.push(message(e, 'The roles could not be kept.')) }
+      try { r.roles.added = (await api.setupRoles(project, roles)).added.map(([t, role]) => `${t} · ${roleName(role)}`) } catch (e) { r.roles.problems.push(message(e, 'The roles could not be kept.')) }
     }
-    for (const site of sites) {
+    // a location saved again is replaced: of a project that was here already, the ones it has are left as they are
+    let kept = new Set<string>()
+    let toKeep = sites
+    if (sites.length && r.project.skipped.length) {
+      try { kept = new Set((await api.listLocalLocations(project)).results.map((l) => lower(l.location_id))) } catch (e) {
+        r.sites.problems.push(message(e, 'The locations could not be kept.'))
+        toKeep = []
+      }
+    }
+    for (const site of toKeep) {
+      if (kept.has(lower(site.id))) { r.sites.skipped.push(site.id); continue }
       try {
-        await api.saveLocalLocation(code, { location_id: site.id, name: site.name || null, timezone: site.timezone, ignore_dst: site.ignoreDst, latitude: site.latitude, longitude: site.longitude, coordinate_uncertainty: null, trapper_pk: null, status: 'pending' })
+        await api.saveLocalLocation(project, { location_id: site.id, name: site.name || null, timezone: site.timezone, ignore_dst: site.ignoreDst, latitude: site.latitude, longitude: site.longitude, coordinate_uncertainty: null, trapper_pk: linkedSites ? site.trapperPk ?? null : null, status: 'pending' })
         r.sites.added.push(site.id)
       } catch (e) { r.sites.problems.push(`${site.id}: ${message(e, 'it could not be kept.')}`) }
     }
     for (const [kind, list, out] of [['cameras', cameras, r.cameras], ['sd_cards', cards, r.cards]] as const) {
       if (!list.length) continue
       try {
-        const done = await api.setupFieldItems(code, kind, list.map((i) => (kind === 'cameras' ? { label: i.label, camera_id: i.a || undefined, camera_model: i.b || undefined } : { label: i.label, brand: i.a || undefined, capacity: i.b || undefined })))
+        const done = await api.setupFieldItems(project, kind, list.map((i) => (kind === 'cameras' ? { label: i.label, camera_id: i.a || undefined, camera_model: i.b || undefined } : { label: i.label, brand: i.a || undefined, capacity: i.b || undefined })))
         out.added = done.added; out.skipped = done.skipped
       } catch (e) { out.problems.push(message(e, `The ${kind === 'cameras' ? 'cameras' : 'SD cards'} could not be kept.`)) }
     }
-    try { await api.setDefaultResearchProject(code); window.dispatchEvent(new Event(DEFAULT_PROJECT_CHANGED)); r.made = true } catch { /* the project is kept: it is chosen in the header */ }
+    try { await api.setDefaultResearchProject(project); window.dispatchEvent(new Event(DEFAULT_PROJECT_CHANGED)); r.made = true } catch { /* the project is kept: it is chosen in the header */ }
     setResult(r); setStep(9); setApplying(false)
   }
 
@@ -278,15 +249,15 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
     ...(result.trappers.skipped.length ? [['Trappers kept already — left as they are', result.trappers.skipped.join(', ')] as [string, ReactNode]] : []),
     ['Roles added', result.roles.added.join(', ') || '—'],
     ['Locations added', result.sites.added.join(', ') || '—'],
+    ...(result.sites.skipped.length ? [['Locations kept already — left as they are', result.sites.skipped.join(', ')] as [string, ReactNode]] : []),
     ['Cameras added', result.cameras.added.join(', ') || '—'],
     ...(result.cameras.skipped.length ? [['Cameras kept already — left as they are', result.cameras.skipped.join(', ')] as [string, ReactNode]] : []),
     ['SD cards added', result.cards.added.join(', ') || '—'],
     ...(result.cards.skipped.length ? [['SD cards kept already — left as they are', result.cards.skipped.join(', ')] as [string, ReactNode]] : []),
     ...(result.made ? [['Default research project', code] as [string, ReactNode]] : []),
   ] : []
-  const problems = result ? [...result.project.problems, ...result.trappers.problems, ...result.roles.problems, ...result.sites.problems, ...result.cameras.problems, ...result.cards.problems] : []
+  const problems = result ? [...result.warnings, ...result.project.problems, ...result.trappers.problems, ...result.roles.problems, ...result.sites.problems, ...result.cameras.problems, ...result.cards.problems] : []
 
-  const chips = <T,>(list: T[], label: (x: T) => string) => list.map((x) => ({ key: label(x), label: label(x) }))
 
   return (
     <div className={PAGE_CLASS}>
@@ -298,20 +269,73 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
                   summary={<><span className="font-mono">{code}</span> — {name.trim()}</>} description="A short acronym (it also names its folder, for example DONA_24) and its full name. Everything else can be filled in later in Settings › Entities.">
         {step === 1 && (
           <form onSubmit={(e) => { e.preventDefault(); if (projectOk && folderStep) next() }} className="grid grid-cols-1 gap-3 sm:grid-cols-2" aria-label="The research project">
-            <div>
-              <label className={labelClass} htmlFor="setup-acronym">Acronym *</label>
-              <input id="setup-acronym" className={inputClass} value={acronym} onChange={(e) => setAcronym(e.target.value)} />
-              {acronym && errors.acronym && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{errors.acronym}</p>}
+            <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2">
+              <div role="group" aria-label="Where the research project comes from" className={TABS}>
+                <button type="button" aria-pressed={linked} className={`${TAB} ${linked ? TAB_ON : TAB_OFF}`} onClick={fromTrapper}>
+                  <Glyph className="h-4 w-4"><path d="M21 12a9 9 0 0 1-15.5 6.2M3 12A9 9 0 0 1 18.5 5.8M18 2v4h-4M6 22v-4h4" /></Glyph>{trapperPk === null ? 'Import from TRAPPER' : 'Imported from TRAPPER'}
+                </button>
+                <button type="button" aria-pressed={!linked} className={`${TAB} ${linked ? TAB_OFF : TAB_ON}`} onClick={byHand}>
+                  <Glyph className="h-4 w-4"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></Glyph>Enter manually
+                </button>
+              </div>
+              {trapperPk !== null && (
+                <p className="flex flex-wrap items-center gap-3 rounded-lg border border-emerald-600/40 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 text-sm text-emerald-700 dark:text-emerald-300">
+                  <span>● Synced with <span className="font-mono">{code}</span></span>
+                  <button type="button" className="font-semibold text-zinc-800 dark:text-zinc-100 hover:underline" onClick={() => void askTrapper()}>↶ Refresh</button>
+                </p>
+              )}
+              {!linked && picked && (
+                <p role="status" className="rounded-lg border border-amber-600/40 bg-amber-50 dark:bg-amber-950/40 px-3 py-1.5 text-sm text-amber-700 dark:text-amber-300">
+                  ⚠ Entered by hand — the fields are editable and the project is not linked to TRAPPER.
+                </p>
+              )}
             </div>
-            <div>
-              <label className={labelClass} htmlFor="setup-name">Name *</label>
-              <input id="setup-name" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
-            </div>
+            {linked && (
+              <div className="space-y-3 rounded-xl border border-zinc-200 dark:border-zinc-700 p-4 sm:col-span-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">TRAPPER research project</p>
+                  <div className="flex flex-wrap items-center gap-3 text-sm">
+                    {trapperList && <span className="text-emerald-700 dark:text-emerald-400">● Connected to <span className="font-mono">{trapperUrl || 'TRAPPER'}</span></span>}
+                    <button type="button" className={btnOutline} disabled={!trapperList && !trapperError} onClick={() => void askTrapper()}>Refresh</button>
+                  </div>
+                </div>
+                {trapperList && (
+                  <SearchSelect id="setup-trapper" ariaLabel="Research project in TRAPPER" value={picked ? String(picked.pk) : ''} onChange={takeFromTrapper}
+                                placeholder={trapperList.length ? 'Choose the research project' : 'TRAPPER has no research projects'} filterPlaceholder="Filter by acronym or name"
+                                options={trapperList.map((p) => ({ value: String(p.pk), title: p.acronym || p.name, subtitle: p.acronym ? p.name : undefined }))}
+                                renderPicked={(o) => <><span className="mr-3 rounded border border-blue-400/50 bg-blue-500/10 px-2 py-0.5 text-blue-700 dark:text-blue-300">{o.title}</span><span className="font-sans">{o.subtitle}</span></>} />
+                )}
+                {!trapperList && !trapperError && <p role="status" className={hintClass}>Connecting to TRAPPER…</p>}
+                {trapperError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{trapperError}</p>}
+              </div>
+            )}
+            {([['acronym', 'Acronym', acronym, errors.acronym], ['name', 'Name', name, undefined]] as const).map(([key, label, value, error]) => (
+              <div key={key}>
+                <div className="flex items-center justify-between gap-2">
+                  <label className={labelClass} htmlFor={`setup-${key}`}>{label} *</label>
+                  {trapperPk !== null && <span className="mb-1 rounded-full border border-emerald-600/40 px-2 text-xs text-emerald-700 dark:text-emerald-400">Synced from TRAPPER</span>}
+                </div>
+                <div className="relative">
+                  <input id={`setup-${key}`} className={`${inputClass} ${linked ? 'pr-9' : ''} ${key === 'acronym' ? 'font-mono' : ''}`} value={value} readOnly={linked}
+                         onChange={(e) => setTyped((t) => ({ ...t, [key]: e.target.value }))} />
+                  {linked && <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-zinc-400"><Glyph className="h-4 w-4"><path d="M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM8 11V7a4 4 0 0 1 8 0v4" /></Glyph></span>}
+                </div>
+                {value && error && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{error}</p>}
+              </div>
+            ))}
+            {linked && (
+              <p className={`${hintClass} sm:col-span-2`}>
+                Synced from TRAPPER, where it is changed — switch to <button type="button" className="text-blue-600 dark:text-blue-400 hover:underline" onClick={byHand}>Enter manually</button> to override.
+              </p>
+            )}
             {folderStep
               ? <div className="sm:col-span-2"><button type="submit" className={btnPrimary} disabled={!projectOk || projectCount === null}>Continue<span aria-hidden="true"> →</span></button></div>
               : <div className="space-y-3 sm:col-span-2">
-                  <Notice kind="info" role="status"><span>The data folder is <span className="font-mono">{currentDir}</span>, the same for every research project: it is changed in Settings › General.</span></Notice>
-                  <div className="flex justify-end">{projectOk ? choices : <button type="button" className={btnPrimary} disabled>Continue<span aria-hidden="true"> →</span></button>}</div>
+                  <Notice kind="info" role="status"><span>
+                    <span className="break-all font-mono">{currentDir}/<strong className="text-blue-600 dark:text-blue-400">{code}</strong></span>
+                    <span className="mt-1 block text-zinc-500 dark:text-zinc-400">The data folder is the same for every research project: it is changed in Settings › General.</span>
+                  </span></Notice>
+                  <div className="flex justify-end border-t border-zinc-200 dark:border-zinc-700 pt-4">{projectOk ? choices : <button type="button" className={btnPrimary} disabled>Continue<span aria-hidden="true"> →</span></button>}</div>
                   {optionalNote}
                 </div>}
           </form>
@@ -342,22 +366,28 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
       </WizardStep>
       )}
 
-      <WizardStep n={num(3)} title="The trappers" optional="Optional · From visits CSV or Settings" status={status(3)} skipped={trappers.length === 0} canEdit={canEdit} sealed={step === 9} onEdit={() => edit(3)} summary={summary(trappers.map((t) => t.name), 'trappers')} description="The trappers who go to the field, written as in the field files. Add them now, or skip: they are created when you load the visits.">
+      <WizardStep n={num(3)} action={status(3) === 'open' && <span className={ADDED}>{trappers.length} added</span>} title="The trappers" optional="Optional · From visits CSV or Settings" status={status(3)} skipped={trappers.length === 0} canEdit={canEdit} sealed={step === 9} onEdit={() => edit(3)} summary={summary(trappers.map((t) => t.name), 'trappers')} description="The trappers who go to the field, written as in the field files. Add them now, or skip: they are created when you load the visits.">
         {step === 3 && (
-          <AddList noun="trapper" added={chips(trappers, (t) => t.name)} onRemove={(k) => setTrappers((l) => l.filter((t) => t.name !== k))} onContinue={next} onSkip={next}
-            fields={[{ name: 'username', label: 'Username', required: true, hint: `Short, with no spaces, for example ana.perez. It is how ${APP_NAME} and TRAPPER know the trapper.` }, { name: 'name', label: 'Full name', required: true, hint: 'As it is written in the field form, for example Ana Pérez.' }, { name: 'affiliation', label: 'Affiliation' }, { name: 'email', label: 'Email' }]}
+          <SetupList noun="trapper" rows={trappers.map((t) => ({ ...t, key: t.username }))} onRemove={(k) => setTrappers((l) => l.filter((t) => t.username !== k))} onContinue={next} onSkip={next}
+            fields={[{ name: 'username', label: 'Username', required: true, placeholder: 'ana.perez', hint: `Short, with no spaces: it is how ${APP_NAME} and TRAPPER know the trapper.` }, { name: 'name', label: 'Full name', required: true, placeholder: 'Ana Pérez', hint: 'As it is written in the field form.' }, { name: 'affiliation', label: 'Affiliation', placeholder: 'Estación Biológica de Doñana' }, { name: 'email', label: 'Email', placeholder: 'ana.perez@ebd.csic.es' }]}
             onAdd={(v) => {
+              if (/\s/.test(v.username.trim())) throw new Error('A username has no spaces, for example ana.perez.')
+              if (v.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email.trim())) throw new Error(`${v.email.trim()} is not an email address.`)
               if (trappers.some((t) => lower(t.username) === lower(v.username))) throw new Error(`There is a trapper with the username ${v.username.trim()} already.`)
-              setTrappers((l) => [...l, { username: v.username.trim(), name: v.name.trim(), affiliation: v.affiliation.trim(), email: v.email.trim() }])
+              setTrappers((l) => [...l, { username: v.username.trim(), name: v.name.trim().replace(/\s+/g, ' '), affiliation: v.affiliation.trim(), email: v.email.trim() }])
             }} />
         )}
       </WizardStep>
 
-      <WizardStep n={num(4)} title="Their roles in the research project" optional="Optional · In Settings" status={status(4)} skipped={roles.length === 0} canEdit={canEdit} sealed={step === 9} onEdit={() => edit(4)} summary={summary(roles.map((r) => `${r.trapper} · ${roleName(r.role)}`), 'roles')} description="Optional. What each trapper is in the research project (principal investigator, contact, rights holder…), as it will appear in the published data.">
+      <WizardStep n={num(4)} action={status(4) === 'open' && <span className={ADDED}>{roles.length} added</span>} title="Their roles in the research project" optional="Optional · In Settings" status={status(4)} skipped={roles.length === 0} canEdit={canEdit} sealed={step === 9} onEdit={() => edit(4)} summary={summary(roles.map((r) => `${r.trapper} · ${roleName(r.role)}`), 'roles')} description="Optional. What each trapper is in the research project (principal investigator, contact, rights holder…), as it will appear in the published data.">
         {step === 4 && (people.length === 0
-          ? <><p className="text-sm text-zinc-600 dark:text-zinc-300">There are no trappers to give a role to.</p><div className="mt-4"><button type="button" className={btnOutline} onClick={next}>Continue<span aria-hidden="true"> →</span></button></div></>
+          ? <>
+              <p className="rounded-xl border border-amber-600/40 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">There are no trappers to give a role to: add them in step {num(3)}.</p>
+              <div className="mt-5 flex justify-end border-t border-zinc-200 dark:border-zinc-700 pt-4"><button type="button" className={btnPrimary} onClick={next}>Continue<span aria-hidden="true"> →</span></button></div>
+            </>
           : (
-            <AddList noun="role" added={chips(roles, (r) => `${r.trapper} · ${roleName(r.role)}`)} onRemove={(k) => setRoles((l) => l.filter((r) => `${r.trapper} · ${roleName(r.role)}` !== k))} onContinue={next} onSkip={next}
+            <SetupList noun="role" heading="Assigned roles" rows={roles.map((r) => ({ key: `${r.trapper} · ${roleName(r.role)}`, trapper: r.trapper, role: roleName(r.role) }))}
+              onRemove={(k) => setRoles((l) => l.filter((r) => `${r.trapper} · ${roleName(r.role)}` !== k))} onContinue={next} onSkip={next}
               fields={[{ name: 'trapper', label: 'Trapper', type: 'select', initial: people[0], options: people.map((p) => ({ value: p, label: p })) }, { name: 'role', label: 'Role', type: 'select', initial: 'contributor', options: ROLES }]}
               onAdd={(v) => {
                 if (roles.some((r) => r.trapper === v.trapper && r.role === v.role)) throw new Error(`${v.trapper} has that role already.`)
@@ -366,23 +396,33 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
           ))}
       </WizardStep>
 
-      <WizardStep n={num(5)} title="The locations" optional="Optional · From visits CSV or Settings" status={status(5)} skipped={sites.length === 0} canEdit={canEdit} sealed={step === 9} onEdit={() => edit(5)} summary={summary(sites.map((x) => x.id), 'locations')} description="Normally skipped: they are created from your visits file when you load it, or come from TRAPPER. No file is needed here. Add them now only if you want to: the places where the cameras are put up, with the ids of the field files.">
+      <WizardStep n={num(5)} action={status(5) === 'open' && <span className={ADDED}>{sites.length} added</span>} title="The locations" optional="Optional · From visits CSV or Settings" status={status(5)} skipped={sites.length === 0} canEdit={canEdit} sealed={step === 9} onEdit={() => edit(5)} summary={summary(sites.map((x) => x.id), 'locations')} description="Normally skipped: they are created from your visits file when you load it, or come from TRAPPER. No file is needed here. Add them now only if you want to: the places where the cameras are put up, with the ids of the field files.">
         {step === 5 && (
-          <AddList noun="location" added={chips(sites, (x) => x.id)} onRemove={(k) => setSites((l) => l.filter((x) => x.id !== k))} onContinue={next} onSkip={next}
-            fields={[{ name: 'id', label: 'Location id', required: true, hint: 'Exactly as the field files write it: DONA_0012 and DONA_12 are two different locations.' }, { name: 'name', label: 'Name' }, { name: 'latitude', label: 'Latitude', required: true, type: 'number', hint: 'Decimal degrees, −90 to 90.' }, { name: 'longitude', label: 'Longitude', required: true, type: 'number', hint: 'Decimal degrees, −180 to 180.' }, { name: 'timezone', label: 'Timezone', type: 'zone', initial: 'UTC', required: true }, { name: 'ignore_dst', label: 'The cameras here ignore summer time', type: 'check', hint: 'On if the camera clocks are not changed in summer.', off: (v) => (isUtcZone(v.timezone) ? 'Summer time is not applied in UTC.' : null) }]}
+          <SetupList noun="location" columns={3} rows={sites.map((x) => ({ key: x.id, id: x.id, name: x.name, latitude: String(x.latitude), longitude: String(x.longitude), timezone: x.timezone, ignore_dst: x.ignoreDst ? 'Yes' : 'No' }))}
+            onRemove={(k) => setSites((l) => l.filter((x) => x.id !== k))} onContinue={next} onSkip={next}
+            trapper={trapperPk === null ? undefined : { url: trapperUrl, load: async () => (await api.trapperLocations(NO_CREDENTIALS, trapperPk)).results, entered: (id) => sites.some((x) => lower(x.id) === lower(id)), onImport: addTrapperSites }}
+            fields={[
+              { name: 'id', label: 'Location id', required: true, placeholder: 'DONA_0012', hint: 'Exactly as the field files write it: DONA_0012 and DONA_12 are two different locations.' },
+              { name: 'name', label: 'Name', placeholder: 'Laguna del Sopetón' },
+              { name: 'latitude', label: 'Latitude', required: true, type: 'number', placeholder: '37.0184' },
+              { name: 'longitude', label: 'Longitude', required: true, type: 'number', placeholder: '-6.5492' },
+              { name: 'timezone', label: 'Timezone', required: true, type: 'zone', initial: 'UTC' },
+              { name: 'ignore_dst', label: 'The cameras here ignore summer time', column: 'Ignore DST', type: 'check', off: (v) => (isUtcZone(v.timezone) ? 'Summer time is not applied in UTC.' : null) },
+            ]}
             onAdd={(v) => {
               const latitude = Number(v.latitude), longitude = Number(v.longitude)
               if (!(latitude >= -90 && latitude <= 90) || !(longitude >= -180 && longitude <= 180)) throw new Error('The coordinates must lie within −90 to 90 and −180 to 180.')
+              if (!isValidTimezone(v.timezone.trim())) throw new Error(`${v.timezone.trim()} is not a known timezone (for example Europe/Madrid).`)
               if (sites.some((x) => lower(x.id) === lower(v.id))) throw new Error(`There is a location ${v.id.trim()} already.`)
               setSites((l) => [...l, { id: v.id.trim(), name: v.name.trim(), latitude, longitude, timezone: v.timezone.trim(), ignoreDst: v.ignore_dst === 'yes' && !isUtcZone(v.timezone) }])
             }} />
         )}
       </WizardStep>
 
-      <WizardStep n={num(6)} title="The cameras" optional="Optional · From visits CSV or Settings" status={status(6)} skipped={cameras.length === 0} canEdit={canEdit} sealed={step === 9} onEdit={() => edit(6)} summary={summary(cameras.map((c) => c.label), 'cameras')} description="Normally skipped: they are created from your visits file when you load it. No file is needed here. Add them now only if you want to, with the names they have in the field.">
+      <WizardStep n={num(6)} action={status(6) === 'open' && <span className={ADDED}>{cameras.length} added</span>} title="The cameras" optional="Optional · From visits CSV or Settings" status={status(6)} skipped={cameras.length === 0} canEdit={canEdit} sealed={step === 9} onEdit={() => edit(6)} summary={summary(cameras.map((c) => c.label), 'cameras')} description="Normally skipped: they are created from your visits file when you load it. No file is needed here. Add them now only if you want to, with the names they have in the field.">
         {step === 6 && (
-          <AddList noun="camera" added={chips(cameras, (c) => c.label)} onRemove={(k) => setCameras((l) => l.filter((c) => c.label !== k))} onContinue={next} onSkip={next}
-            fields={[{ name: 'label', label: 'Label', required: true, hint: 'As the field files write it.' }, { name: 'camera_id', label: 'Serial number' }, { name: 'camera_model', label: 'Model' }]}
+          <SetupList noun="camera" columns={3} rows={cameras.map((c) => ({ key: c.label, label: c.label, camera_id: c.a, camera_model: c.b }))} onRemove={(k) => setCameras((l) => l.filter((c) => c.label !== k))} onContinue={next} onSkip={next}
+            fields={[{ name: 'label', label: 'Label', required: true, placeholder: 'CAM_01', hint: 'As the field files write it.' }, { name: 'camera_id', label: 'Serial number', placeholder: 'BX-84920' }, { name: 'camera_model', label: 'Model', placeholder: 'Browning Spec Ops Edge' }]}
             onAdd={(v) => {
               if (cameras.some((c) => lower(c.label) === lower(v.label))) throw new Error(`There is a camera called ${v.label.trim()} already.`)
               setCameras((l) => [...l, { label: v.label.trim(), a: v.camera_id.trim(), b: v.camera_model.trim() }])
@@ -390,10 +430,10 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
         )}
       </WizardStep>
 
-      <WizardStep n={num(7)} title="The SD cards" optional="Optional · From visits CSV or Settings" status={status(7)} skipped={cards.length === 0} canEdit={canEdit} sealed={step === 9} onEdit={() => edit(7)} summary={summary(cards.map((c) => c.label), 'SD cards')} description="Normally skipped: they are created from your visits file when you load it. No file is needed here. Add them now only if you want to, with the name written on each.">
+      <WizardStep n={num(7)} action={status(7) === 'open' && <span className={ADDED}>{cards.length} added</span>} title="The SD cards" optional="Optional · From visits CSV or Settings" status={status(7)} skipped={cards.length === 0} canEdit={canEdit} sealed={step === 9} onEdit={() => edit(7)} summary={summary(cards.map((c) => c.label), 'SD cards')} description="Normally skipped: they are created from your visits file when you load it. No file is needed here. Add them now only if you want to, with the name written on each.">
         {step === 7 && (
-          <AddList noun="SD card" added={chips(cards, (c) => c.label)} onRemove={(k) => setCards((l) => l.filter((c) => c.label !== k))} onContinue={next} continueLabel="Review" onSkip={next}
-            fields={[{ name: 'label', label: 'Label', required: true, hint: 'As it is written on the card, for example 7b: 7b and 7B are two cards.' }, { name: 'brand', label: 'Brand' }, { name: 'capacity', label: 'Capacity', hint: 'For example 64 GB.' }]}
+          <SetupList noun="SD card" columns={3} rows={cards.map((c) => ({ key: c.label, label: c.label, brand: c.a, capacity: c.b }))} onRemove={(k) => setCards((l) => l.filter((c) => c.label !== k))} onContinue={next} continueLabel="Review" onSkip={next}
+            fields={[{ name: 'label', label: 'Label', required: true, placeholder: '7b', hint: 'As it is written on the card: 7b and 7B are two cards.' }, { name: 'brand', label: 'Brand', placeholder: 'SanDisk Extreme' }, { name: 'capacity', label: 'Capacity', type: 'capacity', placeholder: '64' }]}
             onAdd={(v) => {
               if (cards.some((c) => lower(c.label) === lower(v.label))) throw new Error(`There is an SD card called ${v.label.trim()} already.`)
               setCards((l) => [...l, { label: v.label.trim(), a: v.brand.trim(), b: v.capacity.trim() }])

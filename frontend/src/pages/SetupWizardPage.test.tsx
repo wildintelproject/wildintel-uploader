@@ -1,15 +1,17 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api'
 import SetupWizardPage from './SetupWizardPage'
 
-vi.mock('../api', () => ({ api: { getSettings: vi.fn(), listResearchProjects: vi.fn(), saveResearchProject: vi.fn(), setupTrappers: vi.fn(), setupRoles: vi.fn(), saveLocalLocation: vi.fn(), setupFieldItems: vi.fn(), setDefaultResearchProject: vi.fn(), setDataDir: vi.fn(), browseFolder: vi.fn() } }))
+vi.mock('../api', () => ({ api: { getSettings: vi.fn(), listResearchProjects: vi.fn(), saveResearchProject: vi.fn(), setupTrappers: vi.fn(), setupRoles: vi.fn(), saveLocalLocation: vi.fn(), setupFieldItems: vi.fn(), setDefaultResearchProject: vi.fn(), setDataDir: vi.fn(), browseFolder: vi.fn(), trapperResearchProjects: vi.fn(), trapperLocations: vi.fn(), listLocalLocations: vi.fn() } }))
 const mocked = vi.mocked(api)
 
 beforeEach(() => {
   vi.clearAllMocks()
   mocked.getSettings.mockResolvedValue({ FIELDWORK: { trappers: [] }, DATA: { dir: '/home/ana/wildintel-uploader' } } as never)
+  mocked.listLocalLocations.mockResolvedValue({ results: [] } as never)
+  mocked.trapperLocations.mockResolvedValue({ results: [] } as never)
   mocked.setDataDir.mockResolvedValue({ dir: '/data/wild' })
   mocked.listResearchProjects.mockResolvedValue({ results: [] } as never)
   mocked.saveResearchProject.mockResolvedValue({} as never)
@@ -44,6 +46,151 @@ describe('SetupWizardPage', () => {
     expect(screen.getByText(/Only letters, digits/)).toBeInTheDocument()
   })
 
+  it('takes the research project from TRAPPER, and keeps it linked to it (#306)', async () => {
+    mocked.trapperResearchProjects.mockRejectedValueOnce(new Error('No TRAPPER account.')).mockResolvedValue({ results: [
+      { pk: 3, name: 'A project with no short name', acronym: null }, { pk: 7, name: 'Tatra mountains', acronym: 'TATR' },
+    ] } as never)
+    render(<SetupWizardPage onBack={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Import from TRAPPER' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('No TRAPPER account. Check the TRAPPER account in the settings')
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Research project in TRAPPER' }))
+    await userEvent.click(screen.getByRole('option', { name: /no short name/ }))
+    expect(screen.getByRole('alert')).toHaveTextContent('has no acronym of 3 to 10 characters')
+    await userEvent.click(screen.getByRole('combobox', { name: 'Research project in TRAPPER' }))
+    await userEvent.click(screen.getByRole('option', { name: /TATR/ }))
+
+    expect(screen.getByLabelText('Acronym *')).toHaveValue('TATR')
+    expect(screen.getByLabelText('Acronym *')).toHaveAttribute('readonly')
+    await userEvent.click(screen.getByRole('button', { name: 'Enter manually', pressed: false }))
+    expect(screen.getByLabelText('Acronym *')).toHaveValue('TATR')
+    expect(screen.getByLabelText('Acronym *')).not.toHaveAttribute('readonly')
+    expect(screen.getByText(/not linked to TRAPPER/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Import from TRAPPER', pressed: false }))
+    await next()
+    await screen.findByLabelText('Data folder')
+    await userEvent.click(await screen.findByRole('button', { name: /^Finish setup/ }))
+    expect(await screen.findByRole('table', { name: 'Plan' })).toHaveTextContent('TATR — Tatra mountains (from TRAPPER)')
+    await userEvent.click(screen.getByRole('button', { name: 'Create it' }))
+    await screen.findByText('The initial setup is done')
+    expect(mocked.saveResearchProject).toHaveBeenCalledWith(expect.objectContaining({ acronym: 'TATR', name: 'Tatra mountains', trapper_pk: 7 }))
+  })
+
+  it('imports the locations of the project taken from TRAPPER, and leaves the ones it had already (#306)', async () => {
+    mocked.listResearchProjects.mockResolvedValue({ results: [{ acronym: 'TATR', trapper_pk: 7 }] } as never)
+    mocked.listLocalLocations.mockResolvedValue({ results: [{ location_id: 'T_01' }] } as never)
+    mocked.trapperResearchProjects.mockResolvedValue({ results: [{ pk: 7, name: 'Tatra mountains', acronym: 'TATR' }] } as never)
+    mocked.trapperLocations.mockResolvedValue({ results: [
+      { pk: 1, location_id: 'T_01', name: null, latitude: 49.2, longitude: 19.9, timezone: 'Europe/Warsaw' },
+      { pk: 2, location_id: 'T_02', name: 'Pass', latitude: 49.3, longitude: 20.0, timezone: 'Europe/Warsaw' },
+      { pk: 3, location_id: 'T_03', name: null, latitude: null, longitude: null, timezone: null },
+    ] } as never)
+    render(<SetupWizardPage onBack={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Import from TRAPPER' }))
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Research project in TRAPPER' }))
+    await userEvent.click(screen.getByRole('option', { name: /TATR/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Configure optional entities/ }))
+    await skip()   // trappers
+    await next()   // no trappers to give a role to
+
+    await userEvent.click(await screen.findByRole('button', { name: 'From TRAPPER' }))
+    expect(mocked.trapperLocations).toHaveBeenCalledWith(expect.anything(), 7)
+    expect(await screen.findByRole('checkbox', { name: /T_03/ })).toBeDisabled()   // it has no coordinates
+    await userEvent.click(screen.getByRole('checkbox', { name: /T_01/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /T_02/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Import selected' }))
+    expect(screen.getByRole('table', { name: 'The locations entered' })).toHaveTextContent('T_02Pass49.320Europe/WarsawNo')
+    expect(screen.queryByRole('checkbox', { name: /T_02/ })).not.toBeInTheDocument()
+    await next()
+    await skip()   // cameras
+    await skip()   // SD cards
+    await userEvent.click(await screen.findByRole('button', { name: 'Create it' }))
+    await screen.findByText('The initial setup is done')
+    expect(screen.getByText('Locations kept already — left as they are')).toBeInTheDocument()
+    expect(mocked.saveLocalLocation).toHaveBeenCalledTimes(1)
+    expect(mocked.saveLocalLocation).toHaveBeenCalledWith('TATR', expect.objectContaining({ location_id: 'T_02', trapper_pk: 2, timezone: 'Europe/Warsaw' }))
+  })
+
+  it('enters the trappers by hand or from a dropped CSV file, and lists them in a table', async () => {
+    render(<SetupWizardPage onBack={vi.fn()} />)
+    await project()
+    const table = screen.getByRole('table', { name: 'The trappers entered' })
+    expect(table).toHaveTextContent('None added yet')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Import from CSV' }))
+    expect(screen.getByLabelText('Username *')).not.toBeVisible()
+    fireEvent.drop(screen.getByText('Drop your CSV file here'), { dataTransfer: { files: [new File(['username,name\nana,Ana Pérez\n'], 't.csv')] } })
+    expect(await screen.findByText('1 trapper entered from t.csv.')).toBeInTheDocument()
+    expect(table).toHaveTextContent('anaAna Pérez——')
+    await userEvent.click(screen.getByRole('button', { name: 'Remove ana' }))
+    expect(table).toHaveTextContent('None added yet')
+  })
+
+  it('takes the capacity of a card as GB when only a number is given', async () => {
+    render(<SetupWizardPage onBack={vi.fn()} />)
+    await project(); await skip(); await next(); await skip(); await skip()
+    await userEvent.type(await screen.findByLabelText('Label *'), '7b')
+    await userEvent.click(screen.getByRole('button', { name: '64 GB' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add SD card' }))
+    expect(screen.getByRole('table', { name: 'The SD cards entered' })).toHaveTextContent('7b—64 GB')
+  })
+
+  it('does not enter the same trapper twice from one file', async () => {
+    render(<SetupWizardPage onBack={vi.fn()} />)
+    await project()
+    await userEvent.upload(screen.getByLabelText('CSV file of trappers'), new File(['username,name\nana,Ana Pérez\nana,Ana Pérez\n'], 't.csv', { type: 'text/csv' }))
+
+    expect(await screen.findByText('1 trapper entered from t.csv.')).toBeInTheDocument()
+    expect(screen.getByText(/Row 3: There is a trapper with the username ana already/)).toBeInTheDocument()
+    expect(screen.getByText('1 record')).toBeInTheDocument()
+  })
+
+  it('takes the new name on a refresh, keeps what was changed by hand, and does not link a project that was here already (#306)', async () => {
+    mocked.listResearchProjects.mockResolvedValue({ results: [{ acronym: 'TATR', trapper_pk: null }] } as never)
+    mocked.trapperResearchProjects.mockResolvedValueOnce({ results: [{ pk: 7, name: 'Old name', acronym: 'TATR' }] } as never)
+      .mockResolvedValue({ results: [{ pk: 7, name: 'New name', acronym: 'TATR' }] } as never)
+    render(<SetupWizardPage onBack={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Import from TRAPPER' }))
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Research project in TRAPPER' }))
+    await userEvent.click(screen.getByRole('option', { name: /TATR/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    await waitFor(() => expect(screen.getByLabelText('Name *')).toHaveValue('New name'))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Enter manually', pressed: false }))
+    await userEvent.type(screen.getByLabelText('Name *'), ' (mine)')
+    await userEvent.click(screen.getByRole('button', { name: 'Import from TRAPPER', pressed: false }))
+    await userEvent.click(screen.getByRole('button', { name: 'Enter manually', pressed: false }))
+    expect(screen.getByLabelText('Name *')).toHaveValue('New name (mine)')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Import from TRAPPER', pressed: false }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Finish setup/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Create it' }))
+    expect(await screen.findByText(/has not been linked to TRAPPER/)).toBeInTheDocument()
+    expect(screen.queryByText('The research project could not be kept')).not.toBeInTheDocument()
+  })
+
+  it('refuses an email the server refuses, and keeps under the acronym of a project that was here already', async () => {
+    mocked.listResearchProjects.mockResolvedValue({ results: [{ acronym: 'DONA' }] } as never)
+    render(<SetupWizardPage onBack={vi.fn()} />)
+    await userEvent.type(screen.getByLabelText('Acronym *'), 'dona')
+    await userEvent.type(screen.getByLabelText('Name *'), 'Doñana')
+    await userEvent.click(await screen.findByRole('button', { name: /^Configure optional entities/ }))
+    await userEvent.type(screen.getByLabelText('Username *'), 'ana')
+    await userEvent.type(screen.getByLabelText('Full name *'), 'Ana Pérez')
+    await userEvent.type(screen.getByLabelText('Email'), 'ana@es')
+    await userEvent.click(screen.getByRole('button', { name: 'Add trapper' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('ana@es is not an email address.')
+    await userEvent.clear(screen.getByLabelText('Email'))
+    await next()
+    await userEvent.click(await screen.findByRole('button', { name: 'Add role' }))
+    await next(); await skip(); await skip(); await skip()
+    await userEvent.click(await screen.findByRole('button', { name: 'Create it' }))
+    await screen.findByText('The initial setup is done')
+    expect(mocked.setupRoles).toHaveBeenCalledWith('DONA', expect.anything())
+    expect(mocked.setDefaultResearchProject).toHaveBeenCalledWith('DONA')
+  })
+
   it('collects everything without keeping anything, says what is going to be done, does it and says what was done', async () => {
     const onRegisterVisit = vi.fn(), onBack = vi.fn(), onMainMenu = vi.fn()
     render(<SetupWizardPage onBack={onBack} onMainMenu={onMainMenu} onRegisterVisit={onRegisterVisit} />)
@@ -51,21 +198,21 @@ describe('SetupWizardPage', () => {
 
     await userEvent.type(await screen.findByLabelText('Username *'), 'ana')
     await userEvent.type(screen.getByLabelText('Full name *'), 'Ana Pérez')
-    await userEvent.click(screen.getByRole('button', { name: 'Add the trapper' }))
-    expect(screen.getByRole('list', { name: 'The trappers entered' })).toHaveTextContent('Ana Pérez')
+    await userEvent.click(screen.getByRole('button', { name: 'Add trapper' }))
+    expect(screen.getByRole('table', { name: 'The trappers entered' })).toHaveTextContent('Ana Pérez')
     await next()
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Add the role' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Add role' }))
     await next()
 
     await userEvent.type(await screen.findByLabelText('Location id *'), 'DONA_01')
     await userEvent.type(screen.getByLabelText('Latitude *'), '37.1')
     await userEvent.type(screen.getByLabelText('Longitude *'), '-6.5')
-    await userEvent.click(screen.getByRole('button', { name: 'Add the location' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add location' }))
     await next()
 
     await userEvent.type(await screen.findByLabelText('Label *'), 'CAM-001')
-    await userEvent.click(screen.getByRole('button', { name: 'Add the camera' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add camera' }))
     await next()
     await skip()   // the SD cards
 
@@ -107,7 +254,7 @@ describe('SetupWizardPage', () => {
     await userEvent.type(await screen.findByLabelText('Location id *'), 'DONA_01')
     await userEvent.type(screen.getByLabelText('Latitude *'), '37.1')
     await userEvent.type(screen.getByLabelText('Longitude *'), '-6.5')
-    await userEvent.click(screen.getByRole('button', { name: 'Add the location' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add location' }))
     await next(); await skip(); await skip()
     await userEvent.click(await screen.findByRole('button', { name: 'Create it' }))
 
@@ -123,7 +270,7 @@ describe('SetupWizardPage', () => {
     await project()
     await userEvent.type(await screen.findByLabelText('Username *'), 'ana')
     await userEvent.type(screen.getByLabelText('Full name *'), 'Ana')
-    await userEvent.click(screen.getByRole('button', { name: 'Add the trapper' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add trapper' }))
     await next(); await next(); await skip(); await skip(); await skip()
     await userEvent.click(await screen.findByRole('button', { name: 'Create it' }))
 
@@ -142,8 +289,8 @@ describe('SetupWizardPage', () => {
     expect(await screen.findByText('2 trappers entered from trappers.csv.')).toBeInTheDocument()
     expect(screen.getByText(/Row 4: no username/)).toBeInTheDocument()
     expect(mocked.setupTrappers).not.toHaveBeenCalled()
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Luis' }))
-    expect(screen.getByRole('list', { name: 'The trappers entered' })).not.toHaveTextContent('Luis')
+    await userEvent.click(screen.getByRole('button', { name: 'Remove luis' }))
+    expect(screen.getByRole('table', { name: 'The trappers entered' })).not.toHaveTextContent('Luis')
   })
 
   it('refuses a site with coordinates out of range, and one entered twice', async () => {
@@ -152,16 +299,16 @@ describe('SetupWizardPage', () => {
     await userEvent.type(await screen.findByLabelText('Location id *'), 'DONA_01')
     await userEvent.type(screen.getByLabelText('Latitude *'), '95')
     await userEvent.type(screen.getByLabelText('Longitude *'), '-6.5')
-    await userEvent.click(screen.getByRole('button', { name: 'Add the location' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add location' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('The coordinates must lie within')
 
     await userEvent.clear(screen.getByLabelText('Latitude *'))
     await userEvent.type(screen.getByLabelText('Latitude *'), '37')
-    await userEvent.click(screen.getByRole('button', { name: 'Add the location' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add location' }))
     await userEvent.type(screen.getByLabelText('Location id *'), 'dona_01')
     await userEvent.type(screen.getByLabelText('Latitude *'), '37')
     await userEvent.type(screen.getByLabelText('Longitude *'), '-6')
-    await userEvent.click(screen.getByRole('button', { name: 'Add the location' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add location' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('There is a location dona_01 already.')
   })
 
@@ -179,7 +326,7 @@ describe('SetupWizardPage', () => {
     await userEvent.type(screen.getByLabelText('Location id *'), 'DONA_01')
     await userEvent.type(screen.getByLabelText('Latitude *'), '37.1')
     await userEvent.type(screen.getByLabelText('Longitude *'), '-6.5')
-    await userEvent.click(screen.getByRole('button', { name: 'Add the location' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add location' }))
     await next(); await skip(); await skip()
     await userEvent.click(await screen.findByRole('button', { name: 'Create it' }))
 
@@ -278,7 +425,7 @@ describe('SetupWizardPage', () => {
     await userEvent.type(screen.getByLabelText('Acronym *'), 'DONA')
     await userEvent.type(screen.getByLabelText('Name *'), 'Doñana')
 
-    expect(await screen.findByText(/the same for every research project/)).toHaveTextContent('/home/ana/wildintel-uploader')
+    expect((await screen.findByText(/the same for every research project/)).parentElement).toHaveTextContent('/home/ana/wildintel-uploader/DONA')
     expect(screen.queryByLabelText('Data folder')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'The data folder' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Configure optional entities \(2–6\)/ })).toBeInTheDocument()   // the steps are numbered without it
@@ -347,7 +494,7 @@ describe('SetupWizardPage', () => {
     await userEvent.type(screen.getByLabelText('Full name *'), 'Luis Gómez')
     await next()
     expect(await screen.findByText('1 trapper entered: Luis Gómez')).toBeInTheDocument()   // the summary of the step passed
-    await userEvent.click(await screen.findByRole('button', { name: 'Add the role' }))   // the roles step: the trapper is one to give a role to
+    await userEvent.click(await screen.findByRole('button', { name: 'Add role' }))   // the roles step: the trapper is one to give a role to
   })
 
   it('empties the form after a trapper is added and lists the ones added, to add the next', async () => {
@@ -356,12 +503,12 @@ describe('SetupWizardPage', () => {
     for (const [user, full] of [['ana', 'Ana Pérez'], ['luis', 'Luis Gómez']]) {
       await userEvent.type(await screen.findByLabelText('Username *'), user)
       await userEvent.type(screen.getByLabelText('Full name *'), full)
-      await userEvent.click(screen.getByRole('button', { name: 'Add the trapper' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Add trapper' }))
       expect(screen.getByLabelText('Username *')).toHaveValue('')
     }
-    expect(screen.getByText(/The trappers added \(2\)/)).toBeInTheDocument()
-    expect(screen.getByRole('list', { name: 'The trappers entered' })).toHaveTextContent('Ana Pérez')
-    expect(screen.getByRole('list', { name: 'The trappers entered' })).toHaveTextContent('Luis Gómez')
+    expect(screen.getByText('2 records')).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'The trappers entered' })).toHaveTextContent('Ana Pérez')
+    expect(screen.getByRole('table', { name: 'The trappers entered' })).toHaveTextContent('Luis Gómez')
   })
 
   it('says in the review that the data folder is the same for every research project when it is not asked for', async () => {
