@@ -2100,6 +2100,18 @@ describe('By hand: do you see the camera?', () => {
     expect(document.body).toHaveTextContent('Revision R0001')
   })
 
+  it('does not offer it when a later revision has a row for the location, even one not visited (#361)', async () => {
+    mockedApi.listVisits.mockResolvedValue({ results: [
+      toStored({ ...BLANK, session: 'R0001', when: '2026-01-10T09:00:00', site: 'TATR_0001', actions: ['Installation'], sd: 'A13', details: { ...EMPTY_DEPLOYMENT_FIELDS, camera_id: 'P800HG08192031' } }),
+      toStored({ ...BLANK, session: 'R0002', when: '2026-02-10T09:00:00', site: 'TATR_0001', actions: [], status: 'NotVisited' }),
+      toStored({ ...BLANK, session: 'R0003', when: '2026-03-10T09:00:00', site: 'TATR_0002', actions: ['Installation'], sd: 'A14' }),
+    ] })
+    await start()
+
+    expect(await screen.findByRole('radio', { name: 'Yes, I see it' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: /keep it in/ })).not.toBeInTheDocument()
+  })
+
   it('opens the form for that removal when the revision is not finished yet (#361)', async () => {
     withCamera()
     mockedApi.listLocalLocations.mockResolvedValue({ results: [location('TATR_0001', { name: 'Ridge', latitude: 49.2, longitude: 20.1 }), location('TATR_0002', { name: 'Valley', latitude: 49.3, longitude: 20.2 })] })

@@ -670,7 +670,9 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   const lastThere = (allVisits ?? []).filter((w) => w.location_id.toLowerCase() === siteName && !isNotVisited(w.camera_status) && w.actions.length > 0)
     .sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`)).at(-1)
   // Said with the location, not with the actions: with that revision unfinished, the form of the next one does not open at all.
-  const installedIn = lastThere?.actions.includes('Installation') && !lastThere.actions.includes('Archive') && lastThere.session !== currentSession ? lastThere.session : ''
+  // A later revision with any row for the location — a visit that could not be made too — closes it: the removal would come before that row.
+  const movedOn = (allVisits ?? []).some((w) => w.location_id.toLowerCase() === siteName && (revisionNumber(w.session) ?? 0) > (revisionNumber(lastThere?.session ?? '') ?? 0))
+  const installedIn = !movedOn && lastThere?.actions.includes('Installation') && !lastThere.actions.includes('Archive') && lastThere.session !== currentSession ? lastThere.session : ''
   // A location id is unique only within its research project.
   const sameKey = `${project?.acronym}|${siteName}`
   const same = !past && sameChoice === sameKey ? installedIn : ''
@@ -756,7 +758,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
     if (!guided) return
     setVisit((v) => (seeCamera === 'cannot' ? withoutWhatIsNotAsked({ ...v, status: NOT_VISITED }) : isNotVisited(v.status) ? { ...v, status: '' } : v))
   }, [seeCamera]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setSeeCamera(null); setAfterRevision('stay'); setAfterTheft('nothing'); setVisit((v) => (v.status && guided ? { ...v, status: '' } : v)) }, [visit.site]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setSameChoice(null); setSeeCamera(null); setAfterRevision('stay'); setAfterTheft('nothing'); setVisit((v) => (v.status && guided ? { ...v, status: '' } : v)) }, [visit.site]) // eslint-disable-line react-hooks/exhaustive-deps
   const archiveFields = (
     <div className="max-w-md pt-1">
       <label htmlFor="archive-reason" className={labelClass}>Why is it archived?</label>

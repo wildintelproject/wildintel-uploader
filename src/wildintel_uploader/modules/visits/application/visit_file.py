@@ -256,9 +256,9 @@ def parse_visits(file: VisitFile, text: str, locations: list[Location], kept: li
         # two visits are the same when they are of the same revision and the same site, whatever the day: the day is not part of it. Only a row with no revision —
         # it gets the next of its site, so there is nothing to compare — is told by the day and the time it says.
         by_time = (record["location_id"].lower(), record["date"], record["time"]) in already
-        kept_there = [v for v in kept if (str(v.get("session") or "").upper(), str(v.get("location_id", "")).lower()) == again]
+        kept_there = [v for v in kept if (str(v.get("session") or "").upper(), str(v.get("location_id", "")).lower()) == again] if again in same_visit else []  # only then: it reads the whole book
         # the definitive removal of a location is another visit than its installation, in the same revision too (#361)
-        other_half = not by_time and visit_rules.shares_revision(record, kept_there)
+        other_half = not by_time and bool(kept_there) and visit_rules.shares_revision(record, kept_there)
         if ("session" in row and again in same_visit and not other_half) or ("session" not in row and by_time):
             skipped += 1
             is_closed = visit_rules.is_closed_revision(record["session"], kept, locations)

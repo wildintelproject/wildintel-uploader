@@ -92,7 +92,7 @@ export function cardBlock(kept: StoredVisit[], label: string, visit: Visit, opti
   if (there) return `SD card ${card} is in the camera at ${there.site} (left on ${there.date}): it has to be collected before it is left here.`
   if (options.session) {
     // collected at this same location it has not moved: the removal that ends an installation of the same revision (#361)
-  const taken = kept.find((w) => w.session === options.session && w.location_id.toLowerCase() !== visit.site.trim().toLowerCase() && collectsCard(w) && sameGear(cardAtSite(kept, w.location_id, stamp(w))?.label, card))
+    const taken = kept.find((w) => w.session === options.session && w.location_id.toLowerCase() !== visit.site.trim().toLowerCase() && collectsCard(w) && sameGear(cardAtSite(kept, w.location_id, stamp(w))?.label, card))
     if (taken) return `SD card ${card} was collected at ${taken.location_id} in this revision (${options.session}): it cannot be left again in the same revision.`
   }
   return undefined
