@@ -1,9 +1,12 @@
 import type { EpicollectEntry } from './epicollectImport'
+import type { components } from './api.generated'
 import type {
   AppSettings, AppSettingsUpdate, ConfigInfo, UpdateCheck, PreviousDeployment, ClassificationProject, PreprocessingOptions, CollectionCheck, CollectionPath, LocalLocation, LocalResearchProject, StoredVisit, DeploymentCheck, DeploymentCheckResult, DeploymentFields,
   DeploymentSelection, ExistingDeployment, ImageCheck, ImportEvent, Location, LocalDeployment, ResearchProject,
   AccessCheck, CardCopyEvent, GuessedDetails, ScanResult, SessionSummary, StatisticsParams, SyncCollection, SyncEvent, LogEntry, SessionScan, UploadCollection, UploadEvent, UploadMode, ValidationResult,
   ClosedVisit, NoImagesReason, StatusChange, VisitCheckInfo, VisitsCsvColumns, VisitsCsvFormat, VisitsCsvResult, ImportCsvOptions, Report, ReportSummary, RepairCollection, RepairEvent, Timeline, TimeFixTarget, RepairState, RevisionCreated, StatisticsRow, EpicollectForm, CollectionFoldersResult, FieldDeployment, BookVisit, BackupProjectInfo, BackupRead, BackupCreateRequest, BackupRestoreRequest, BackupEvent, RestoreEvent, Camera } from './types'
+
+type OpenFolderAnswer = components['schemas']['OpenFolderAnswer']
 
 /** Told on window when the API refuses the page because the app did not open it (#193): App says so above everything. */
 export const ACCESS_REFUSED = 'wildintel-access-refused'
@@ -479,7 +482,7 @@ export const api = {
 
   // Whether ExifTool is installed — adding metadata needs it.
   // Opens a folder kept by the app (inside its data folder) in the system's file explorer.
-  openFolder: (path: string) => post<{ opened: string }>('/api/deployment-import/open-folder', { path }),
+  openFolder: (path: string) => post<OpenFolderAnswer>('/api/deployment-import/open-folder', { path }),
   exiftoolStatus: () => req<{ available: boolean; path: string | null }>('/api/deployment-import/exiftool'),
 
   /** The photos of a created deployment, in the order they were taken — to look at them — and each one as a JPEG: a thumbnail, or one to look at closely. */
@@ -496,7 +499,7 @@ export const api = {
   reportImageUrl: (id: string, path: string, size: 'thumb' | 'large' = 'thumb') =>
     `/api/reports/${encodeURIComponent(id)}/image?path=${encodeURIComponent(path)}${size === 'large' ? '&size=large' : ''}`,
   /** Opens, in the file explorer, the folder of an image a report lists. */
-  openImageFolder: (id: string, path: string) => post<{ opened: string }>(`/api/reports/${encodeURIComponent(id)}/open-folder?path=${encodeURIComponent(path)}`, {}),
+  openImageFolder: (id: string, path: string) => post<OpenFolderAnswer>(`/api/reports/${encodeURIComponent(id)}/open-folder?path=${encodeURIComponent(path)}`, {}),
   reportUrl: (id: string, format: 'json' | 'csv') => `/api/reports/${encodeURIComponent(id)}/download?format=${format}`,
 
   listSessions: () => req<SessionSummary[]>('/api/sessions'),

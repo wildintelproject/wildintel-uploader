@@ -880,6 +880,14 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
     setChecking(false)
   }
 
+  /** Back from fixing a deployment's dates: it is checked again, and what was prepared of it — from the files as they were — is not to be saved. */
+  function backFromFixing(name: string) {
+    setFixingDates(null)
+    setPrepared(({ [name]: _stale, ...others }) => others)
+    setReviewing(false)
+    void handleCheck()
+  }
+
   const mustPass = [...requiredDeploymentChecks]
     .filter((c) => checkSettings.POSTVALIDATION[c] && shownDeploymentChecks.some((o) => o.value === c))
   const mustFailedOf = (name: string) => failedChecks(mustPass, checks[name]?.result ?? null)
@@ -1043,7 +1051,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   return (
     <>
     {fixed && (
-      <TimeFixPage initial={{ folder: fixed.path, researchProjectId: projectId, visit: visitOf(fixed.name)?.visit }} onBack={() => { setFixingDates(null); void handleCheck() }}   // what was fixed there is checked again
+      <TimeFixPage initial={{ folder: fixed.path, researchProjectId: projectId, visit: visitOf(fixed.name)?.visit }} onBack={() => backFromFixing(fixed.name)}
                    onOpenSettings={onOpenSettings} settingsOpen={settingsOpen} parent={title} />
     )}
     <div className={fixed ? 'hidden' : PAGE_CLASS}>
@@ -1950,7 +1958,6 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
         const saving = importing
         const started = preparing || Object.keys(prepared).length > 0
         const preparedCount = chosen.filter((d) => prepared[d.name]?.done).length
-        const prepareFailures = chosen.filter((d) => prepared[d.name]?.error && !prepared[d.name]?.done).length
         const allPrepared = chosen.length > 0 && preparedCount === chosen.length
         const savedCount = chosen.filter((d) => runs[d.name]?.done).length
         const saveFailures = chosen.filter((d) => runs[d.name]?.error && !runs[d.name]?.done).length
@@ -2013,7 +2020,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
                                 </button>
                               )
                             })()}
-                            {!saving && !anySaved && prepareFailures > 0 && <button type="button" className={`${btnOutline} flex items-center gap-2`} onClick={() => void handlePrepare()}><RunAgainIcon />{`Prepare the ${prepareFailures} left`}</button>}
+                            {!saving && !anySaved && chosen.length > preparedCount && <button type="button" className={`${btnOutline} flex items-center gap-2`} onClick={() => void handlePrepare()}><RunAgainIcon />{`Prepare the ${chosen.length - preparedCount} left`}</button>}
                             {!saving && !anySaved && <button type="button" className={`${btnOutline} flex items-center gap-2`} onClick={() => void handlePrepare(true)}><RunAgainIcon />Prepare again</button>}
                           </div>
                         ) : undefined}>

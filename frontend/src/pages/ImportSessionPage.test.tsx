@@ -644,6 +644,33 @@ describe('ImportSessionPage', () => {
     expect(screen.getByText('14 images')).toBeInTheDocument()   // the chip above the step counts them again too
   })
 
+  it('prepares again a deployment whose dates were fixed after it was prepared (#308)', async () => {
+    mockedApi.validateDeployment.mockImplementation(async (folder: string) => ({
+      checked_count: 10, deployment_id: { ok: true, message: 'fine' }, sd_card: { ok: true, message: 'fine' },
+      out_of_range: folder === '/s/DONA_01' ? [{ path: 'IMG_0001.jpg', date: '2020-01-01T00:00:00', rule: 'first', expected: 'x' }] : [],
+    }))
+    mockedApi.timefixTimeline.mockResolvedValue({ folder: '/s/DONA_01', period: null, tolerance_hours: 1, images: [], segments: [], undated: [], outside: 0, problems: [], ok: true, corrections: [] })
+    await toDetails()
+    await next() // details → checks
+    await userEvent.click(screen.getByRole('button', { name: 'Run checks' }))
+    await userEvent.type(await screen.findByLabelText('Why it is right: Image dates fit the deployment of R0003-DONA_01'), 'Looked at')
+    await userEvent.click(screen.getByRole('button', { name: /^Accept with reason:/ }))
+    await next() // checks → prepare
+    await userEvent.click(await screen.findByRole('button', { name: 'Prepare 2 deployments' }))
+    expect(await screen.findByText('2 of 2 deployments prepared')).toBeInTheDocument()
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Back' })[0]) // prepare → checks
+    await userEvent.click(await screen.findByRole('button', { name: 'Fix the dates and times of R0003-DONA_01' }))
+    await screen.findByRole('heading', { name: 'Check and fix dates and times' })
+    mockedApi.validateDeployment.mockResolvedValue({ checked_count: 7, out_of_range: [], deployment_id: { ok: true, message: 'fine' }, sd_card: { ok: true, message: 'fine' } })
+    await userEvent.click(screen.getAllByRole('button', { name: 'Back' })[0]) // fixing → checks
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled())
+    await next() // checks → prepare
+
+    expect(await screen.findByRole('button', { name: 'Prepare the 1 left' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Save \d+ deployments? to my collection$/ })).not.toBeInTheDocument()
+  })
+
   it('accepts a failed Must pass check for one deployment only, and keeps the reason in its comments (#303)', async () => {
     mockedApi.validateDeployment.mockImplementation(async (folder: string) => ({
       checked_count: 10, deployment_id: { ok: true, message: 'fine' }, sd_card: { ok: true, message: 'fine' },
