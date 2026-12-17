@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## Upcoming release
 
 ### Added
+- **Two shortcuts when importing** (#308): **Open its folder** in the details of an image with a problem, and, when importing several deployments, **Fix the dates and times…** in the row of one whose dates fail, coming back to the same step.
 - **A failed Must pass check of a deployment can be accepted with a reason** (#303): for that deployment only, the check staying Must pass for the rest. The reason and what had failed are added to the comments of the deployment.
 - **`wucli dump-source`** writes the app's source code — what hangs from `src/wildintel_uploader` — to a text file, or, with `--split`, to files of at most 500 KB (`--max-kb`).
 - **A visit can be added to a past revision, from a file or by hand** (#309): one of a location that has nothing in that revision — closed, or with revisions after it. The

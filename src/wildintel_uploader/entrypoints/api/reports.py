@@ -2,15 +2,18 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 from typing import TypeVar
 
 from dishka.integrations.fastapi import DishkaSyncRoute, FromDishka
 from fastapi import APIRouter, HTTPException, Response
 
+from wildintel_uploader.entrypoints.api.api_schemas import OpenFolderAnswer
 from wildintel_uploader.modules.reports.domain.ports import BadFormat, ReportMissing, ReportsService
 from wildintel_uploader.modules.reports.infrastructure.api_schemas import (  # what its routes answer
     DeleteReportAnswer, GetReportAnswer, ListReportsItem,
 )
+from wildintel_uploader.shared.desktop import file_manager
 
 router = APIRouter(prefix="/api/reports", tags=["reports"], route_class=DishkaSyncRoute)
 Reports = FromDishka[ReportsService]
@@ -98,6 +101,40 @@ def report_image(report_id: str, path: str, reports: Reports, size: str = "thumb
     """
     body = _http(lambda: reports.image(report_id, path, size == "large"))
     return Response(body, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
+
+
+def _open_in_file_manager(path: Path) -> None:
+    """Opens a folder in the system's file explorer (a seam the tests replace).
+
+    Args:
+        path: The folder.
+
+    Raises:
+        OSError: It can't be opened.
+    """
+    file_manager.open_folder(path)
+
+
+@router.post("/{report_id}/open-folder", response_model=OpenFolderAnswer, response_model_exclude_unset=True)
+def open_image_folder(report_id: str, path: str, reports: Reports) -> dict:
+    """Opens, in the file explorer, the folder of an image the report lists.\f
+
+    Args:
+        report_id: The report.
+        path: The image, by its path in the folder of the report.
+
+    Returns:
+        What ``OpenFolderAnswer`` says.
+
+    Raises:
+        HTTPException: 404 the report does not list the image, or its folder is not there; 500 the file explorer could not be opened.
+    """
+    folder = _http(lambda: reports.image_folder(report_id, path))
+    try:
+        _open_in_file_manager(folder)
+    except OSError as exc:
+        raise HTTPException(500, f"Could not open the file explorer: {exc}") from exc
+    return {"opened": str(folder)}
 
 
 @router.delete("/{report_id}", response_model=DeleteReportAnswer, response_model_exclude_unset=True)
