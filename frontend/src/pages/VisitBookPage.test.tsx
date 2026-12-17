@@ -1006,7 +1006,7 @@ describe('VisitBookPage', () => {
     expect(await dialog.findByRole('alert')).toHaveTextContent('would no longer be possible')
 
     await userEvent.click(dialog.getByRole('button', { name: 'Save changes' }))
-    expect(mockedApi.updateVisit).toHaveBeenLastCalledWith('TATR', expect.objectContaining({ location_id: 'TATR_0001', session: 'R0001', comments: 'after' }))
+    expect(mockedApi.updateVisit).toHaveBeenLastCalledWith('TATR', expect.objectContaining({ location_id: 'TATR_0001', session: 'R0001', comments: 'after' }), { date: '2024-09-04', time: '09:00:00' })
     expect(mockedApi.visitBook).toHaveBeenCalledTimes(2)   // the book is read again
   })
 

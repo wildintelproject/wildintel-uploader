@@ -8,6 +8,7 @@ import type { ClosedVisitTarget, FieldDeployment, SdCard, UploadTarget } from '.
 import { btnOutline } from './ImportDeploymentPage'
 import type { VisitFocus } from './VisitBookPage'
 import { PAGE_CLASS } from '../components/PageBar'
+import { deploymentVisits } from '../deploymentVisits'
 
 interface Props {
   onBack: () => void
@@ -43,7 +44,7 @@ export default function DeploymentStatusPage({ onBack, onOpenSettings, settingsO
     if (!project || !onImportImages) return
     try {
       const { results } = await api.visitBook(project.acronym)
-      const visit = results.find((v) => !v.not_done && !v.unknown && v.session === d.start_session && v.location_id.toLowerCase() === d.site.toLowerCase())
+      const visit = deploymentVisits(results.filter((v) => !v.not_done && !v.unknown), d.site, d.start_session, null)?.visit
       if (!visit) { setLoadError(`The visit ${d.start_session ?? ''} to ${d.site}, which left the camera, was not found.`); return }
       onImportImages({ researchProjectId: project.acronym, visit })
     } catch (e) { setLoadError(e instanceof Error ? e.message : 'Could not read the visits.') }
@@ -53,9 +54,7 @@ export default function DeploymentStatusPage({ onBack, onOpenSettings, settingsO
   async function loadVisits(d: FieldDeployment) {
     if (!project) return null
     const { results } = await api.listVisits(project.acronym, d.site)
-    const at = (session: string | null) => (session ? results.find((v) => v.session === session && v.location_id.toLowerCase() === d.site.toLowerCase()) : undefined)
-    const visit = at(d.start_session)
-    return visit ? { visit, end: at(d.end_session) ?? null } : null
+    return deploymentVisits(results, d.site, d.start_session, d.end_session)
   }
 
   useEffect(() => {

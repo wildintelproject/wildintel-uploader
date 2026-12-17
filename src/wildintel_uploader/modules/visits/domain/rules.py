@@ -330,6 +330,31 @@ def takes_away(v: Visit) -> bool:
     return bool({"Desinstallation", "Stolen"} & set(v.get("actions") or []))
 
 
+def shares_revision(visit: Visit, same: list[Visit]) -> bool:
+    """Whether a visit can be of the same revision as the ones its location has in it (#361): a revision is one visit to each location, but for the
+    installation of a camera and the definitive removal of its location — a Desinstallation with Archive — after it. The removal closes a deployment of that
+    same revision, and an archived location has nothing after it.
+
+    Args:
+        visit: The visit.
+        same: The other visits to its location in its revision.
+
+    Returns:
+        True when there is one, and the two are an installation and the definitive removal after it.
+
+    Examples:
+        >>> put = {"date": "2025-12-01", "time": "10:00:00", "actions": ["Installation"]}
+        >>> gone = {"date": "2026-02-12", "time": "10:00:00", "actions": ["Desinstallation", "Archive"]}
+        >>> shares_revision(gone, [put]), shares_revision(put, [gone]), shares_revision(gone, [put, gone])
+        (True, True, False)
+    """
+    if len(same) != 1:
+        return False
+    first, second = sorted([same[0], visit], key=visit_stamp)
+    put, gone = set(first.get("actions") or []), set(second.get("actions") or [])
+    return "Installation" in put and "Archive" not in put and {"Desinstallation", "Archive"} <= gone
+
+
 def is_not_revised(v: Visit) -> bool:
     """A visit that could not be made: its status says it was not revised, so nothing was looked at, collected or left.
 
@@ -933,7 +958,8 @@ def card_block(kept: list[Visit], visit: Visit, cards: list[SdCard] | None = Non
     session = visit.get("session")
     if session:
         for w in _session_visits(kept, session):
-            if w is not visit and _collects_card(w):
+            # collected at this same location it has not moved: the removal that ends an installation of the same revision (#361)
+            if w is not visit and _collects_card(w) and not _same(w["location_id"], site):
                 held = card_at_site(kept, w["location_id"], visit_stamp(w), unknown, session_number(w.get("session")))
                 if held and _same_gear(held["label"], card):
                     return make_reason("card_collected_in_revision", f"SD card {card} was collected at {w['location_id']} in this revision ({session}): it cannot be left again in the same revision.")
@@ -1305,7 +1331,12 @@ def order_errors(visit: Visit, kept: list[Visit]) -> list[str]:
     site = str(visit["location_id"]).strip()
     here = _site_visits(kept, site)
     same = [v for v in here if number is not None and session_number(v.get("session")) == number]
-    if same:
+    if number is not None and shares_revision(visit, same):
+        # the revision of the installation may have others after it: the removal is before all of their visits
+        later = min((v for v in kept if (session_number(v.get("session")) or 0) > number), key=visit_stamp, default=None)
+        if later is not None and visit_stamp(later) <= visit_stamp(visit):
+            errors.append(make_reason("revision_order", f"R{number:04d} has to be before R{session_number(later.get('session')):04d}: its visit to {later['location_id']} was on {later['date']} at {later['time']}."))
+    elif same:
         errors.append(make_reason("visit_repeated", repeated_visit(site, f"R{number:04d}", [*(str(v.get("date") or "") for v in same), str(visit.get("date") or "")])))
     last = max(here, key=visit_stamp, default=None)
     if last is not None and visit_stamp(last) >= visit_stamp(visit):
@@ -1339,7 +1370,7 @@ def _replay(visit: Visit, others: list[Visit], locations: list[Location], cards:
     number = session_number(visit.get("session"))
     found: list[tuple[tuple[str, str] | None, str]] = []
     same = [v for v in others if number is not None and _same(v["location_id"], visit["location_id"]) and session_number(v.get("session")) == number]
-    if same:
+    if same and not shares_revision(visit, same):
         found.append((None, make_reason("visit_repeated", repeated_visit(str(visit["location_id"]), f"R{number:04d}",
                                                                         [*(str(v.get("date") or "") for v in same), str(visit.get("date") or "")]))))
     found += [(None, why) for why in refusals(visit, [v for v in others if visit_stamp(v) < stamp], locations, cards, unknown, gate=gate)]

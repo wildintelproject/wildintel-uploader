@@ -16,6 +16,7 @@ import type { ReactNode } from 'react'
 import TaskCard, { MENU_ICONS, PageHeader } from '../components/TaskCard'
 import ResearchProjectPicker from '../components/ResearchProjectPicker'
 import { useDefaultResearchProject } from '../components/DefaultResearchProject'
+import VisitKindChoice from '../components/VisitKindChoice'
 import ChoiceCards from '../components/ChoiceCards'
 import FileRowResults from '../components/FileRowResults'
 import Notice from '../components/Notice'
@@ -663,9 +664,20 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   const latestNumber = numbers.length ? numbers[numbers.length - 1] : 0
   const siteHas = (n: number) => (allVisits ?? []).some((w) => w.location_id.toLowerCase() === siteName && revisionNumber(w.session) === n)
   const pastRevisions = siteName ? numbers.filter((n) => n < latestNumber && !siteHas(n)).map((n) => `R${String(n).padStart(4, '0')}`) : []
-  const past = pastChoice && pastChoice.site === siteName && pastRevisions.includes(pastChoice.session) ? pastChoice.session : ''
+  // A location id is unique only within its research project.
+  const sameKey = `${project?.acronym}|${siteName}`
+  const past = pastChoice && pastChoice.site === sameKey && pastRevisions.includes(pastChoice.session) ? pastChoice.session : ''
   const currentSession = nextOne?.session ?? (kept ? sessionOf(kept.length) : undefined)
-  const nextSession = past || currentSession
+  // A location installed and removed for good in the same trip has both visits in that revision (#361): said here, as the next one is what is proposed.
+  const [sameChoice, setSameChoice] = useState<string | null>(null)
+  const lastThere = (allVisits ?? []).filter((w) => w.location_id.toLowerCase() === siteName && !isNotVisited(w.camera_status) && w.actions.length > 0)
+    .sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`)).at(-1)
+  // Said with the location, not with the actions: with that revision unfinished, the form of the next one does not open at all.
+  // A later revision with any row for the location — a visit that could not be made too — closes it: the removal would come before that row.
+  const movedOn = (allVisits ?? []).some((w) => w.location_id.toLowerCase() === siteName && (revisionNumber(w.session) ?? 0) > (revisionNumber(lastThere?.session ?? '') ?? 0))
+  const installedIn = !movedOn && lastThere?.actions.includes('Installation') && !lastThere.actions.includes('Archive') && lastThere.session !== currentSession ? lastThere.session : ''
+  const same = !past && sameChoice === sameKey ? installedIn : ''
+  const nextSession = past || same || currentSession
   const cardOptions = { cards: allSdCards, session: visit.session || nextSession }
   const conflicts = allVisits ? availabilityErrors(allVisits, visit, cardOptions) : {}
   // Only the cards that are ready — the settings say so: not planned (they are only there), not archived, not active (in a camera) —, and that no visit puts in another camera, not collected by this revision. The one already chosen stays, to show why it cannot be.
@@ -747,7 +759,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
     if (!guided) return
     setVisit((v) => (seeCamera === 'cannot' ? withoutWhatIsNotAsked({ ...v, status: NOT_VISITED }) : isNotVisited(v.status) ? { ...v, status: '' } : v))
   }, [seeCamera]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setSeeCamera(null); setAfterRevision('stay'); setAfterTheft('nothing'); setVisit((v) => (v.status && guided ? { ...v, status: '' } : v)) }, [visit.site]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setSameChoice(null); setSeeCamera(null); setAfterRevision('stay'); setAfterTheft('nothing'); setVisit((v) => (v.status && guided ? { ...v, status: '' } : v)) }, [visit.site]) // eslint-disable-line react-hooks/exhaustive-deps
   const archiveFields = (
     <div className="max-w-md pt-1">
       <label htmlFor="archive-reason" className={labelClass}>Why is it archived?</label>
@@ -1081,7 +1093,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   ].filter(Boolean) as string[]
 
   // The revision of the visit is the next of its location; it cannot start while the one before it has locations still to be visited.
-  const revisionBlock = !past && allVisits && location && !editingWhere && nextOne?.starts && nextOne.latest !== null
+  const revisionBlock = !past && !same && allVisits && location && !editingWhere && nextOne?.starts && nextOne.latest !== null
     ? unfinishedRevision(nextOne.latest + 1, allVisits, projectLocations, visit.when.slice(0, 10)) : null
   const whereDone = !!project && !!location && !editingWhere && !revisionBlock
   // What a visit of a past revision marks as not visited: the later ones its location lacks — the last only when every other location has been visited in it.
@@ -1090,21 +1102,28 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   const [marking, setMarking] = useState(false)
   // Marking the locations as not visited finishes the revision before: it is asked again before it is done.
   const [confirmingMark, setConfirmingMark] = useState(false)
+  const [markError, setMarkError] = useState<string | null>(null)
+  // What was being confirmed, or failed, was asked at another location.
+  useEffect(() => { setConfirmingMark(false); setMarkError(null) }, [sameKey])
   // The locations of the revision before that were not visited are marked as such — the visits that could not be made — and the revision is finished.
   async function markNotVisited() {
     if (!project || !revisionBlock) return
     setMarking(true)
     try {
-      setConfirmingMark(false)
+      setConfirmingMark(false); setMarkError(null)
       await api.markNotVisited(project.acronym, revisionBlock.previous)
       setAllVisits((await api.listVisits(project.acronym)).results)
     } catch (e) {
-      setSaveError(e instanceof Error ? e.message : 'The locations could not be marked as not visited.')
+      setMarkError(e instanceof Error ? e.message : 'The locations could not be marked as not visited.')
     } finally {
       setMarking(false)
     }
   }
-  const whenDone = whereDone && whenConfirmed && !!visit.when
+  // A location whose installation can end in its own revision asks which visit this is, and says there what is pending (#361).
+  const kindAsked = Boolean(location && !editingWhere && installedIn)
+  // The removal kept in the revision of the installation comes after it: before, the camera is not there yet.
+  const beforeInstall = Boolean(same) && !!visit.when && !!lastThere && visit.when.slice(0, 16) <= `${lastThere.date}T${lastThere.time}`.slice(0, 16)
+  const whenDone = whereDone && whenConfirmed && !!visit.when && !beforeInstall
   const asked = askedOf(visit)
   // What the last visit to the location left in the camera: the card the one that is collected now was.
   // A visit that could not be made says nothing of the camera, the site or the card: the last one that was made is the one that does.
@@ -1258,7 +1277,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
           {!justAdded && (
           <>
           <WizardStep
-            n={2} title="Where was the visit?" status={whereDone ? 'done' : 'open'} canEdit onEdit={() => setEditingWhere(true)}
+            n={2} title="Where was the visit?" status={whereDone ? 'done' : 'open'} expanded={kindAsked && !confirming} canEdit onEdit={() => setEditingWhere(true)}
             description={defaultProject
               ? `Select the location of the visit within the research project ${defaultProject.acronym}.`
               : 'The research project and the location of the visit. They are kept in the collections folder — pick one that is already there, or add a new research project.'}
@@ -1268,12 +1287,13 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
             </>}
           >
             {!defaultProject && <ResearchProjectPicker value={project?.acronym ?? ''} onSelect={selectProject} />}
-            {revisionBlock && !confirmingMark && (
+            {markError && !kindAsked && <Notice kind="error" role="alert" className="mb-3">{markError}</Notice>}
+            {revisionBlock && !kindAsked && !confirmingMark && (
               <Notice kind="warning" role="alert" className="mb-3" action={<button type="button" className={btnOutline} disabled={marking} onClick={() => setConfirmingMark(true)}>Mark them as not visited</button>}>
                 {revisionBlock.message} This visit cannot be made until it is. Do you want to mark as not visited the locations of {revisionBlock.previous} that still are not visited: {revisionBlock.missing.join(', ')}?
               </Notice>
             )}
-            {revisionBlock && confirmingMark && (
+            {revisionBlock && !kindAsked && confirmingMark && (
               <Notice kind="warning" role="alert" className="mb-3" action={(
                 <span className="flex gap-2">
                   <button type="button" className={btnOutline} disabled={marking} onClick={() => setConfirmingMark(false)}>Cancel</button>
@@ -1284,13 +1304,26 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
               </Notice>
             )}
             {project && <LocationPicker researchProjectId={project.acronym} trapperPk={project.trapper_pk} value={visit.site} onSelect={selectLocation} onCreateInSettings={onOpenSettings && (() => onOpenSettings('locations'))} />}
+            {kindAsked && !confirming && (
+              <VisitKindChoice
+                location={visit.site} installedIn={installedIn} next={currentSession ?? ''} starts={Boolean(nextOne?.starts)}
+                lastVisit={lastThere ? `${lastThere.session} on ${formatVisitWhen(lastThere as never)} (${actionsText(lastThere.actions)})` : ''}
+                value={same ? 'same' : past ? null : 'next'}
+                onChange={(kind) => {
+                  if ((kind === 'same') === Boolean(same) && !past) return
+                  setSameChoice(kind === 'same' ? sameKey : null); setPastChoice(null); setConfirmingMark(false)
+                  setSeeCamera(kind === 'same' ? 'yes' : null); setAfterRevision(kind === 'same' ? 'remove' : 'stay')
+                }}
+                pending={revisionBlock} error={markError} confirming={confirmingMark} marking={marking} onConfirming={setConfirmingMark} onMark={() => void markNotVisited()}
+              />
+            )}
           </WizardStep>
 
           {whereDone && pastRevisions.length > 0 && !confirming && (
             <Notice kind="info" className="mb-3 !items-start">
               <label className="flex flex-wrap items-center gap-3">
                 <span><strong>{visit.site}</strong> has no visit in {pastRevisions.join(', ')}. Revision of this visit:</span>
-                <select aria-label="Revision of this visit" className="rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-3 py-1.5" value={past} onChange={(e) => setPastChoice(e.target.value ? { site: siteName, session: e.target.value } : null)}>
+                <select aria-label="Revision of this visit" className="rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-3 py-1.5" value={past} onChange={(e) => { setPastChoice(e.target.value ? { site: sameKey, session: e.target.value } : null); setSameChoice(null) }}>
                   <option value="">{currentSession}</option>
                   {pastRevisions.map((r) => <option key={r} value={r}>{r} (past)</option>)}
                 </select>
@@ -1305,6 +1338,9 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
               : <>Who made the visit, and the day and the time of it. Times are in <strong>{location.timezone}</strong>, which <strong>{location.ignore_dst ? 'has no daylight saving time' : 'follows daylight saving time'}</strong>.</>}
             summary={visit.when && <>{visit.trappers.trim() ? `${visit.trappers.trim()} · ` : ''}{formatLocal(visit.when, location?.timezone)}</>}
           >
+            {beforeInstall && lastThere && (
+              <Notice kind="error" role="alert" className="mb-3">{visit.site} was installed on {formatVisitWhen(lastThere as never)}: its removal has to be after that.</Notice>
+            )}
             {/* who went is the deployment's setupBy, and when it was is where it starts and ends: fields of Camtrap DP */}
             <CamtrapDpContext.Provider value>
             <FormCard title="Who" tag={<CamtrapDpTag />} description="The trappers kept in the settings.">
@@ -1426,7 +1462,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
                             { value: 'yes', label: 'Yes, I see it', description: 'The camera is there', icon: CAMERA_PATHS.eye },
                             { value: 'stolen', label: 'No, it was stolen', description: 'The camera is gone', icon: CAMERA_PATHS.alert, tone: 'red' },
                             { value: 'cannot', label: 'No, I cannot make the visit', description: 'The visit could not be done', icon: CAMERA_PATHS.ban },
-                          ]} />
+                          ].filter((c) => !same || c.value === 'yes') as { value: 'yes' | 'stolen' | 'cannot'; label: string; description: string; icon: ReactNode; tone?: 'red' }[]} />
                       )}
                       {!noCamera && seeCamera === 'yes' && (
                         <div className="reveal mt-5 space-y-3" role="group" aria-label="What state is the camera in?">
@@ -1445,7 +1481,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
                               { value: 'replace', label: 'Replace it with another', icon: CAMERA_PATHS.replace },
                               { value: 'take', label: 'Take it away', description: 'The location stays active', icon: CAMERA_PATHS.minus },
                               { value: 'remove', label: 'Take it away, and archive the location', icon: CAMERA_PATHS.archive },
-                            ]} />
+                            ].filter((c) => !same || c.value === 'remove') as { value: 'stay' | 'replace' | 'take' | 'remove'; label: string; description?: string; icon: ReactNode }[]} />
                           {afterRevision === 'remove' && archiveFields}
                         </div>
                       )}

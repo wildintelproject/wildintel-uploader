@@ -371,7 +371,7 @@ The rules are the same **by hand and from a file**: a visit that breaks one is r
 
 **When the visit was — the revisions**
 
-- A site has **one visit in a revision**, whatever the day, and never two at the same day and time.
+- A site has **one visit in a revision**, whatever the day, and never two at the same day and time. The one exception: a location **installed and removed for good** in the same revision has both visits in it — the Installation, and after it a visit with *Desinstallation* and *Archive*. Its deployment is of that same revision (`R0001-INOS_0019`). The SD card collected at the removal still cannot be left at another location in that revision.
 - A visit is **after the last one to its site**.
 - The revisions are **in order**: every visit of a revision is after all those of the revisions before it and before all those of the revisions after it, whichever the site.
 - A revision **starts when the one before is finished**: every location that is not archived has its visit in it. When the next revision is started, the sites with no visit are marked as *Not visited*. A revision that is finished is *closed*: nothing new is added to it.
@@ -393,7 +393,7 @@ A camera is at a site from the visit that puts it up (an Installation, or a Revi
 
 **Where the SD card is**
 
-A card is in a camera from the visit that leaves it until a visit collects it. So the card a visit leaves cannot be **archived**, nor be **in the camera of another site** (it has to be collected first), nor have been **collected in the same revision**. It can be **the one the same visit collects** — the card was empty, or it was downloaded in the field and put back —, but that is asked: a file says it among its warnings, with the row, and the form under the card.
+A card is in a camera from the visit that leaves it until a visit collects it. So the card a visit leaves cannot be **archived**, nor be **in the camera of another site** (it has to be collected first), nor have been **collected at another site in the same revision**. It can be **the one the same visit collects** — the card was empty, or it was downloaded in the field and put back —, but that is asked: a file says it among its warnings, with the row, and the form under the card.
 
 **What exists**
 

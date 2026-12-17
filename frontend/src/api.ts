@@ -229,8 +229,9 @@ export const api = {
     post<StoredVisit & { collection_folders?: CollectionFoldersResult }>('/api/visits/save', { research_project_id: researchProjectId, visit, ...(addToPast ? { add_to_past: true } : {}) }),
 
   // Edits a visit kept — its site and revision are its key. Refused when it is part of an imported deployment, or when the change makes it or a later visit impossible.
-  updateVisit: (researchProjectId: string, visit: StoredVisit) =>
-    post<StoredVisit & { collection_folders?: CollectionFoldersResult }>('/api/visits/update', { research_project_id: researchProjectId, location_id: visit.location_id, session: visit.session, visit }),
+  // `was` is the day and the time the visit had: a location installed and removed for good in a revision has two in it (#361).
+  updateVisit: (researchProjectId: string, visit: StoredVisit, was?: { date: string; time: string }) =>
+    post<StoredVisit & { collection_folders?: CollectionFoldersResult }>('/api/visits/update', { research_project_id: researchProjectId, location_id: visit.location_id, session: visit.session, date: was?.date, time: was?.time, visit }),
 
   // The visits of a research project that closed a deployment — they collected the card — and have none linked yet.
   closedVisits: (researchProjectId: string) => post<{ results: ClosedVisit[] }>('/api/visits/closed', { research_project_id: researchProjectId }),

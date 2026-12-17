@@ -498,7 +498,7 @@ A visit follows the same rules **by hand and from a file**: the one that breaks 
 | *First visit is not an Installation* | The first visit to a location puts the camera up. |
 | *Something its actions ask is missing* | An Installation asks for the camera and the card it leaves; a Revision, the camera and the images it collected (not when the card was full); a Desinstallation, the camera and the images; a Stolen camera, the camera. |
 | *Not the camera at the location*, *Camera already installed here*, *Camera installed at another location* | A Revision, a Desinstallation or a Stolen camera is of the camera that is at the location (to change it, add an Installation to the visit); a camera is not put up where it already is, nor while it is at another location. |
-| *SD card archived*, *SD card left is the one collected*, *SD card in another camera*, *SD card collected in this revision* | The card left is not archived, is not the one the visit collects, is not in the camera of another location, and was not collected in the same revision. |
+| *SD card archived*, *SD card left is the one collected*, *SD card in another camera*, *SD card collected in this revision* | The card left is not archived, is not the one the visit collects, is not in the camera of another location, and was not collected at another location in the same revision. |
 | *Location archived*, *Archive with an Installation*, *Camera still there when the location is archived* | An archived location has no visits after the day it was archived; a visit that archives it puts no camera up and takes the one that is out away (or finds it stolen). |
 | *Camera not in the research project*, *SD card not in the research project*, *Trapper not in the settings* | The camera, the SD card and who went have to exist — by hand and in a file — unless the import is asked to create the camera or the card. |
 
@@ -520,7 +520,11 @@ the day of the last visit.
 
 **What an unknown revision hides is not checked.** A revision before the first visit of a location is *unknown*: nothing is known of it — no day, no camera, no card. So the first visit to a location in a revision after `R0001` may be any, and what a visit left at a location (which camera is there, which card is in it) is **not trusted for a later visit when an unknown revision of that location lies between them**: nobody knows what was done in it. An unknown revision counts as a visit to finish its revision, and a real visit that comes later takes its place.
 
-**A visit already kept** is the one of the **same revision and location**, whatever the day: a row like that is left as it is and counted as *already kept*. Only a row with no revision — it gets the next of its location — is told by the location, the day and the time.
+**Installed and removed for good in the same trip.** This is the one case in which a location has two visits in a revision: the first one
+*installs* it, and a later one takes the camera away **and archives** the location (*Revision*, *Desinstallation*, *Archive*). Both rows are accepted,
+and they make one deployment of that revision. The card collected is not left at another location in that revision.
+
+**A visit already kept** is the one of the **same revision and location**, whatever the day: a row like that is left as it is and counted as *already kept*. The one exception is the other half of the pair above (the installation is kept and the row removes it for good, or the other way round): it is a new visit, and it is added. Only a row with no revision — it gets the next of its location — is told by the location, the day and the time.
 
 - **Names that are not locations.** A name in the file that is not a location of the research project may be a location that is really new or one misnamed in the field. Its visits
   are held, and the location is shown with what tells the two apart: **how far** its first visit was from the nearest location, and the locations whose id is **one character apart**
@@ -545,6 +549,12 @@ A visit is a form with these parts:
 4. **Site** and **Grouping and notes**, as in the details of a deployment.
 
 Each field is marked *required* or *optional* according to the actions.
+
+When the location chosen has an installation as its last visit, and the project is at a later revision or about to start one, the form asks
+**What kind of visit is this?** The first answer is the usual one. It reads *Visit in revision R…* when the revision has already been started by visits to other locations, and *Start new
+revision R…* when this visit starts it: then, if locations of the revision before are still to be visited, it says which and
+offers to mark them as not visited. *Stay in revision R…* is the definitive removal made in the same trip: the form then offers only *Yes, I see it*
+and *Take it away, and archive the location*, and the visit is kept in the revision of the installation, even with other locations still to be visited.
 
 The camera and the SD card are picked from those of the research project, and who went from the trappers of the settings; the form is refused if they are not. The rules above are checked by the server, whatever page sends the visit, and the form says why a camera or a card cannot be used as soon as it is chosen. A visit that is wrong can be **edited** from the dashboard, with the same rules checked — also on the visits after it that the change touches.
 

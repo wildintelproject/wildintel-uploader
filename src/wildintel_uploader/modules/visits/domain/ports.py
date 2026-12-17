@@ -95,14 +95,15 @@ class VisitsByHand(ABC):
         """
 
     @abstractmethod
-    def update(self, project: str, location_id: str, session: str, visit: Visit) -> SavedVisit:
-        """Edits a visit kept — its site and its revision are its key.
+    def update(self, project: str, location_id: str, session: str, visit: Visit, at: tuple[str, str] | None = None) -> SavedVisit:
+        """Edits a visit kept — its site and its revision are its key, with its day and time where a location has two visits in a revision (#361).
 
         Args:
             project: The research project.
             location_id: Its site.
             session: Its revision.
             visit: The visit, as it is now.
+            at: The day and the time it has, or None.
 
         Returns:
             The visit kept, with ``"collection_folders"``.
@@ -353,7 +354,7 @@ class VisitRepository(ABC):
         """
 
     @abstractmethod
-    def update(self, project: str, location_id: str, session: str, visit: Visit) -> Visit:
+    def update(self, project: str, location_id: str, session: str, visit: Visit, at: tuple[str, str] | None = None) -> Visit:
         """Replaces a visit kept.
 
         Args:
@@ -361,6 +362,7 @@ class VisitRepository(ABC):
             location_id: Its site.
             session: Its revision.
             visit: The visit, as it is now.
+            at: The day and the time it has, or None.
 
         Returns:
             It, as it was kept.

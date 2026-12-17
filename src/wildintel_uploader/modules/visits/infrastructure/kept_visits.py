@@ -151,9 +151,9 @@ class KeptVisits:
                 self._write_unknown(project, left)
         return len(new)
 
-    def update(self, project: str, location_id: str, session: str, visit: Visit) -> Visit:
-        """Replaces a visit kept — found by its site (ignoring case) and its revision, which is its key and does not change —; the deployment it
-        closed stays.
+    def update(self, project: str, location_id: str, session: str, visit: Visit, at: tuple[str, str] | None = None) -> Visit:
+        """Replaces a visit kept — found by its site (ignoring case) and its revision, which is its key and does not change, and by its day and time where
+        a location has two visits in a revision (#361) —; the deployment it closed stays.
 
         Raises:
             storage.StorageError: the research project isn't there, or it has no visit to that site in that revision."""
@@ -162,7 +162,9 @@ class KeptVisits:
         refs = self._refs(project)
         raw = self._raw(project)
         index = next((i for i, v in enumerate(raw) if refs_of.site(v, refs).lower() == location_id.lower()
-                      and str(v.get("session") or "").upper() == session.upper()), None)
+                      and str(v.get("session") or "").upper() == session.upper()
+                      # it is kept by its instant: its day and time are those it is told with
+                      and (at is None or (lambda told: (told.get("date"), told.get("time")))(refs_of.as_told(v, refs)) == at)), None)
         if index is None:
             raise storage.StorageError(f"There is no visit to {location_id} in {session}.")
         kept = refs_of.as_kept({**visit, "location_id": refs_of.site(raw[index], refs), "session": raw[index]["session"]}, refs)

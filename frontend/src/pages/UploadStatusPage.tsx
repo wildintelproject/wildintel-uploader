@@ -18,6 +18,7 @@ import { destinationLabel } from '../uploadDestinations'
 import { btnOutline } from './ImportDeploymentPage'
 import type { VisitFocus } from './VisitBookPage'
 import { PAGE_CLASS } from '../components/PageBar'
+import { deploymentVisits } from '../deploymentVisits'
 
 interface Props {
   onBack: () => void
@@ -97,9 +98,8 @@ export default function UploadStatusPage({ onBack, onOpenSettings, settingsOpen,
     if (!project) return
     try {
       const { results } = await api.listVisits(project.acronym, d.site)
-      const at = (session: string | null) => (session ? results.find((v) => v.session === session && v.location_id.toLowerCase() === d.site.toLowerCase()) : undefined)
-      const visit = at(d.start_session)
-      if (visit) setVisitPanel({ visit, end: at(d.end_session) ?? null })
+      const found = deploymentVisits(results, d.site, d.start_session, d.end_session)
+      if (found) setVisitPanel(found)
       else setLoadError(`The visit ${d.start_session ?? ''} to ${d.site} was not found.`)
     } catch (e) { setLoadError(e instanceof Error ? e.message : 'Could not read the visit.') }
   }
@@ -305,7 +305,7 @@ export default function UploadStatusPage({ onBack, onOpenSettings, settingsOpen,
           )}
           {visitPanel && (
             <VisitDetails closed={visitPanel} onClose={() => setVisitPanel(null)}
-              onOpenVisit={onShowVisit ? (session) => { setVisitPanel(null); onShowVisit({ session, site: visitPanel.visit.location_id }) } : undefined} />
+              onOpenVisit={onShowVisit ? (session, later) => { setVisitPanel(null); onShowVisit({ session, site: visitPanel.visit.location_id, ...(later && { later }) }) } : undefined} />
           )}
 
           {helpOpen && (

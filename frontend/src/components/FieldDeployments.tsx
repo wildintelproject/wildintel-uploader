@@ -416,7 +416,7 @@ export default function FieldDeployments({ deployments: every, onShowSd, onShowL
 
           {visitPanel && (
             <VisitDetails closed={visitPanel} onClose={() => setVisitPanel(null)} researchProjectId={researchProjectId}
-              onOpenVisit={onShowVisit ? (session) => { setVisitPanel(null); onShowVisit({ session, site: visitPanel.visit.location_id }) } : undefined} />
+              onOpenVisit={onShowVisit ? (session, later) => { setVisitPanel(null); onShowVisit({ session, site: visitPanel.visit.location_id, ...(later && { later }) }) } : undefined} />
           )}
 
           {photosPanel && researchProjectId && (

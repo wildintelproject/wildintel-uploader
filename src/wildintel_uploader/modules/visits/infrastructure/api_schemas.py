@@ -72,11 +72,15 @@ class UpdateVisitRequest(LocalLocationsRequest):
         research_project_id: The research project.
         location_id: The location, in any case; none for all.
         session: The revision.
+        date: The day the visit has now, to tell it from another of its location in the revision.
+        time: Its time now.
         visit: The visit.
     """
 
     location_id: str = Field(min_length=1)
     session: str = Field(pattern=r"^R\d+$")
+    date: str | None = None
+    time: str | None = None
     visit: VisitRecord
 
 

@@ -90,7 +90,8 @@ def update_visit(req: UpdateVisitRequest, visits: FromDishka[VisitsByHand]) -> d
     Raises:
         HTTPException: 422 a visit the rules refuse; 409 one that can't be changed now; 404 one that is not there; 400 what can't be read.
     """
-    return _http(lambda: visits.update(req.research_project_id, req.location_id, req.session, req.visit.model_dump(mode="json")))
+    return _http(lambda: visits.update(req.research_project_id, req.location_id, req.session, req.visit.model_dump(mode="json"),
+                                       (req.date, req.time) if req.date and req.time else None))
 
 
 @router.post("/create-revision", response_model=CreateRevisionAnswer, response_model_exclude_unset=True)

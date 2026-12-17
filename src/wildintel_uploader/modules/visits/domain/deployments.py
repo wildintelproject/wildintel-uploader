@@ -2,7 +2,8 @@
 
 Each site's visits, in order, give a deployment for every pair of consecutive ones where the first left a camera (an Installation or a Revision) and
 the second collected its card (see closes_collection): the deployment goes from the one to the other, and is **closed**. It belongs to
-the collection **the session of the visit that collected it names, minus one** (R0013 collects the deployments of R0012). A camera that was left and
+the collection **the session of the visit that collected it names, minus one** (R0013 collects the deployments of R0012) — the same one for a location
+installed and removed for good in a revision (#361). A camera that was left and
 has not been collected yet is an **open** deployment: it will belong to the collection the visit that collects it will name — the one being completed if it
 was left before the last trip, the next one if it was left on it.
 
@@ -360,7 +361,8 @@ def deployments(visits: list[Visit], keep_seconds: bool = True) -> list[dict]:
     """Every deployment the visits say, closed and open, by collection and site.
 
     Each site's visits, in order — those that could not be made passed over —, give a deployment for every two where the first left a camera and
-    the second collected its card (or found it stolen): it belongs to the collection the session of the second names, minus one. A camera still
+    the second collected its card (or found it stolen): it belongs to the collection the session of the second names, minus one — or that one, when both
+    visits are of it, the installation and the definitive removal of the location (#361). A camera still
     out is an open deployment, of the collection the visit that collects it will name.
 
     Args:
@@ -388,12 +390,14 @@ def deployments(visits: list[Visit], keep_seconds: bool = True) -> list[dict]:
             number = session_number(later.get("session"))
             if number is None or not _leaves_camera(earlier):
                 continue
+            # the revision before the one that collects it — the same one, when the location was installed and given up in it (#361)
+            collection = number if session_number(earlier.get("session")) == number else number - 1
             if "Stolen" in (later.get("actions") or []):
                 # a stolen camera closes its deployment with no images: nothing was on a card that was taken away
-                out.append(_deployment(number - 1, earlier, later, keep_seconds, no_images="stolen"))
+                out.append(_deployment(collection, earlier, later, keep_seconds, no_images="stolen"))
             elif closes_collection(later):
                 # closed by the person with no images (#287): the visit that left the camera says why
-                out.append(_deployment(number - 1, earlier, later, keep_seconds, no_images=earlier.get("no_images") or None))
+                out.append(_deployment(collection, earlier, later, keep_seconds, no_images=earlier.get("no_images") or None))
         last = group[-1]
         number = session_number(last.get("session"))
         if _camera_stays(last) and number is not None:
