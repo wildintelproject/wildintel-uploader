@@ -671,7 +671,9 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
     .sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`)).at(-1)
   // Said with the location, not with the actions: with that revision unfinished, the form of the next one does not open at all.
   const installedIn = lastThere?.actions.includes('Installation') && !lastThere.actions.includes('Archive') && lastThere.session !== currentSession ? lastThere.session : ''
-  const same = !past && sameChoice === siteName ? installedIn : ''
+  // A location id is unique only within its research project.
+  const sameKey = `${project?.acronym}|${siteName}`
+  const same = !past && sameChoice === sameKey ? installedIn : ''
   const nextSession = past || same || currentSession
   const cardOptions = { cards: allSdCards, session: visit.session || nextSession }
   const conflicts = allVisits ? availabilityErrors(allVisits, visit, cardOptions) : {}
@@ -1295,15 +1297,15 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
 
           {location && !editingWhere && !confirming && installedIn && (
             <label className="mb-3 flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-1" checked={Boolean(same)} onChange={(e) => setSameChoice(e.target.checked ? siteName : null)} />
-              <span><strong>{visit.site}</strong> was installed in {installedIn}. This visit removes it for good in the same trip: keep it in <strong>{installedIn}</strong>{same ? ' — answer “Take it away, and archive the location”' : ''}.</span>
+              <input type="checkbox" className="mt-1" checked={Boolean(same)} onChange={(e) => { setSameChoice(e.target.checked ? sameKey : null); setPastChoice(null); setSeeCamera(e.target.checked ? 'yes' : null); setAfterRevision(e.target.checked ? 'remove' : 'stay') }} />
+              <span><strong>{visit.site}</strong> was installed in {installedIn}. This visit removes it for good in the same trip: keep it in <strong>{installedIn}</strong>{same ? ' — the camera is then taken away and the location archived, and nothing else' : ''}.</span>
             </label>
           )}
           {whereDone && pastRevisions.length > 0 && !confirming && (
             <Notice kind="info" className="mb-3 !items-start">
               <label className="flex flex-wrap items-center gap-3">
                 <span><strong>{visit.site}</strong> has no visit in {pastRevisions.join(', ')}. Revision of this visit:</span>
-                <select aria-label="Revision of this visit" className="rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-3 py-1.5" value={past} onChange={(e) => setPastChoice(e.target.value ? { site: siteName, session: e.target.value } : null)}>
+                <select aria-label="Revision of this visit" className="rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-3 py-1.5" value={past} onChange={(e) => { setPastChoice(e.target.value ? { site: siteName, session: e.target.value } : null); setSameChoice(null) }}>
                   <option value="">{currentSession}</option>
                   {pastRevisions.map((r) => <option key={r} value={r}>{r} (past)</option>)}
                 </select>
@@ -1439,7 +1441,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
                             { value: 'yes', label: 'Yes, I see it', description: 'The camera is there', icon: CAMERA_PATHS.eye },
                             { value: 'stolen', label: 'No, it was stolen', description: 'The camera is gone', icon: CAMERA_PATHS.alert, tone: 'red' },
                             { value: 'cannot', label: 'No, I cannot make the visit', description: 'The visit could not be done', icon: CAMERA_PATHS.ban },
-                          ]} />
+                          ].filter((c) => !same || c.value === 'yes') as { value: 'yes' | 'stolen' | 'cannot'; label: string; description: string; icon: ReactNode; tone?: 'red' }[]} />
                       )}
                       {!noCamera && seeCamera === 'yes' && (
                         <div className="reveal mt-5 space-y-3" role="group" aria-label="What state is the camera in?">
@@ -1458,7 +1460,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
                               { value: 'replace', label: 'Replace it with another', icon: CAMERA_PATHS.replace },
                               { value: 'take', label: 'Take it away', description: 'The location stays active', icon: CAMERA_PATHS.minus },
                               { value: 'remove', label: 'Take it away, and archive the location', icon: CAMERA_PATHS.archive },
-                            ]} />
+                            ].filter((c) => !same || c.value === 'remove') as { value: 'stay' | 'replace' | 'take' | 'remove'; label: string; description?: string; icon: ReactNode }[]} />
                           {afterRevision === 'remove' && archiveFields}
                         </div>
                       )}

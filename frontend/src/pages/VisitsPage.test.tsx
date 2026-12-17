@@ -2112,7 +2112,14 @@ describe('By hand: do you see the camera?', () => {
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     await pickWhen()
-    expect(await screen.findByRole('radio', { name: 'Yes, I see it' })).toBeInTheDocument()
+    // only the definitive removal can be kept in that revision: nothing else is offered
+    expect(await screen.findByRole('radio', { name: 'Yes, I see it' })).toBeChecked()
+    expect(screen.queryByRole('radio', { name: 'No, it was stolen' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: 'No, I cannot make the visit' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: 'OK' }))
+    expect(screen.getByRole('radio', { name: 'Take it away, and archive the location' })).toBeChecked()
+    expect(screen.queryByRole('radio', { name: 'Leave it where it is' })).not.toBeInTheDocument()
+    expect(screen.getByText(/The visit is kept as/).closest('p')).toHaveTextContent('Revision + Desinstallation + Archive')
   })
 
   it('keeps a visit that could not be made as not visited, asking nothing of the camera, and asks again before keeping it', async () => {
