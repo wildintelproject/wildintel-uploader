@@ -1121,7 +1121,9 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   }
   // A location whose installation can end in its own revision asks which visit this is, and says there what is pending (#361).
   const kindAsked = Boolean(location && !editingWhere && installedIn)
-  const whenDone = whereDone && whenConfirmed && !!visit.when
+  // The removal kept in the revision of the installation comes after it: before, the camera is not there yet.
+  const beforeInstall = Boolean(same) && !!visit.when && !!lastThere && visit.when.slice(0, 16) <= `${lastThere.date}T${lastThere.time}`.slice(0, 16)
+  const whenDone = whereDone && whenConfirmed && !!visit.when && !beforeInstall
   const asked = askedOf(visit)
   // What the last visit to the location left in the camera: the card the one that is collected now was.
   // A visit that could not be made says nothing of the camera, the site or the card: the last one that was made is the one that does.
@@ -1336,6 +1338,9 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
               : <>Who made the visit, and the day and the time of it. Times are in <strong>{location.timezone}</strong>, which <strong>{location.ignore_dst ? 'has no daylight saving time' : 'follows daylight saving time'}</strong>.</>}
             summary={visit.when && <>{visit.trappers.trim() ? `${visit.trappers.trim()} · ` : ''}{formatLocal(visit.when, location?.timezone)}</>}
           >
+            {beforeInstall && lastThere && (
+              <Notice kind="error" role="alert" className="mb-3">{visit.site} was installed on {formatVisitWhen(lastThere as never)}: its removal has to be after that.</Notice>
+            )}
             {/* who went is the deployment's setupBy, and when it was is where it starts and ends: fields of Camtrap DP */}
             <CamtrapDpContext.Provider value>
             <FormCard title="Who" tag={<CamtrapDpTag />} description="The trappers kept in the settings.">

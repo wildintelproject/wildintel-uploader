@@ -2128,6 +2128,19 @@ describe('By hand: do you see the camera?', () => {
     expect(same()).toBeChecked()
   })
 
+  it('does not go on with a removal kept in that revision and dated before the installation (#361)', async () => {
+    withCamera()
+    render(<VisitsPage onBack={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: /^by hand/i }))
+    await pickWhere()
+    await userEvent.click(await screen.findByRole('radio', { name: /Stay in revision R0001/ }))
+
+    await pickWhen('2026-01-10T08:59:00')
+
+    expect(screen.getByRole('alert')).toHaveTextContent('its removal has to be after that')
+    expect(screen.queryByRole('radio', { name: /going to install it/ })).not.toBeInTheDocument()
+  })
+
   it('does not offer it when a later revision has a row for the location, even one not visited (#361)', async () => {
     mockedApi.listVisits.mockResolvedValue({ results: [
       toStored({ ...BLANK, session: 'R0001', when: '2026-01-10T09:00:00', site: 'TATR_0001', actions: ['Installation'], sd: 'A13', details: { ...EMPTY_DEPLOYMENT_FIELDS, camera_id: 'P800HG08192031' } }),

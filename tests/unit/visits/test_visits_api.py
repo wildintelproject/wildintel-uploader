@@ -2709,6 +2709,24 @@ def test_a_file_brings_the_installation_and_the_definitive_removal_of_a_revision
     assert [r["result"] for r in again["rows"]] == ["already_kept", "already_kept"]
 
 
+def test_a_file_brings_the_installation_of_a_removal_that_is_already_kept(tmp_path: Path):
+    head = "location_id,actions,date,time,session,camera_id,sd,num_photos\n"
+    installation = "DONA_01,Installation,2025-12-01,10:00:00,R0002,12,S1,\n"
+    removal = "DONA_01,Revision + Desinstallation + Archive,2026-02-12,10:00:00,R0002,12,,100\n"
+    before = "DONA_02,Installation,2025-10-01,10:00:00,R0001,13,S2,\n"
+    mapping = {k: k for k in head.strip().split(",")}
+    with _in(tmp_path):
+        _project(archived=(3,))
+        body = {"research_project_id": "DONA", "format": "mapped", "mapping": mapping, "save": True, "close_revisions": True}
+        first = _client().post("/api/visits/import-csv", json={**body, "csv": head + before + removal})
+        second = _client().post("/api/visits/import-csv", json={**body, "csv": head + before + installation + removal}).json()
+        kept = _client().post("/api/visits/list", json={"research_project_id": "DONA"}).json()["results"]
+
+    assert first.status_code == 200, first.text
+    assert second.get("problems") == [], second
+    assert sorted(v["date"] for v in kept if v["session"] == "R0002") == ["2025-12-01", "2026-02-12"]
+
+
 def test_one_file_with_the_installation_and_the_definitive_removal_says_nothing_of_the_card(tmp_path: Path):
     head = "location_id,actions,date,time,session,camera_id,sd,num_photos\n"
     rows = "DONA_01,Installation,2025-12-01,10:00:00,R0001,12,S1,\nDONA_01,Revision + Desinstallation + Archive,2026-02-12,10:00:00,R0001,12,,100\n"

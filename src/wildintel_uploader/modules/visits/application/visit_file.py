@@ -148,6 +148,7 @@ def parse_visits(file: VisitFile, text: str, locations: list[Location], kept: li
     latest = max((n for n in (visit_rules.session_number(v.get("session")) for v in kept) if n is not None), default=0)
     unknown_keys = {(str(u["location_id"]).lower(), str(u["session"]).upper()) for u in options.get("unknown") or []}
     past: dict[int, dict] = {}   # by row
+    earlier_halves: set[int] = set()   # rows that are the installation of a removal already kept (#361)
     held: dict[str, list[Visit]] = {}  # the visits to sites that are not locations of the research project, by site
     row_warnings: list[tuple[int, str]] = []  # what is odd in a row by itself: its row, and what
     took_location_coordinates: list[int] = []  # the rows that have no coordinates of the visit: they take those of their location
@@ -266,6 +267,8 @@ def parse_visits(file: VisitFile, text: str, locations: list[Location], kept: li
                                                               else f"The {record['session']} visit of {record['location_id']} is already kept: it is not imported again."
                                                                  + (f" {record['session']} is closed: every location has its visit." if is_closed else ""))}
             continue
+        if other_half and visit_rules.visit_stamp(record) < visit_rules.visit_stamp(kept_there[0]):
+            earlier_halves.add(n)
         number = visit_rules.session_number(record["session"])
         # the removal of a location installed in that revision completes it: it is not a visit added to a past one (#361)
         closed_revision = visit_rules.is_closed_revision(record["session"], kept, locations)
@@ -390,9 +393,9 @@ def parse_visits(file: VisitFile, text: str, locations: list[Location], kept: li
         n = row_of[id(visit)]
         reasons: list[str] = [cast(str, gate[number])] if number is not None and not fills and not late and gate.get(number) else []   # a Reason: its code says its kind
         # a visit that takes the place of an unknown one is put where its instant says, among the visits kept (as in the form)
-        if fills or late:
+        if fills or late or row_of[id(visit)] in earlier_halves:   # these go before a visit already kept: checked where they are put
             # one added to a past revision is not asked that the revisions before the later ones are finished: what its site lacks in them is marked below
-            reasons += visit_rules.edit_errors(None, visit, accepted, all_locations, options.get("cards"), [*unknown_kept, *unknown], gate=not late,
+            reasons += visit_rules.edit_errors(None, visit, accepted, all_locations, options.get("cards"), [*unknown_kept, *unknown], gate=fills,
                                                to_come=[v for v in in_order[done + 1:] if row_of[id(v)] in past] if late else None)
             split = visit_deployments.split_by(accepted, visit) if late else None
             if split:
