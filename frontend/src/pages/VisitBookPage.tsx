@@ -21,6 +21,7 @@ import type { BookVisit, ClosedVisitTarget, LocalLocation, RevisionCreated, Visi
 import { btnOutline, btnPrimary } from './ImportDeploymentPage'
 import { download } from '../csvFile'
 import { PAGE_CLASS } from '../components/PageBar'
+import { deploymentVisits } from '../deploymentVisits'
 
 interface Props {
   onBack: () => void
@@ -70,8 +71,9 @@ const PHASES: Phase[] = ['collected', 'stolen', 'no_images', 'deployed', 'not_vi
 type StatusFilter = '' | Phase
 const matches = (v: BookVisit, f: StatusFilter) => !f || phaseOf(v) === f
 
-/** The visit a link of another page goes to: the revision and the site it was made at. */
-export interface VisitFocus { session: string; site: string }
+/** The visit a link of another page goes to: the revision and the site it was made at — and `later` for the second of the two a revision has of a location
+ * installed and removed for good in it (#361). */
+export interface VisitFocus { session: string; site: string; later?: boolean }
 
 /** The order the book has when no column is chosen: the latest revision first, within it the visits made newest first and then the ones not made, by site. */
 const byDefault = (a: BookVisit, b: BookVisit) =>
@@ -297,27 +299,31 @@ export default function VisitBookPage({ onBack, onImportImages, onOpenSettings, 
   // the visit a link of the deployments dashboard goes to
   useEffect(() => {
     if (!focus || !visits) return
-    const target = visits.find((v) => !v.not_done && v.session === focus.session && v.location_id.toLowerCase() === focus.site.toLowerCase())
+    // the one that left the camera, where the revision has two of the location (#361)
+    const found = deploymentVisits(visits.filter((v) => !v.not_done), focus.site, focus.session, focus.later ? focus.session : null)
+    const target = focus.later ? found?.end : found?.visit
     if (target) showVisit(target)
   }, [focus, visits]) // eslint-disable-line react-hooks/exhaustive-deps
-  // the visit that was made to the same location in the closest revision after the one of a row
+  // where a visit comes among those of its location: by revision, and by day and time for the two of an installation and a definitive removal in one (#361)
+  const place = (v: BookVisit) => `${v.session}|${v.date}T${v.time}`
+  // the visit that was made to the same location closest after the one of a row
   const nextOf = (v: BookVisit) => everyRow
-    .filter((w) => !w.not_done && w.location_id.toLowerCase() === v.location_id.toLowerCase() && w.session > v.session)
-    .sort((a, b) => a.session.localeCompare(b.session) || `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`))[0]
+    .filter((w) => !w.not_done && w.location_id.toLowerCase() === v.location_id.toLowerCase() && place(w) > place(v))
+    .sort((a, b) => place(a).localeCompare(place(b)))[0]
   // the visit that collected the card of a row — the closest later one that was made: the revisions not made, not visited or unknown say nothing and are left between, as dots —
   // What the panel of a visit shows: the earlier visit that left the card this one collects — the closest one that was made, when it left a camera — and then this one; the revisions between that say nothing (not made, not visited or unknown) are dots on the line. When the closest earlier visit left no camera (or there is none) there is no card to collect: it is said, and the visit is shown alone.
   const closedOf = (v: BookVisit) => {
-    const earlier = everyRow.filter((w) => w.location_id.toLowerCase() === v.location_id.toLowerCase() && w.session < v.session).sort((a, b) => b.session.localeCompare(a.session))
+    const earlier = everyRow.filter((w) => w.location_id.toLowerCase() === v.location_id.toLowerCase() && place(w) < place(v)).sort((a, b) => place(b).localeCompare(place(a)))
     const left = earlier.find((w) => !w.not_done && !w.not_visited && !w.unknown)
     const leftACamera = left !== undefined && ['deployed', 'collected', 'stolen', 'no_images'].includes(phaseOf(left) ?? '')
     if (!left || !leftACamera) return { visit: v, end: null, opened: v, noEarlier: true }
     const label = (w: BookVisit) => (w.unknown ? 'Unknown' : w.not_visited ? 'Not visited' : 'Not made')
     return { visit: left, end: v, opened: v, between: earlier.filter((w) => w.session > left.session).sort((a, b) => a.session.localeCompare(b.session)).map((w) => ({ session: w.session, label: label(w) })) }
   }
-  // the visit that was made to the same location in the closest revision before the one of a row
+  // the visit that was made to the same location closest before the one of a row
   const previousOf = (v: BookVisit) => everyRow
-    .filter((w) => !w.not_done && w.location_id.toLowerCase() === v.location_id.toLowerCase() && w.session < v.session)
-    .sort((a, b) => b.session.localeCompare(a.session) || `${b.date}T${b.time}`.localeCompare(`${a.date}T${a.time}`))[0]
+    .filter((w) => !w.not_done && w.location_id.toLowerCase() === v.location_id.toLowerCase() && place(w) < place(v))
+    .sort((a, b) => place(b).localeCompare(place(a)))[0]
 
   const needle = filter.trim().toLowerCase()
   const shown = rows
@@ -339,7 +345,8 @@ export default function VisitBookPage({ onBack, onImportImages, onOpenSettings, 
     const points: MapPoint[] = []
     let missing = 0
     for (const group of bySite.values()) {
-      const latest = [...group].sort((a, b) => b.session.localeCompare(a.session) || Number(a.not_done) - Number(b.not_done))[0]
+      // the newest of the latest revision, whatever the order of the list: a revision can have two of a location (#361)
+      const latest = [...group].sort(byDefault)[0]
       const place = locations?.find((l) => l.location_id.toLowerCase() === latest.location_id.toLowerCase())
       const own = group.find((w) => w.latitude !== null && w.longitude !== null)
       const latitude = place?.latitude ?? own?.latitude ?? null, longitude = place?.longitude ?? own?.longitude ?? null

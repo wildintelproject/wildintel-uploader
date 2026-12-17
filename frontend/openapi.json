@@ -16809,8 +16809,19 @@
         "type": "object"
       },
       "UpdateVisitRequest": {
-        "description": "Edit a visit kept: its site and its revision are its key — they say which one it is, and do not change.\n\nAttributes:\n    research_project_id: The research project.\n    location_id: The location, in any case; none for all.\n    session: The revision.\n    visit: The visit.",
+        "description": "Edit a visit kept: its site and its revision are its key — they say which one it is, and do not change.\n\nAttributes:\n    research_project_id: The research project.\n    location_id: The location, in any case; none for all.\n    session: The revision.\n    date: The day the visit has now, to tell it from another of its location in the revision.\n    time: Its time now.\n    visit: The visit.",
         "properties": {
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
           "location_id": {
             "minLength": 1,
             "title": "Location Id",
@@ -16825,6 +16836,17 @@
             "pattern": "^R\\d+$",
             "title": "Session",
             "type": "string"
+          },
+          "time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time"
           },
           "visit": {
             "$ref": "#/components/schemas/VisitRecord"

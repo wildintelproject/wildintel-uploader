@@ -9445,15 +9445,21 @@ export interface components {
          *         research_project_id: The research project.
          *         location_id: The location, in any case; none for all.
          *         session: The revision.
+         *         date: The day the visit has now, to tell it from another of its location in the revision.
+         *         time: Its time now.
          *         visit: The visit.
          */
         UpdateVisitRequest: {
+            /** Date */
+            date?: string | null;
             /** Location Id */
             location_id: string;
             /** Research Project Id */
             research_project_id: string;
             /** Session */
             session: string;
+            /** Time */
+            time?: string | null;
             visit: components["schemas"]["VisitRecord"];
         };
         /**

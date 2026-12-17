@@ -88,7 +88,7 @@ export default function VisitDetails({ closed, onClose, onOpenVisit, researchPro
   /** The revisions of the location that lie between the two visits and say nothing — not made, not visited or unknown —: dots on the line, so that it is told why the card goes from one revision to a later one. */
   between?: { session: string; label: string }[] }; onClose: () => void
   /** Goes to the visit — the one that left the card, or the one that collected it — in the dashboard of the visits: a button under each, when it is given. */
-  onOpenVisit?: (session: string) => void
+  onOpenVisit?: (session: string, later?: boolean) => void
   /** The research project of the visit: with it, the location and the camera are links that open their own panel on top of this one. */
   researchProjectId?: string
   /** Opens the settings on an entity — the button of the panels of the location and of the camera. */
@@ -177,7 +177,7 @@ export default function VisitDetails({ closed, onClose, onOpenVisit, researchPro
                 </dl>
               )}
               {end.comments && <Notes>{end.comments}</Notes>}
-            {onOpenVisit && <button type="button" className={btnOutline} onClick={() => onOpenVisit(end.session)}>Open visit {end.session} <span aria-hidden="true">→</span></button>}
+            {onOpenVisit && <button type="button" className={btnOutline} onClick={() => onOpenVisit(end.session, end.session === visit.session)}>Open visit {end.session} <span aria-hidden="true">→</span></button>}
             </Stage>
           </>
         )}

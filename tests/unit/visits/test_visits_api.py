@@ -2617,3 +2617,104 @@ def test_the_capture_method_of_a_file_is_read_in_a_research_project_that_uses_bo
         assert read("Time lapse")["visits"][0]["capture_method"] == "timeLapse"
         assert read("")["visits"][0]["capture_method"] == "activityDetection"
         assert "is not activityDetection or timeLapse" in json.dumps(read("often"))
+
+
+def _installed_in_the_first() -> dict:
+    """DONA_01 and DONA_02 installed in R0001; DONA_01's visit."""
+    _project(archived=(3,))
+    install = {**VISIT, "session": "R0001", "date": "2025-12-01", "time": "10:00:00", "actions": ["Installation"], "num_photos": None, "camera_id": "12", "sd": "S1"}
+    assert _save(install).status_code == 200
+    assert _save({**install, "location_id": "DONA_02", "date": "2025-12-02", "camera_id": "C2", "sd": "S2"}).status_code == 200
+    return install
+
+
+def _removal(**changes) -> dict:
+    return {**VISIT, "session": "R0001", "date": "2026-02-12", "time": "10:00:00", "actions": ["Revision", "Desinstallation", "Archive"], "camera_id": "12", "sd": None, "num_photos": 100, **changes}
+
+
+def test_a_location_installed_and_removed_for_good_in_a_revision_has_both_visits_in_it(tmp_path: Path):
+    with _in(tmp_path):
+        _installed_in_the_first()
+        removed = _save(_removal())
+        third = _save(_removal(date="2026-02-13"))
+        found = _client().post("/api/visits/deployments", json={"research_project_id": "DONA", "location_id": "DONA_01"}).json()["results"]
+
+    assert removed.status_code == 200, removed.text
+    assert third.status_code == 422
+    assert [(d["deployment_id"], d["collection"], d["status"]) for d in found] == [("R0001-DONA_01", "R0001", "closed")]
+
+
+def test_a_second_visit_that_does_not_give_the_location_up_is_still_refused(tmp_path: Path):
+    with _in(tmp_path):
+        _installed_in_the_first()
+        taken = _save(_removal(actions=["Revision", "Desinstallation"]))
+
+    assert taken.status_code == 422 and "a revision is one visit to each location" in taken.json()["detail"]
+
+
+def test_a_removal_of_an_installation_of_an_earlier_revision_is_before_the_visits_of_the_later_ones(tmp_path: Path):
+    with _in(tmp_path):
+        _installed_in_the_first()
+        assert _save({**VISIT, "location_id": "DONA_02", "session": "R0002", "date": "2026-03-01", "time": "10:00:00", "actions": ["Revision"], "camera_id": "C2", "sd": "S9", "num_photos": 5}).status_code == 200
+        after = _save(_removal(date="2026-03-02"))
+        before = _save(_removal())
+
+    assert after.status_code == 422 and "has to be before R0002" in after.json()["detail"]
+    assert before.status_code == 200, before.text
+
+
+def test_the_card_collected_at_a_removal_is_not_left_at_another_location_in_that_revision(tmp_path: Path):
+    with _in(tmp_path):
+        _project()
+        install = {**VISIT, "session": "R0001", "date": "2025-12-01", "time": "10:00:00", "actions": ["Installation"], "num_photos": None, "camera_id": "12", "sd": "S1"}
+        assert _save(install).status_code == 200
+        assert _save(_removal()).status_code == 200
+        moved = _save({**install, "location_id": "DONA_02", "date": "2026-03-29"})
+
+    assert moved.status_code == 422 and "cannot be left again in the same revision" in moved.json()["detail"]
+
+
+def test_each_of_the_two_visits_of_a_revision_is_edited_by_its_day_and_time(tmp_path: Path):
+    with _in(tmp_path):
+        install = _installed_in_the_first()
+        removal = _removal()
+        assert _save(removal).status_code == 200
+        unsaid = _edit({**removal, "comments": "x"})
+        said = _client().post("/api/visits/update", json={"research_project_id": "DONA", "location_id": "DONA_01", "session": "R0001",
+                                                          "date": removal["date"], "time": removal["time"], "visit": {**removal, "comments": "the landowner"}})
+        kept = _client().post("/api/visits/list", json={"research_project_id": "DONA", "location_id": "DONA_01"}).json()["results"]
+
+    assert unsaid.status_code == 422 and "two visits" in unsaid.json()["detail"]
+    assert said.status_code == 200, said.text
+    assert {v["date"]: v.get("comments") for v in kept} == {install["date"]: install.get("comments"), removal["date"]: "the landowner"}
+
+
+def test_a_file_brings_the_installation_and_the_definitive_removal_of_a_revision(tmp_path: Path):
+    rows = ["DONA_01,Installation,2025-12-01,10:00:00,R0001,12,S1,",
+            "DONA_01,Revision + Desinstallation + Archive,2026-02-12,10:00:00,R0001,12,,100"]
+    head = "location_id,actions,date,time,session,camera_id,sd,num_photos\n"
+    mapping = {k: k for k in head.strip().split(",")}
+    with _in(tmp_path):
+        _project(archived=(2, 3))
+        body = {"research_project_id": "DONA", "csv": head + "\n".join(rows) + "\n", "format": "mapped", "mapping": mapping}
+        first = _client().post("/api/visits/import-csv", json={**body, "csv": head + rows[0] + "\n", "save": True})
+        second = _client().post("/api/visits/import-csv", json={**body, "save": True}).json()
+        again = _client().post("/api/visits/import-csv", json=body).json()
+        kept = _client().post("/api/visits/list", json={"research_project_id": "DONA"}).json()["results"]
+
+    assert first.status_code == 200, first.text
+    assert "problems" in second, second
+    assert second["problems"] == [] and again["problems"] == []
+    assert sorted(v["date"] for v in kept) == ["2025-12-01", "2026-02-12"]
+    assert [r["result"] for r in again["rows"]] == ["already_kept", "already_kept"]
+
+
+def test_one_file_with_the_installation_and_the_definitive_removal_says_nothing_of_the_card(tmp_path: Path):
+    head = "location_id,actions,date,time,session,camera_id,sd,num_photos\n"
+    rows = "DONA_01,Installation,2025-12-01,10:00:00,R0001,12,S1,\nDONA_01,Revision + Desinstallation + Archive,2026-02-12,10:00:00,R0001,12,,100\n"
+    with _in(tmp_path):
+        _project(archived=(2, 3))
+        shown = _client().post("/api/visits/import-csv", json={"research_project_id": "DONA", "csv": head + rows, "format": "mapped", "mapping": {k: k for k in head.strip().split(",")}}).json()
+
+    assert shown["problems"] == [] and len(shown["visits"]) == 2
+    assert not any("collected at" in w for w in map(str, shown["warnings"] + shown["loose_warnings"]))

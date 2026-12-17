@@ -2085,6 +2085,36 @@ describe('By hand: do you see the camera?', () => {
     expect(hint()).toHaveTextContent('The visit is kept as Stolen')
   })
 
+  it('offers the revision of the installation for a definitive removal made in the same trip (#361)', async () => {
+    withCamera()
+    await start()
+    await userEvent.click(await screen.findByRole('radio', { name: 'Yes, I see it' }))
+    await userEvent.click(await screen.findByRole('radio', { name: 'OK' }))
+    const same = () => screen.queryByRole('checkbox', { name: /keep it in R0001/ })
+    expect(same()).not.toBeChecked()   // the next revision is what is proposed
+    await userEvent.click(screen.getByRole('radio', { name: 'Take it away, and archive the location' }))
+
+    await userEvent.click(same()!)
+
+    expect(same()).toBeChecked()
+    expect(document.body).toHaveTextContent('Revision R0001')
+  })
+
+  it('opens the form for that removal when the revision is not finished yet (#361)', async () => {
+    withCamera()
+    mockedApi.listLocalLocations.mockResolvedValue({ results: [location('TATR_0001', { name: 'Ridge', latitude: 49.2, longitude: 20.1 }), location('TATR_0002', { name: 'Valley', latitude: 49.3, longitude: 20.2 })] })
+    render(<VisitsPage onBack={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: /^by hand/i }))
+    await pickWhere()
+    expect(await screen.findByRole('alert')).toHaveTextContent('R0001 is not finished')
+
+    await userEvent.click(screen.getByRole('checkbox', { name: /keep it in R0001/ }))
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await pickWhen()
+    expect(await screen.findByRole('radio', { name: 'Yes, I see it' })).toBeInTheDocument()
+  })
+
   it('keeps a visit that could not be made as not visited, asking nothing of the camera, and asks again before keeping it', async () => {
     withCamera()
     mockedApi.saveVisit.mockResolvedValue({} as never)

@@ -90,7 +90,7 @@ export default function EditVisitDialog({ projectId, visit, onClose, onSaved }: 
     } as unknown as StoredVisit
     try {
       if (filling) await api.saveVisit(projectId, stored)
-      else await api.updateVisit(projectId, stored)
+      else await api.updateVisit(projectId, stored, { date: visit.date, time: visit.time })
       onSaved()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save the visit.')

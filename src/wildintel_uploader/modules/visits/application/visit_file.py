@@ -153,7 +153,7 @@ def parse_visits(file: VisitFile, text: str, locations: list[Location], kept: li
     took_location_coordinates: list[int] = []  # the rows that have no coordinates of the visit: they take those of their location
     from_location = options.get("coordinates_from_location", True)   # a row with none takes its location's — unless the import is asked not to
     # A revision is one visit to each site: the session and the site of a visit already kept are taken, whatever its camera or its actions
-    in_file: dict[tuple[str, str], tuple[int, str]] = {}   # the row of each visit of the file, and its day
+    in_file: dict[tuple[str, str], list[tuple[int, Visit]]] = {}   # the rows of each revision and location of the file, and their visits
     kept_by_site = visit_rules.History(kept)   # the visits kept, found by site: a row asks of its site's, not of all of them
     same_visit = {(str(v.get("session") or "").upper(), str(v.get("location_id", "")).lower()) for v in kept if v.get("session")}
 
@@ -256,7 +256,10 @@ def parse_visits(file: VisitFile, text: str, locations: list[Location], kept: li
         # two visits are the same when they are of the same revision and the same site, whatever the day: the day is not part of it. Only a row with no revision —
         # it gets the next of its site, so there is nothing to compare — is told by the day and the time it says.
         by_time = (record["location_id"].lower(), record["date"], record["time"]) in already
-        if ("session" in row and again in same_visit) or ("session" not in row and by_time):
+        kept_there = [v for v in kept if (str(v.get("session") or "").upper(), str(v.get("location_id", "")).lower()) == again]
+        # the definitive removal of a location is another visit than its installation, in the same revision too (#361)
+        other_half = not by_time and visit_rules.shares_revision(record, kept_there)
+        if ("session" in row and again in same_visit and not other_half) or ("session" not in row and by_time):
             skipped += 1
             is_closed = visit_rules.is_closed_revision(record["session"], kept, locations)
             report[n] |= {"result": "already_kept", "label": "Already kept", "message": (f"A visit to {record['location_id']} on {record['date']} at {record['time']} is already kept: it is not imported again." if "session" not in row
@@ -264,21 +267,22 @@ def parse_visits(file: VisitFile, text: str, locations: list[Location], kept: li
                                                                  + (f" {record['session']} is closed: every location has its visit." if is_closed else ""))}
             continue
         number = visit_rules.session_number(record["session"])
+        # the removal of a location installed in that revision completes it: it is not a visit added to a past one (#361)
         closed_revision = visit_rules.is_closed_revision(record["session"], kept, locations)
-        if "session" in row and number is not None and (record["location_id"].lower(), str(record["session"]).upper()) not in unknown_keys and (closed_revision or number < latest):
+        if "session" in row and number is not None and (record["location_id"].lower(), str(record["session"]).upper()) not in unknown_keys and not other_half and (closed_revision or number < latest):
             past[n] = {"row": n, "location_id": record["location_id"], "session": record["session"]}
             if not options.get("add_to_past"):
                 why = "is closed: every location has its visit in it" if closed_revision else "has revisions after it"
                 problem(n, f"{record['session']} {why}. To add this visit to it, turn on Add visits to past revisions.", "revision_closed")
                 continue
         # the key of a visit is its site and its revision: a site is visited once in a revision, whatever the day
-        if "session" in row and again in in_file:
-            first_row, first_date = in_file[again]
+        if "session" in row and again in in_file and not visit_rules.shares_revision(record, [r for _, r in in_file[again]]):
+            first_row, first_date = in_file[again][0][0], str(in_file[again][0][1].get("date") or "")
             problem(n, f"Rows {first_row} and {n} of the file: " + visit_rules.repeated_visit(record["location_id"], record["session"],
                                                                                       [first_date, str(record.get("date") or "")]), "visit_repeated")
             continue
         if "session" in row:
-            in_file[again] = (n, str(record.get("date") or ""))
+            in_file.setdefault(again, []).append((n, record))
         already.add((record["location_id"].lower(), record["date"], record["time"]))
         parsed.append((n, record | {"_given": "session" in row}))
         if made["locations"]:

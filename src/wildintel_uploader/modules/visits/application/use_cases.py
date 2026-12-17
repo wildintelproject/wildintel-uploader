@@ -366,13 +366,17 @@ class VisitsUseCases(VisitsService):
             return cast(SavedVisit, {**kept, "collection_folders": self._make_folders(project, [kept])})
         return self._all_or_nothing(project, write)
 
-    def update(self, project: str, location_id: str, session: str, visit: Visit) -> SavedVisit:
+    def update(self, project: str, location_id: str, session: str, visit: Visit, at: tuple[str, str] | None = None) -> SavedVisit:
         """See VisitsByHand.update."""
         self._catalog.require_project(project)
         kept_visits = self._visits.list(project)
-        old = next((v for v in kept_visits if v["location_id"].lower() == location_id.lower() and str(v.get("session") or "").upper() == session.upper()), None)
-        if old is None:
+        found = [v for v in kept_visits if v["location_id"].lower() == location_id.lower() and str(v.get("session") or "").upper() == session.upper()
+                 and (at is None or (v.get("date"), v.get("time")) == at)]
+        if not found:
             raise VisitMissing(f"There is no visit to {location_id} in {session}.")
+        if len(found) > 1:
+            raise VisitRefused(f"{location_id} has two visits in {session}: say which one by its day and time.")
+        old = found[0]
         if (str(old["location_id"]).lower(), str(old.get("when") or "")) in visit_deployments.locked(kept_visits, self._settings.keep_seconds()):
             raise VisitLocked(f"The visit to {old['location_id']} in {old['session']} is part of a deployment that is imported or has no images: it cannot be edited.")
         visit = cast(Visit, {**visit, "location_id": old["location_id"], "session": old["session"]})
@@ -391,7 +395,7 @@ class VisitsUseCases(VisitsService):
         visit = self._triggered(project, [visit], new=True)[0]
 
         def write() -> SavedVisit:
-            kept = self._visits.update(project, location_id, session, visit)
+            kept = self._visits.update(project, location_id, session, visit, (old["date"], old["time"]))
             self._refresh_states(project)
             return cast(SavedVisit, {**kept, "collection_folders": self._make_folders(project, [kept])})
         return self._all_or_nothing(project, write)

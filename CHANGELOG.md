@@ -25,6 +25,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A timezone is read by its name in the shared kernel** (#322): `deployments` no longer asks `preprocessing` for it, nor catches its error.
 
 ### Fixed
+- **A location installed and removed for good in the same revision can be registered** (#361): the installation and, after it, a visit with *Desinstallation* and *Archive*; its deployment is of that revision.
 - **Check and fix dates writes dates as the rest of the application** (#315): `12 Feb 2025, 08:29:24`, also in *Was really taken at*, which no longer depends on the language of the browser.
 - **A location without a timezone in TRAPPER can be imported** (#306): it is taken as UTC; before, keeping it failed.
 - **A file of visits is read strictly** (#349): a revision is `R` and four digits — `abc13xyz` was read as `R0013`, and `13` or `r0013` are no longer taken —, and a whole number (`num_photos`, `camera_interval`, `camera_tilt`, `camera_heading`) with a fraction is refused, not cut (`1.9` was saved as `1`). The entries of Epicollect5 still give the collection as a number: it is made `R0001` when they are read.

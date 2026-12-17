@@ -665,7 +665,14 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   const pastRevisions = siteName ? numbers.filter((n) => n < latestNumber && !siteHas(n)).map((n) => `R${String(n).padStart(4, '0')}`) : []
   const past = pastChoice && pastChoice.site === siteName && pastRevisions.includes(pastChoice.session) ? pastChoice.session : ''
   const currentSession = nextOne?.session ?? (kept ? sessionOf(kept.length) : undefined)
-  const nextSession = past || currentSession
+  // A location installed and removed for good in the same trip has both visits in that revision (#361): said here, as the next one is what is proposed.
+  const [sameChoice, setSameChoice] = useState<string | null>(null)
+  const lastThere = (allVisits ?? []).filter((w) => w.location_id.toLowerCase() === siteName && !isNotVisited(w.camera_status) && w.actions.length > 0)
+    .sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`)).at(-1)
+  // Said with the location, not with the actions: with that revision unfinished, the form of the next one does not open at all.
+  const installedIn = lastThere?.actions.includes('Installation') && !lastThere.actions.includes('Archive') && lastThere.session !== currentSession ? lastThere.session : ''
+  const same = !past && sameChoice === siteName ? installedIn : ''
+  const nextSession = past || same || currentSession
   const cardOptions = { cards: allSdCards, session: visit.session || nextSession }
   const conflicts = allVisits ? availabilityErrors(allVisits, visit, cardOptions) : {}
   // Only the cards that are ready — the settings say so: not planned (they are only there), not archived, not active (in a camera) —, and that no visit puts in another camera, not collected by this revision. The one already chosen stays, to show why it cannot be.
@@ -1081,7 +1088,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   ].filter(Boolean) as string[]
 
   // The revision of the visit is the next of its location; it cannot start while the one before it has locations still to be visited.
-  const revisionBlock = !past && allVisits && location && !editingWhere && nextOne?.starts && nextOne.latest !== null
+  const revisionBlock = !past && !same && allVisits && location && !editingWhere && nextOne?.starts && nextOne.latest !== null
     ? unfinishedRevision(nextOne.latest + 1, allVisits, projectLocations, visit.when.slice(0, 10)) : null
   const whereDone = !!project && !!location && !editingWhere && !revisionBlock
   // What a visit of a past revision marks as not visited: the later ones its location lacks — the last only when every other location has been visited in it.
@@ -1286,6 +1293,12 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
             {project && <LocationPicker researchProjectId={project.acronym} trapperPk={project.trapper_pk} value={visit.site} onSelect={selectLocation} onCreateInSettings={onOpenSettings && (() => onOpenSettings('locations'))} />}
           </WizardStep>
 
+          {location && !editingWhere && !confirming && installedIn && (
+            <label className="mb-3 flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" checked={Boolean(same)} onChange={(e) => setSameChoice(e.target.checked ? siteName : null)} />
+              <span><strong>{visit.site}</strong> was installed in {installedIn}. This visit removes it for good in the same trip: keep it in <strong>{installedIn}</strong>{same ? ' — answer “Take it away, and archive the location”' : ''}.</span>
+            </label>
+          )}
           {whereDone && pastRevisions.length > 0 && !confirming && (
             <Notice kind="info" className="mb-3 !items-start">
               <label className="flex flex-wrap items-center gap-3">

@@ -72,7 +72,7 @@ class StoredVisits(VisitRepository):
         with _failed():
             return self._kept.add_many(project, visits)
 
-    def update(self, project: str, location_id: str, session: str, visit: Visit) -> Visit:
+    def update(self, project: str, location_id: str, session: str, visit: Visit, at: tuple[str, str] | None = None) -> Visit:
         """See VisitRepository.update.
 
         Raises:
@@ -80,7 +80,7 @@ class StoredVisits(VisitRepository):
             VisitsFailed: The research project is not there, or is archived.
         """
         with _failed():
-            return self._kept.update(project, location_id, session, visit)
+            return self._kept.update(project, location_id, session, visit, at)
 
     def unknown(self, project: str) -> builtins.list[UnknownVisit]:
         """See VisitRepository.unknown."""
