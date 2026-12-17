@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 
 from wildintel_uploader.shared.camtrap import DeploymentFields
 from wildintel_uploader.modules.uploaders.domain import trapper as rules
+from wildintel_uploader.modules.uploaders.domain.models import UploaderError
 from wildintel_uploader.modules.uploaders.infrastructure.trapper_site import TrapperSdk
 
 CREDS = ("https://trapper.example.org", "alice", "s3cret")
@@ -172,3 +173,11 @@ def test_list_locations_says_who_owns_a_location_and_whether_the_account_can_man
 
     assert (mine["owner"], mine["can_manage"]) == ("alice", True)
     assert (theirs["owner"], theirs["can_manage"]) == ("bob", False)
+
+
+def test_a_row_the_sdk_did_not_read_is_said_without_its_values():
+    sdk = MagicMock()
+    sdk.resources.where.return_value = [{"pk": 1, "url": "https://trapper.example.org/media/1?token=abc"}]
+    with patch(CLIENT, return_value=sdk), pytest.raises(UploaderError, match=r"did not read a Resource: it came with pk, url\.$") as failed:
+        TrapperSdk().resources(CREDS, 7)
+    assert "abc" not in str(failed.value)

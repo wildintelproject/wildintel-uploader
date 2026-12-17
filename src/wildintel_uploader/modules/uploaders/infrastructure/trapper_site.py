@@ -9,14 +9,20 @@ from __future__ import annotations
 import asyncio
 import csv
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
+from typing import TypeVar, cast
 
 import logging
 
 import httpx
 from trapper_client import TrapperClient
 from trapper_client.err import BadRequestError
+from trapper_client.schemas.classifications import ClassificationProject
+from trapper_client.schemas.deployments import DeploymentExport
+from trapper_client.schemas.locations import Location, LocationExport
+from trapper_client.schemas.research_projects import ResearchProject
+from trapper_client.schemas.resources import Resource
 
 from wildintel_uploader.modules.uploaders.domain import trapper as rules
 from wildintel_uploader.modules.uploaders.domain.models import Credentials, UploaderError
@@ -25,6 +31,30 @@ from wildintel_uploader.modules.uploaders.domain.ports import Deployment, Trappe
 logger = logging.getLogger(__name__)
 
 LIST_PAGE_SIZE = 200
+
+Row = TypeVar("Row")
+
+
+def parsed(rows: object, kind: type[Row]) -> Iterator[Row]:
+    """The rows of a list of the SDK, as the models it reads them into: by its annotations a list may also give a row it did not parse, as a dict,
+    and an export the path of a file.
+
+    Args:
+        rows: The list the SDK answered.
+        kind: The model of its rows.
+
+    Returns:
+        The rows, read one by one as the list is.
+
+    Raises:
+        UploaderError: There is no list, or a row of it was not parsed.
+    """
+    if not isinstance(rows, Iterable):
+        raise UploaderError(f"TRAPPER's SDK gave no list of {kind.__name__} but {type(rows).__name__}.")
+    for row in rows:
+        if isinstance(row, dict):   # its values are not said: they may carry the address of a file with its access token
+            raise UploaderError(f"TRAPPER's SDK did not read a {kind.__name__}: it came with {', '.join(sorted(map(str, row))) or 'nothing'}.")
+        yield cast(Row, row)
 
 
 def _client(url: str, username: str, password: str) -> TrapperClient:
@@ -143,12 +173,12 @@ class TrapperSdk(TrapperSite):
     def research_projects(self, credentials: Credentials) -> list[dict]:
         """See TrapperSite.research_projects."""
         projects = client(credentials).research_projects.where(page_size=LIST_PAGE_SIZE)
-        return rules.by_name([{"pk": p.pk, "name": p.name or f"#{p.pk}", "acronym": p.acronym} for p in projects], "name")
+        return rules.by_name([{"pk": p.pk, "name": p.name or f"#{p.pk}", "acronym": p.acronym} for p in parsed(projects, ResearchProject)], "name")
 
     def classification_projects(self, credentials: Credentials, research_project_pk: int) -> list[dict]:
         """See TrapperSite.classification_projects."""
         projects = client(credentials).classification_projects.where(research_project=research_project_pk, page_size=LIST_PAGE_SIZE)
-        return rules.by_name([{"pk": p.pk, "name": p.name, "is_active": p.is_active} for p in projects], "name")
+        return rules.by_name([{"pk": p.pk, "name": p.name, "is_active": p.is_active} for p in parsed(projects, ClassificationProject)], "name")
 
     def locations(self, credentials: Credentials, research_project_pk: int) -> list[dict]:
         """See TrapperSite.locations: the coordinates (WGS84) and whether it ignores summer time come from TRAPPER's export, since its plain list hasn't
@@ -159,7 +189,7 @@ class TrapperSdk(TrapperSite):
         coordinates: dict[int, tuple[float | None, float | None]] = {}
         ignore_dst: dict[int, bool | None] = {}
         try:
-            for export in trapper.locations.export(query={"research_project": research_project_pk}):
+            for export in parsed(trapper.locations.export(query={"research_project": research_project_pk}), LocationExport):
                 coordinates[export.pk] = (export.latitude, export.longitude)
                 ignore_dst[export.pk] = getattr(export, "ignore_dst", None)
         except Exception as exc:  # noqa: BLE001 — the locations are still usable, just without coordinates
@@ -168,7 +198,7 @@ class TrapperSdk(TrapperSite):
             {"pk": loc.pk, "location_id": loc.location_id or f"#{loc.pk}", "name": loc.name, "timezone": loc.timezone, "ignore_dst": ignore_dst.get(loc.pk),
              "latitude": coordinates.get(loc.pk, (None, None))[0], "longitude": coordinates.get(loc.pk, (None, None))[1],
              "owner": getattr(loc, "owner", None), "can_manage": bool(loc.delete_data) if hasattr(loc, "delete_data") else None}
-            for loc in locations
+            for loc in parsed(locations, Location)
         ], "location_id")
 
     def deployments(self, credentials: Credentials, research_project_pk: int) -> list[dict]:
@@ -180,7 +210,7 @@ class TrapperSdk(TrapperSite):
             if "Empty queryset" not in str(exc):
                 raise
             return []
-        return rules.by_name([{"pk": e.pk, **{field: rules.plain(getattr(e, field, None)) for field, _ in rules.DEPLOYMENT_CSV_COLUMNS}} for e in exports],
+        return rules.by_name([{"pk": e.pk, **{field: rules.plain(getattr(e, field, None)) for field, _ in rules.DEPLOYMENT_CSV_COLUMNS}} for e in parsed(exports, DeploymentExport)],
                              "deployment_id")
 
     def register(self, credentials: Credentials, research_project_pk: int, classification_project_pk: int | None, deployment: Deployment,
@@ -221,7 +251,7 @@ class TrapperSdk(TrapperSite):
         trapper = client(credentials)
 
         async def login() -> None:
-            async with httpx.AsyncClient(base_url=trapper.base_url.rstrip("/") + "/", verify=trapper.verify_ssl) as http:
+            async with httpx.AsyncClient(base_url=(trapper.base_url or credentials[0]).rstrip("/") + "/", verify=trapper.verify_ssl) as http:
                 await uploader_class()(client=trapper)._login(http)
         asyncio.run(login())
 
@@ -268,7 +298,7 @@ class TrapperSdk(TrapperSite):
         """See TrapperSite.resources."""
         resources = client(credentials).resources.where(deployments=deployment_pk, page_size=LIST_PAGE_SIZE)
         return [{"pk": r.pk, "name": r.name, "date_recorded": r.date_recorded, "mime": r.mime, "date_recorded_correct": r.date_recorded_correct,
-                 "observation_type": list(r.observation_type), "species": list(r.species), "tags": list(r.tags)} for r in resources]
+                 "observation_type": list(r.observation_type), "species": list(r.species), "tags": list(r.tags)} for r in parsed(resources, Resource)]
 
     def media(self, credentials: Credentials, classification_project_pk: int, deployment_pk: int) -> list[dict]:
         """See TrapperSite.media: the url is the one TRAPPER serves the file from, with the access token it asks for in its query."""
