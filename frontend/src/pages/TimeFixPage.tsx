@@ -10,6 +10,8 @@ import { HELP_ICONS, HelpButton, HelpCard, HelpDrawer } from '../components/Dash
 import { SmallSpinner, btnOutline, btnPrimary, visitKey, visitLabel } from './ImportDeploymentPage'
 import type { ClosedVisit, StoredVisit, TimeFixTarget, TimeSegment, Timeline } from '../types'
 import { PAGE_CLASS } from '../components/PageBar'
+import { formatDay } from '../dateFormat'
+import ClockTimeInput, { NO_CLOCK, clockTime, type ClockParts } from '../components/ClockTimeInput'
 
 const labelClass = 'block text-sm font-semibold mb-1.5 text-zinc-700 dark:text-zinc-300'
 const inputClass = 'rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 px-3 py-2 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-60'
@@ -34,7 +36,7 @@ export function secondsBetween(from: string, to: string): number {
   return Math.round((ms(to) - ms(from)) / 1000)
 }
 
-const shown = (iso: string | null) => (iso ? iso.replace('T', ' ').slice(0, 19) : '—')
+const shown = (iso: string | null) => (iso ? `${formatDay(iso)}, ${iso.slice(11, 19)}` : '—')
 
 const SEGMENT_STATE: Record<TimeSegment['state'], [string, string]> = {
   ok: ['In its period', 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'],
@@ -55,7 +57,7 @@ function TimeChart({ timeline }: { timeline: Timeline }) {
   const n = Math.max(1, timeline.images.length - 1)
   const x = (i: number) => L + ((W - L - R) * i) / n
   const y = (t: number) => T + (H - T - B) * (1 - (t - lo) / span)
-  const day = (t: number) => new Date(t).toISOString().slice(0, 10)
+  const day = (t: number) => formatDay(new Date(t).toISOString())
   const ticks = [lo, lo + span / 2, hi]
   return (
     <figure className="overflow-x-auto">
@@ -108,7 +110,8 @@ export default function TimeFixPage({ initial, onBack, parent = 'Utilities' }: {
   const [sign, setSign] = useState<1 | -1>(1)
   const [parts, setParts] = useState({ d: '0', h: '0', m: '0', s: '0' })
   const [refImage, setRefImage] = useState('')
-  const [refTime, setRefTime] = useState('')
+  const [refClock, setRefClock] = useState<ClockParts>(NO_CLOCK)
+  const refTime = clockTime(refClock)
   const [reason, setReason] = useState('')
   const [confirm, setConfirm] = useState<null | { kind: 'remove'; names: string[] } | { kind: 'shift'; segment: TimeSegment }>(null)
 
@@ -163,7 +166,7 @@ export default function TimeFixPage({ initial, onBack, parent = 'Utilities' }: {
 
   function resetForm(t: Timeline | null) {
     setFirst(t?.images[0]?.name ?? ''); setLast(''); setReason(''); setParts({ d: '0', h: '0', m: '0', s: '0' }); setSign(1)
-    setRefImage(''); setRefTime(''); setConfirm(null)
+    setRefImage(''); setRefClock(NO_CLOCK); setConfirm(null)
   }
 
   async function check(given?: TimeFixTarget) {
@@ -403,17 +406,14 @@ export default function TimeFixPage({ initial, onBack, parent = 'Utilities' }: {
                     {names.map((n) => <option key={n} value={n}>{n} · {shown(timeOf[n])}</option>)}
                   </select>
                 </div>
-                <div>
-                  <label className={labelClass} htmlFor="tf-ref-time">Was really taken at (cameras&rsquo; clock)</label>
-                  <input id="tf-ref-time" type="datetime-local" step={1} className={`${inputClass} w-full`} value={refTime} onChange={(e) => setRefTime(e.target.value)} />
-                </div>
+                <ClockTimeInput label="Was really taken at (cameras’ clock)" value={refClock} onChange={setRefClock} inputClass={inputClass} hintClass={hintClass} />
                 <p className={`${hintClass} sm:col-span-2`}>For instance the image of the field team at the visit, whose real time you know.</p>
               </div>
             )}
             <input className={`${inputClass} w-full`} placeholder="Why (written down with the fix)" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Why the dates are shifted" />
             <div className="flex items-center gap-3 flex-wrap">
               <p className="text-sm mr-auto">
-                {offset ? <>Shift <strong>{runCount}</strong> image(s) by <strong className="tabular-nums">{offsetText(offset)}</strong>{first && timeOf[first] ? <> — {first} becomes {shown(new Date(Date.parse(`${timeOf[first]}Z`) + offset * 1000).toISOString().slice(0, 19))}</> : null}</> : <span className={hintClass}>Give the offset, or an image and its real time.</span>}
+                {offset ? <>Shift <strong>{runCount}</strong> image(s) by <strong className="tabular-nums">{offsetText(offset)}</strong>{first && timeOf[first] ? <> — {first} becomes {shown(new Date(Date.parse(`${timeOf[first]}Z`) + offset * 1000).toISOString().slice(0, 19))}</> : null}</> : <span className={hintClass}>{mode === 'reference' && offset === 0 ? 'That is the time the image already has: there is nothing to shift.' : 'Give the offset, or an image and its real time.'}</span>}
               </p>
               <button type="button" className={`${btnPrimary} flex items-center gap-2`} disabled={!offset || !first || busy} onClick={() => void applyShift()}>
                 {busy && <SmallSpinner />}Shift the dates

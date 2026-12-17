@@ -15,6 +15,8 @@ they are on your machine.
     postvalidation checks, preprocess the images (rename, resize, metadata), seal the deployment,
     import a collection, upload the deployment's images, or sync collections. For anything beyond
     a quick import into TRAPPER, use the [web app](user-manual-web.md).
+    Nor does it fix the dates of images whose camera clock was wrong: that is the web app's
+    [Check and fix dates and times](user-manual-web.md#check-and-fix-dates-and-times).
 
 ---
 
