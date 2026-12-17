@@ -115,6 +115,7 @@ class Segment(ExactAnswer):
         inside: How many are inside the deployment's period.
         state: ``ok``, ``partly`` or ``outside`` the period.
         suggestion: What is suggested for it; None when nothing is.
+        note: Why no shift is suggested for a segment out of its period; None otherwise.
     """
     first_index: int
     first: str
@@ -126,6 +127,7 @@ class Segment(ExactAnswer):
     inside: int
     state: Literal["ok", "partly", "outside"]
     suggestion: Suggestion | None
+    note: str | None
 
 
 class Correction(ExactAnswer):

@@ -1250,6 +1250,8 @@ export interface TimeSegment {
   last_time: string
   count: number
   inside: number
+  /** Why no shift is suggested for a segment out of its period (#316). */
+  note: string | null
   state: 'ok' | 'outside' | 'partly'
   suggestion: { offset_seconds: number; why: string } | null
 }

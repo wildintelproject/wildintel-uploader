@@ -8167,6 +8167,7 @@ export interface components {
          *         inside: How many are inside the deployment's period.
          *         state: ``ok``, ``partly`` or ``outside`` the period.
          *         suggestion: What is suggested for it; None when nothing is.
+         *         note: Why no shift is suggested for a segment out of its period; None otherwise.
          */
         Segment: {
             /** Count */
@@ -8185,6 +8186,8 @@ export interface components {
             last_index: number;
             /** Last Time */
             last_time: string;
+            /** Note */
+            note: string | null;
             /**
              * State
              * @enum {string}

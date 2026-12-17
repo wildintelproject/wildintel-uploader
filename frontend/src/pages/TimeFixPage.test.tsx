@@ -23,8 +23,8 @@ const BROKEN: Timeline = {
     { name: 'IMG_0001.JPG', time: '2026-06-02T10:00:00' }, { name: 'IMG_0002.JPG', time: '2020-01-01T00:00:00' }, { name: 'IMG_0003.JPG', time: null },
   ],
   segments: [
-    { first_index: 0, last_index: 0, first: 'IMG_0001.JPG', last: 'IMG_0001.JPG', first_time: '2026-06-02T10:00:00', last_time: '2026-06-02T10:00:00', count: 1, inside: 1, state: 'ok', suggestion: null },
-    { first_index: 1, last_index: 1, first: 'IMG_0002.JPG', last: 'IMG_0002.JPG', first_time: '2020-01-01T00:00:00', last_time: '2020-01-01T00:00:00', count: 1, inside: 0, state: 'outside', suggestion: { offset_seconds: OFFSET, why: 'so that it goes on' } },
+    { first_index: 0, last_index: 0, first: 'IMG_0001.JPG', last: 'IMG_0001.JPG', first_time: '2026-06-02T10:00:00', last_time: '2026-06-02T10:00:00', count: 1, inside: 1, state: 'ok', suggestion: null, note: null },
+    { first_index: 1, last_index: 1, first: 'IMG_0002.JPG', last: 'IMG_0002.JPG', first_time: '2020-01-01T00:00:00', last_time: '2020-01-01T00:00:00', count: 1, inside: 0, state: 'outside', suggestion: { offset_seconds: OFFSET, why: 'so that it goes on' }, note: null },
   ],
   undated: ['IMG_0003.JPG'], outside: 1, problems: ['1 image(s) have no date.'], ok: false, corrections: [],
 }
@@ -61,6 +61,14 @@ describe('TimeFixPage', () => {
 
     expect(mockedApi.timefixShift).toHaveBeenCalledWith(TARGET, 'IMG_0002.JPG', 'IMG_0002.JPG', OFFSET, expect.stringContaining('IMG_0002.JPG'))
     expect(await screen.findByText(/shifted \+2 d 1 h 1 s/)).toBeInTheDocument()
+  })
+
+  it('says why no shift is suggested for a segment (#316)', async () => {
+    const note = 'No shift is suggested: moving all of it would still leave 1 image(s) outside the period.'
+    mockedApi.timefixTimeline.mockResolvedValue({ ...BROKEN, segments: [BROKEN.segments[0], { ...BROKEN.segments[1], suggestion: null, note }] })
+    await openFolder()
+    expect(screen.getByText(note)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Move them into the period/ })).not.toBeInTheDocument()
   })
 
   it('works the offset out from an image whose real time is known', async () => {
