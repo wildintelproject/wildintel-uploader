@@ -180,7 +180,7 @@ describe('VisitsPage', () => {
     await pickWhere()
 
     expect(mockedApi.listLocalLocations).toHaveBeenCalledWith('TATR')
-    expect(screen.getByText(/TATR · TATR_0001, Ridge/)).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Start new revision R0002' })).toBeChecked()   // the camera is just installed: which visit this is, is asked
     expect(screen.getByText('Who went, and when?')).toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Actions' })).not.toBeInTheDocument()
     expect(screen.getByLabelText('Filter the trappers')).toBeInTheDocument()
@@ -356,7 +356,7 @@ describe('VisitsPage', () => {
   })
 
   it('warns that a revision cannot start while the one before is not finished, and offers to mark the locations still to be visited as not visited', async () => {
-    const first = toStored({ ...BLANK, session: 'R0001', when: '2026-06-10T09:00:00', site: 'TATR_0001', actions: ['Installation'] })
+    const first = toStored({ ...BLANK, session: 'R0001', when: '2026-06-10T09:00:00', site: 'TATR_0001', actions: ['Revision'] })
     mockedApi.listVisits.mockImplementation(async (_project, site) => ({ results: [first].filter((v) => !site || v.location_id === site) }))
     mockedApi.listLocalLocations.mockResolvedValue({ results: [location('TATR_0001', { name: 'Ridge' }), location('TATR_0002')] })
     mockedApi.markNotVisited.mockImplementation(async () => {
@@ -379,6 +379,35 @@ describe('VisitsPage', () => {
     expect(mockedApi.markNotVisited).not.toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Mark them as not visited' }))
     await userEvent.click(screen.getByRole('button', { name: 'Yes, mark them as not visited' }))
+
+    expect(mockedApi.markNotVisited).toHaveBeenCalledWith('TATR', 'R0001')
+    expect(await screen.findByLabelText('Filter the trappers')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says, with the two visits a location just installed can have, what is pending before the next revision (#361): it cannot start while the one before is not finished, and offers to mark the locations still to be visited as not visited', async () => {
+    const first = toStored({ ...BLANK, session: 'R0001', when: '2026-06-10T09:00:00', site: 'TATR_0001', actions: ['Installation'] })
+    mockedApi.listVisits.mockImplementation(async (_project, site) => ({ results: [first].filter((v) => !site || v.location_id === site) }))
+    mockedApi.listLocalLocations.mockResolvedValue({ results: [location('TATR_0001', { name: 'Ridge' }), location('TATR_0002')] })
+    mockedApi.markNotVisited.mockImplementation(async () => {
+      mockedApi.listVisits.mockImplementation(async (_project, site) => ({ results: [first, { ...first, location_id: 'TATR_0002', status: 'Not revised', actions: [] as StoredVisit['actions'] }].filter((v) => !site || v.location_id === site) }))
+      return { session: 'R0001', marked: ['TATR_0002'] }
+    })
+    await chooseByHand()
+    await pickWhere()
+
+    const warning = await screen.findByRole('alert')
+    expect(warning).toHaveTextContent('R0001 still has 1 pending location: TATR_0002. To start R0002, it will have to be marked as not visited.')
+    expect(screen.queryByLabelText('Filter the trappers')).not.toBeInTheDocument()   // the visit cannot go on: the next step stays locked
+    await userEvent.click(screen.getByRole('button', { name: 'Mark TATR_0002 as not visited & continue →' }))
+
+    // it is asked again, saying the revision will be consolidated: nothing is marked yet
+    expect(mockedApi.markNotVisited).not.toHaveBeenCalled()
+    expect(screen.getByRole('alert')).toHaveTextContent('the visit book of R0001 will be consolidated and it cannot be modified')
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(mockedApi.markNotVisited).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Mark TATR_0002 as not visited & continue →' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, mark it as not visited' }))
 
     expect(mockedApi.markNotVisited).toHaveBeenCalledWith('TATR', 'R0001')
     expect(await screen.findByLabelText('Filter the trappers')).toBeInTheDocument()
@@ -647,7 +676,7 @@ describe('VisitsPage', () => {
     await chooseByHand()
     await pickWhere()
 
-    expect(await screen.findByText(/Revision R0002\b/)).toBeInTheDocument()   // TATR_0001 has no visit in R0002, the latest: it is still planned there
+    expect(await screen.findByRole('radio', { name: 'Visit in revision R0002' })).toBeChecked()   // TATR_0001 has no visit in R0002, the latest: it is still planned there
   })
 
   it('keeps nothing and says why when the visit cannot be saved', async () => {
@@ -2090,14 +2119,13 @@ describe('By hand: do you see the camera?', () => {
     await start()
     await userEvent.click(await screen.findByRole('radio', { name: 'Yes, I see it' }))
     await userEvent.click(await screen.findByRole('radio', { name: 'OK' }))
-    const same = () => screen.queryByRole('checkbox', { name: /keep it in R0001/ })
+    const same = () => screen.queryByRole('radio', { name: /Stay in revision R0001/ })
     expect(same()).not.toBeChecked()   // the next revision is what is proposed
     await userEvent.click(screen.getByRole('radio', { name: 'Take it away, and archive the location' }))
 
     await userEvent.click(same()!)
 
     expect(same()).toBeChecked()
-    expect(document.body).toHaveTextContent('Revision R0001')
   })
 
   it('does not offer it when a later revision has a row for the location, even one not visited (#361)', async () => {
@@ -2109,7 +2137,7 @@ describe('By hand: do you see the camera?', () => {
     await start()
 
     expect(await screen.findByRole('radio', { name: 'Yes, I see it' })).toBeInTheDocument()
-    expect(screen.queryByRole('checkbox', { name: /keep it in/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio', { name: /Stay in revision/ })).not.toBeInTheDocument()
   })
 
   it('opens the form for that removal when the revision is not finished yet (#361)', async () => {
@@ -2118,9 +2146,11 @@ describe('By hand: do you see the camera?', () => {
     render(<VisitsPage onBack={vi.fn()} />)
     await userEvent.click(screen.getByRole('button', { name: /^by hand/i }))
     await pickWhere()
-    expect(await screen.findByRole('alert')).toHaveTextContent('R0001 is not finished')
+    expect(await screen.findByRole('alert')).toHaveTextContent('R0001 still has 1 pending location: TATR_0002')
+    expect(screen.getByRole('radio', { name: /Start new revision R0002/ })).toBeChecked()
+    expect(screen.getByRole('button', { name: /^Mark TATR_0002 as not visited/ })).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('checkbox', { name: /keep it in R0001/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /Stay in revision R0001/ }))
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     await pickWhen()

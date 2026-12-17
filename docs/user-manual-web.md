@@ -550,9 +550,10 @@ A visit is a form with these parts:
 
 Each field is marked *required* or *optional* according to the actions.
 
-To remove for good, in the same trip, a location whose last visit is its installation, choose it and tick **keep it in R…**, shown under the
-location. The form then offers only *Yes, I see it* and *Take it away, and archive the location*, and the visit is kept in the revision of the
-installation, even if other locations of it are still to be visited.
+When the location chosen has an installation as its last visit, and the project is at a later revision or about to start one, the form asks
+**What kind of visit is this?** *Start new revision R…* is the usual answer: if locations of the revision before are still pending, it says which and
+offers to mark them as not visited. *Stay in revision R…* is the definitive removal made in the same trip: the form then offers only *Yes, I see it*
+and *Take it away, and archive the location*, and the visit is kept in the revision of the installation, even with other locations still to be visited.
 
 The camera and the SD card are picked from those of the research project, and who went from the trappers of the settings; the form is refused if they are not. The rules above are checked by the server, whatever page sends the visit, and the form says why a camera or a card cannot be used as soon as it is chosen. A visit that is wrong can be **edited** from the dashboard, with the same rules checked — also on the visits after it that the change touches.
 

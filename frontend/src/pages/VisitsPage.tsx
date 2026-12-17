@@ -16,6 +16,7 @@ import type { ReactNode } from 'react'
 import TaskCard, { MENU_ICONS, PageHeader } from '../components/TaskCard'
 import ResearchProjectPicker from '../components/ResearchProjectPicker'
 import { useDefaultResearchProject } from '../components/DefaultResearchProject'
+import VisitKindChoice from '../components/VisitKindChoice'
 import ChoiceCards from '../components/ChoiceCards'
 import FileRowResults from '../components/FileRowResults'
 import Notice from '../components/Notice'
@@ -1115,6 +1116,8 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
       setMarking(false)
     }
   }
+  // A location whose installation can end in its own revision asks which visit this is, and says there what is pending (#361).
+  const kindAsked = Boolean(location && !editingWhere && installedIn)
   const whenDone = whereDone && whenConfirmed && !!visit.when
   const asked = askedOf(visit)
   // What the last visit to the location left in the camera: the card the one that is collected now was.
@@ -1269,7 +1272,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
           {!justAdded && (
           <>
           <WizardStep
-            n={2} title="Where was the visit?" status={whereDone ? 'done' : 'open'} canEdit onEdit={() => setEditingWhere(true)}
+            n={2} title="Where was the visit?" status={whereDone ? 'done' : 'open'} expanded={kindAsked && !confirming} canEdit onEdit={() => setEditingWhere(true)}
             description={defaultProject
               ? `Select the location of the visit within the research project ${defaultProject.acronym}.`
               : 'The research project and the location of the visit. They are kept in the collections folder — pick one that is already there, or add a new research project.'}
@@ -1279,12 +1282,12 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
             </>}
           >
             {!defaultProject && <ResearchProjectPicker value={project?.acronym ?? ''} onSelect={selectProject} />}
-            {revisionBlock && !confirmingMark && (
+            {revisionBlock && !kindAsked && !confirmingMark && (
               <Notice kind="warning" role="alert" className="mb-3" action={<button type="button" className={btnOutline} disabled={marking} onClick={() => setConfirmingMark(true)}>Mark them as not visited</button>}>
                 {revisionBlock.message} This visit cannot be made until it is. Do you want to mark as not visited the locations of {revisionBlock.previous} that still are not visited: {revisionBlock.missing.join(', ')}?
               </Notice>
             )}
-            {revisionBlock && confirmingMark && (
+            {revisionBlock && !kindAsked && confirmingMark && (
               <Notice kind="warning" role="alert" className="mb-3" action={(
                 <span className="flex gap-2">
                   <button type="button" className={btnOutline} disabled={marking} onClick={() => setConfirmingMark(false)}>Cancel</button>
@@ -1295,14 +1298,21 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
               </Notice>
             )}
             {project && <LocationPicker researchProjectId={project.acronym} trapperPk={project.trapper_pk} value={visit.site} onSelect={selectLocation} onCreateInSettings={onOpenSettings && (() => onOpenSettings('locations'))} />}
+            {kindAsked && !confirming && (
+              <VisitKindChoice
+                location={visit.site} installedIn={installedIn} next={currentSession ?? ''} starts={Boolean(nextOne?.starts)}
+                lastVisit={lastThere ? `${lastThere.session} on ${formatVisitWhen(lastThere as never)} (${actionsText(lastThere.actions)})` : ''}
+                value={same ? 'same' : past ? null : 'next'}
+                onChange={(kind) => {
+                  if ((kind === 'same') === Boolean(same) && !past) return
+                  setSameChoice(kind === 'same' ? sameKey : null); setPastChoice(null); setConfirmingMark(false)
+                  setSeeCamera(kind === 'same' ? 'yes' : null); setAfterRevision(kind === 'same' ? 'remove' : 'stay')
+                }}
+                pending={revisionBlock} confirming={confirmingMark} marking={marking} onConfirming={setConfirmingMark} onMark={() => void markNotVisited()}
+              />
+            )}
           </WizardStep>
 
-          {location && !editingWhere && !confirming && installedIn && (
-            <label className="mb-3 flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-1" checked={Boolean(same)} onChange={(e) => { setSameChoice(e.target.checked ? sameKey : null); setPastChoice(null); setSeeCamera(e.target.checked ? 'yes' : null); setAfterRevision(e.target.checked ? 'remove' : 'stay') }} />
-              <span><strong>{visit.site}</strong> was installed in {installedIn}. This visit removes it for good in the same trip: keep it in <strong>{installedIn}</strong>{same ? ' — the camera is then taken away and the location archived, and nothing else' : ''}.</span>
-            </label>
-          )}
           {whereDone && pastRevisions.length > 0 && !confirming && (
             <Notice kind="info" className="mb-3 !items-start">
               <label className="flex flex-wrap items-center gap-3">
