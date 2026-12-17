@@ -225,9 +225,9 @@ const EMPTY_VISIT: Visit = {
 }
 
 /** The fields of the Camera, the Site and the Grouping sections of the form, taken from a visit kept — not the notes. The day and the time, what was
- * done, who went and the card and its photos are of the visit being entered, and so is the capture method: activity detection until it is chosen (#310). */
+ * done, who went and the card and its photos are of the visit being entered, and so is the capture method: what was chosen in it is kept (#310). */
 export function visitFrom(previous: StoredVisit, now: Visit): Visit {
-  const details = { ...EMPTY_DEPLOYMENT_FIELDS }
+  const details = { ...EMPTY_DEPLOYMENT_FIELDS, capture_method: now.details.capture_method }
   for (const key of Object.keys(details) as (keyof DeploymentFields)[]) {
     const value = (previous as unknown as Record<string, unknown>)[key]
     if (value !== undefined && value !== null && !['deployment_id', 'location_id', 'location_name', 'coordinate_uncertainty', 'start_date', 'end_date', 'latitude', 'longitude', 'comments', 'capture_method'].includes(key)) {
@@ -556,7 +556,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   const [project, setProject] = useState<LocalResearchProject | undefined>(undefined)
   // The visits are of the default research project of the settings — it is not picked here, as in Import deployment.
   const { project: defaultProject } = useDefaultResearchProject(settingsOpen)
-  useEffect(() => { if (defaultProject && project?.acronym !== defaultProject.acronym) setProject(defaultProject) }, [defaultProject, project])
+  useEffect(() => { if (defaultProject && (project?.acronym !== defaultProject.acronym || project.sensor_method !== defaultProject.sensor_method)) setProject(defaultProject) }, [defaultProject, project])
   const [location, setLocation] = useState<LocalLocation | undefined>(undefined)
   // A planned visit is created from the book: it opens by hand, on its research project and its location.
   useEffect(() => {
@@ -788,7 +788,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
       .then(({ results }) => { if (!cancelled) setAllVisits(results) })
       .catch(() => {})
     return () => { cancelled = true }
-  }, [project])
+  }, [project?.acronym]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!project || !location) { setKept(null); return }
@@ -797,7 +797,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
       .then(({ results }) => { if (!cancelled) setKept(results) })
       .catch(() => { if (!cancelled) setKept(null) })
     return () => { cancelled = true }
-  }, [project, location])
+  }, [project?.acronym, location]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function selectProject(picked: LocalResearchProject | undefined) {
     setProject(picked); setLocation(undefined)

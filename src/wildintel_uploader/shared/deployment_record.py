@@ -154,3 +154,20 @@ def only_capture_method(sensor_method) -> str | None:
         ('timeLapse', None)
     """
     return {1: "activityDetection", 2: "timeLapse"}.get(sensor_method)
+
+
+def capture_method_of(stored: str | None, fixed: str | None) -> str:
+    """How a camera is triggered (#310): what is kept, else the only method of its research project, else activity detection.
+
+    Args:
+        stored: What is kept, if anything.
+        fixed: The only method the research project uses, or None when it uses both.
+
+    Returns:
+        ``activityDetection`` or ``timeLapse``.
+
+    Examples:
+        >>> capture_method_of(None, "timeLapse"), capture_method_of("timeLapse", None), capture_method_of(None, None)
+        ('timeLapse', 'timeLapse', 'activityDetection')
+    """
+    return stored or fixed or "activityDetection"

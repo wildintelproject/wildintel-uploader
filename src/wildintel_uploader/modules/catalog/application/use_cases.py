@@ -154,7 +154,7 @@ class CatalogUseCases(CatalogService):
         Raises:
             ProjectSensorMethodFixed: It has visits, and the method changes to one only.
         """
-        if wanted not in (project.sensor_method, 3) and self.visits.has_visits(project.acronym):
+        if rules.narrows_sensor_method(project.sensor_method, wanted) and self.visits.has_visits(project.acronym):
             raise ProjectSensorMethodFixed(project.acronym)
 
     def delete_project(self, acronym: str) -> None:

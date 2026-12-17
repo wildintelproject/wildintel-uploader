@@ -28,6 +28,12 @@ describe('a new visit of a location (#310)', () => {
     expect(now.details.camera_height).toBe(1)
     expect(now.details.capture_method).toBeNull()
   })
+
+  it('keeps the one chosen in the visit being entered', () => {
+    const previous = { capture_method: 'activityDetection' } as unknown as StoredVisit
+    const now = visitFrom(previous, { details: { ...EMPTY_DEPLOYMENT_FIELDS, capture_method: 'timeLapse' } } as never)
+    expect(now.details.capture_method).toBe('timeLapse')
+  })
 })
 
 describe('a visit that leaves no camera', () => {

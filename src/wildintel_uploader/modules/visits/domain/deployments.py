@@ -22,6 +22,7 @@ from wildintel_uploader.modules.visits.domain import rules as visit_rules
 from wildintel_uploader.modules.visits.domain.models import VisitLocked, VisitMissing, VisitRefused
 from wildintel_uploader.modules.visits.domain.rules import closes_collection
 from wildintel_uploader.modules.visits.domain.shapes import ClosedVisit, Location, UnknownVisit, Visit
+from wildintel_uploader.shared.deployment_record import capture_method_of
 
 
 # The details of a visit that are Camtrap DP's: the field of the visit, how Camtrap DP names it, and what kind of value it is.
@@ -83,13 +84,15 @@ def _camera_stays(v: Visit) -> bool:
 
 
 
-def with_capture_method(visit: Visit, fixed: str | None) -> Visit:
+def with_capture_method(visit: Visit, fixed: str | None, saving: bool = False) -> Visit:
     """A visit with how the camera it leaves is triggered (#310): what the visit says, else the one its research project uses, else activity detection —
-    one of a project that uses both. A visit that leaves no camera says nothing of it.
+    one of a project that uses both. One being saved takes the only method of a project that has one, whatever it says. A visit that leaves no camera says
+    nothing of it.
 
     Args:
         visit: The visit.
         fixed: The only method its research project uses, or None when it uses both.
+        saving: Whether the visit is being saved.
 
     Returns:
         The visit, a copy when it changes.
@@ -97,10 +100,14 @@ def with_capture_method(visit: Visit, fixed: str | None) -> Visit:
     Examples:
         >>> with_capture_method({"actions": ["Installation"]}, "timeLapse")["capture_method"]
         'timeLapse'
+        >>> said = {"actions": ["Installation"], "capture_method": "activityDetection"}
+        >>> with_capture_method(said, "timeLapse")["capture_method"], with_capture_method(said, "timeLapse", saving=True)["capture_method"]
+        ('activityDetection', 'timeLapse')
         >>> "capture_method" in with_capture_method({"actions": ["Desinstallation"]}, None)
         False
     """
-    method = (visit.get("capture_method") or fixed or "activityDetection") if _camera_stays(visit) else None
+    stored = None if saving and fixed else visit.get("capture_method")
+    method = capture_method_of(stored, fixed) if _camera_stays(visit) else None
     return visit if method == visit.get("capture_method") else cast(Visit, {**visit, "capture_method": method})
 
 

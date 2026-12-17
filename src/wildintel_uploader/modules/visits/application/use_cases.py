@@ -164,9 +164,7 @@ class VisitsUseCases(VisitsService):
             Them.
         """
         fixed = self._catalog.capture_method(project)
-        if new and fixed:
-            visits = [{**v, "capture_method": fixed} for v in visits]
-        return [visit_deployments.with_capture_method(v, fixed) for v in visits]
+        return [visit_deployments.with_capture_method(v, fixed, saving=new) for v in visits]
 
     def _refresh_states(self, project: str) -> None:
         """Writes the state of the visits again: a visit that left a camera is collected once a later one took its card, and one just added has its own.

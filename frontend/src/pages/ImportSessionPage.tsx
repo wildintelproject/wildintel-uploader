@@ -169,7 +169,12 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   // As Import deployment does, Import deployments has the default research project of the settings, which is not picked here.
   const { project: defaultProject, defaultAcronym } = useDefaultResearchProject(settingsOpen)
   const fixedProject = Boolean(onSingleVisit) && Boolean(defaultProject)
-  useEffect(() => { if (fixedProject && defaultProject && project?.acronym !== defaultProject.acronym) { setProject(defaultProject); setDrafts({}) } }, [fixedProject, defaultProject]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!fixedProject || !defaultProject) return
+    // Read again with another sensor method, the same project is taken as it is now, and what was entered stays (#310).
+    if (project?.acronym !== defaultProject.acronym) { setProject(defaultProject); setDrafts({}) }
+    else if (project.sensor_method !== defaultProject.sensor_method) setProject(defaultProject)
+  }, [fixedProject, defaultProject]) // eslint-disable-line react-hooks/exhaustive-deps
   const [localLocations, setLocalLocations] = useState<LocalLocation[]>([])
   // The visits of the project that closed a deployment with none yet: the ones the session is of are picked in the origin, and each folder is linked to one.
   const [closedVisits, setClosedVisits] = useState<ClosedVisit[] | null>(null)

@@ -20,7 +20,7 @@ from wildintel_uploader.modules.deployments.domain.seal import SEAL_FILE
 from wildintel_uploader.modules.deployments.domain.shapes import Inspection, RepairableCollection, RepairableDeployment, RepairEvent, RepairStep, StepStatus
 from wildintel_uploader.modules.preprocessing.domain import models as pre
 from wildintel_uploader.modules.reports.domain.ports import ReportsService
-from wildintel_uploader.shared.deployment_record import only_capture_method
+from wildintel_uploader.shared.deployment_record import capture_method_of, only_capture_method
 from wildintel_uploader.shared.errors import StorageError
 
 logger = logging.getLogger(__name__)
@@ -289,9 +289,10 @@ class Repairing:
                                          {c.camera_id for c in cameras.values() if c.camera_id}, old_deployment,
                                          pre.localize(start, zone, ignore_dst=ignore_dst).isoformat(), pre.localize(end, zone, ignore_dst=ignore_dst).isoformat())
         # one saved before the capture method was kept takes its research project's; activity detection when it uses both (#310)
-        kept = next((p for p in catalog.projects(include_deleted=True) if p.acronym.lower() == project.lower()), None)
-        if kept and not record.get("capture_method"):
-            record["capture_method"] = only_capture_method(kept.sensor_method) or "activityDetection"
+        if not record.get("capture_method"):
+            kept = next((p for p in catalog.projects(include_deleted=True) if p.acronym.lower() == project.lower()), None)
+            if kept:
+                record["capture_method"] = capture_method_of(None, only_capture_method(kept.sensor_method))
         try:
             deployment = folder.as_deployment(record)
         except ValueError as exc:
