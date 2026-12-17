@@ -7,6 +7,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Fixed
+- **The type check of the CI passes again** (#366): the lists of the TRAPPER SDK may give a row it did not read, which is now said as an error instead of failing on it.
+
 ## Releases
 
 ### [0.2.0](https://github.com/wildintelproject/wildintel-uploader/releases/tag/v0.2.0) - 2026-12-17
