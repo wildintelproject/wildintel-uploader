@@ -27,7 +27,7 @@ const ROLES: { value: TrapperRoleName; label: string }[] = [
 const ZONES: string[] = typeof Intl !== 'undefined' && 'supportedValuesOf' in Intl ? (Intl as unknown as { supportedValuesOf: (k: string) => string[] }).supportedValuesOf('timeZone') : ['UTC']
 
 interface Outcome { added: string[]; skipped: string[]; problems: string[] }
-interface Result { warnings: string[]; project: Outcome; trappers: Outcome; roles: Outcome; sites: Outcome; cameras: Outcome; cards: Outcome; made: boolean; dataDir?: string }
+interface Result { code: string; warnings: string[]; project: Outcome; trappers: Outcome; roles: Outcome; sites: Outcome; cameras: Outcome; cards: Outcome; made: boolean; dataDir?: string }
 
 const ADDED = 'rounded-full border border-zinc-200 dark:border-zinc-700 px-3 py-1 font-mono text-xs text-zinc-500 dark:text-zinc-400'
 const CARD = 'rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50/60 dark:bg-zinc-800/30 p-5'
@@ -57,6 +57,7 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
   const [trapperUrl, setTrapperUrl] = useState('')
   const [trapperError, setTrapperError] = useState<string | null>(null)
   const asked = useRef(0)   // the last request made to TRAPPER: the answer of an older one is not listened to
+  const [serverUnknown, setServerUnknown] = useState(false)   // the settings were closed, and which TRAPPER server they have is not known yet
   const settingsRead = useRef(0)   // the same for the settings, read again each time they are closed
   const copied = useRef<number | null>(null)   // the TRAPPER project already copied into what is entered by hand
   const [dataDir, setDataDir] = useState('')   // starts as the one Camtrap Flow has now
@@ -100,9 +101,12 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
   /** The settings can be changed with the setup open: what was taken from one TRAPPER server is not of another. */
   const settingsChanged = useRef<() => void>(() => {})
   settingsChanged.current = () => {
+    if (step === 9) return   // the setup is done: there is nothing left to protect, and what it says it did stays
     const mine = ++settingsRead.current
+    setServerUnknown(true)
     api.getSettings().then((s) => {
       if (mine !== settingsRead.current) return
+      setServerUnknown(false)
       const url = s.TRAPPER?.base_url ?? ''
       if (url === trapperUrl) return
       setTrapperUrl(url)
@@ -110,7 +114,7 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
       setTrapperList(null); setPicked(null); dropTrapperSites(); copied.current = null
       setTrapperError(source === 'trapper' ? 'The TRAPPER server changed in the settings: refresh and choose the research project again.' : null)
       if (source === 'trapper' && picked) setStep((n) => (n < 9 ? 1 : n))
-    }).catch(() => {})
+    }).catch(() => {})   // it stays unknown: nothing of TRAPPER is kept until it is read
   }
   useEffect(() => {
     const changed = () => settingsChanged.current()
@@ -204,7 +208,7 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
   /** Keeps everything that was entered, a kind after the other, saying what each did: what is kept already is left as it is. The research project comes first — the rest hangs from it. */
   async function apply() {
     setApplying(true)
-    const r: Result = { warnings: [], project: none(), trappers: none(), roles: none(), sites: none(), cameras: none(), cards: none(), made: false }
+    const r: Result = { code, warnings: [], project: none(), trappers: none(), roles: none(), sites: none(), cameras: none(), cards: none(), made: false }
     if (dataDir.trim() && dataDir.trim() !== currentDir) {
       try { await api.setDataDir(dataDir); r.dataDir = dataDir.trim() } catch (e) {
         r.project.problems.push(message(e, 'The data folder could not be changed.'))
@@ -270,7 +274,7 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
   }
 
   const lines: [string, ReactNode][] = result ? [
-    ['Research project', result.project.added.length ? `${code} created` : result.project.skipped.length ? `${code} was kept already — left as it is` : '—'],
+    ['Research project', result.project.added.length ? `${result.code} created` : result.project.skipped.length ? `${result.code} was kept already — left as it is` : '—'],
     ...(result.dataDir ? [['Data folder', result.dataDir] as [string, ReactNode]] : []),
     ['Trappers added', result.trappers.added.join(', ') || '—'],
     ...(result.trappers.skipped.length ? [['Trappers kept already — left as they are', result.trappers.skipped.join(', ')] as [string, ReactNode]] : []),
@@ -281,7 +285,7 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
     ...(result.cameras.skipped.length ? [['Cameras kept already — left as they are', result.cameras.skipped.join(', ')] as [string, ReactNode]] : []),
     ['SD cards added', result.cards.added.join(', ') || '—'],
     ...(result.cards.skipped.length ? [['SD cards kept already — left as they are', result.cards.skipped.join(', ')] as [string, ReactNode]] : []),
-    ...(result.made ? [['Default research project', code] as [string, ReactNode]] : []),
+    ...(result.made ? [['Default research project', result.code] as [string, ReactNode]] : []),
   ] : []
   const problems = result ? [...result.warnings, ...result.project.problems, ...result.trappers.problems, ...result.roles.problems, ...result.sites.problems, ...result.cameras.problems, ...result.cards.problems] : []
 
@@ -493,11 +497,17 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
                   <p className="text-base leading-relaxed">Do you want to create <strong>{code}</strong> in <span className="font-mono">{chosenDir}</span>?</p>
                 </div>
               </div>
+              {linked && serverUnknown && (
+                <div className="flex flex-wrap items-center gap-3">
+                  <p role="alert" className="text-sm text-red-600 dark:text-red-400">The settings could not be read, so it is not known that the TRAPPER server is still the same.</p>
+                  <button type="button" className={btnOutline} onClick={() => settingsChanged.current()}>Try again</button>
+                </div>
+              )}
               <div className="flex items-center justify-between gap-3">
                 <button type="button" className={`${btnOutline} flex items-center gap-2 !h-14 !px-6 text-lg`} disabled={applying} onClick={() => setStep(optional ? 7 : folderStep ? 2 : 1)}>
                   <Glyph className="h-5 w-5"><path d="M19 12H5M11 6l-6 6 6 6" /></Glyph>Back
                 </button>
-                <button type="button" className={`${btnPrimary} flex items-center gap-2 !h-14 !px-6 text-lg`} disabled={applying} aria-busy={applying} onClick={() => void apply()}>
+                <button type="button" className={`${btnPrimary} flex items-center gap-2 !h-14 !px-6 text-lg`} disabled={applying || (linked && serverUnknown)} aria-busy={applying} onClick={() => void apply()}>
                   {applying
                     ? <span aria-hidden="true" className="h-5 w-5 rounded-full border-2 border-white/40 border-t-white animate-spin motion-reduce:animate-none" />
                     : <Glyph className="h-5 w-5"><path d="M5 3h11l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M8 3v5h7V3M7 21v-7h10v7" /></Glyph>}
@@ -515,7 +525,7 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
             {result.project.problems.length === 0 ? (
               <div role="status" className="rounded-xl border border-emerald-300 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 px-6 py-4 text-emerald-900 dark:text-emerald-100">
                 <p className="text-lg font-semibold">{problems.length === 0 ? 'The initial setup is done' : 'The initial setup is done, with some problems'}</p>
-                <p className="text-sm text-emerald-800/90 dark:text-emerald-200/80"><strong className="font-mono">{code}</strong> is set up. Anything else is added or changed in Settings › Entities.</p>
+                <p className="text-sm text-emerald-800/90 dark:text-emerald-200/80"><strong className="font-mono">{result.code}</strong> is set up. Anything else is added or changed in Settings › Entities.</p>
               </div>
             ) : (
               <div role="alert" className="rounded-xl border border-red-300 dark:border-red-900 bg-red-50 dark:bg-red-950/40 px-6 py-4 text-red-900 dark:text-red-100">
