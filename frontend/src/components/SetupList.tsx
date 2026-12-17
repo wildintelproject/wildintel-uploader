@@ -48,7 +48,7 @@ function TrapperLocations({ url, load, entered, onImport }: {
   const key = (l: Location) => String(l.pk)
   const placed = (l: Location) => l.latitude != null && l.longitude != null
   // said before importing: a location linked to TRAPPER cannot be changed afterwards
-  const zone = (l: Location) => (l.timezone && isValidTimezone(l.timezone) ? l.timezone : 'UTC (TRAPPER has none)')
+  const zone = (l: Location) => (l.timezone && isValidTimezone(l.timezone) ? l.timezone : l.timezone ? 'UTC (TRAPPER’s is not known)' : 'UTC (TRAPPER has none)')
   const where = (l: Location) => (placed(l) ? `${l.latitude}, ${l.longitude}` : 'No coordinates in TRAPPER: add it by hand')
 
   return (

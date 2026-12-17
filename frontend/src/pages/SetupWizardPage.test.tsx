@@ -118,7 +118,7 @@ describe('SetupWizardPage', () => {
     let answer: (found: unknown) => void = () => {}
     mocked.getSettings.mockResolvedValue({ TRAPPER: { base_url: 'https://a.example' } } as never)
     mocked.trapperResearchProjects.mockResolvedValueOnce({ results: [{ pk: 7, name: 'Tatra mountains', acronym: 'TATR' }] } as never)
-      .mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }) as never)
+      .mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }) as never).mockRejectedValueOnce(new Error('Down.'))
     render(<SetupWizardPage onBack={vi.fn()} />)
     await userEvent.click(screen.getByRole('button', { name: 'Import from TRAPPER' }))
     await userEvent.click(await screen.findByRole('combobox', { name: 'Research project in TRAPPER' }))
@@ -129,6 +129,10 @@ describe('SetupWizardPage', () => {
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
     await act(async () => answer({ results: [{ pk: 7, name: 'Tatra mountains', acronym: 'TATR' }] }))
     expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))   // one that fails confirms nothing
+    expect(await screen.findByRole('alert')).toHaveTextContent('Down.')
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
 
     mocked.getSettings.mockResolvedValue({ TRAPPER: { base_url: 'https://b.example' } } as never)
     await act(async () => { window.dispatchEvent(new Event(DEFAULT_PROJECT_CHANGED)) })

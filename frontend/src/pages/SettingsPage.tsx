@@ -1831,7 +1831,7 @@ function LocationsTab({ project, onDetail, used, openItem }: { project: LocalRes
       <SearchBox label="Search by id, name or time zone" value={search} onChange={setSearch} />
       {trapper && (
         <TrapperPanel<Location>
-          noun="location" onClose={() => setTrapper(false)} keyOf={(l) => String(l.pk)} labelOf={(l) => `${l.location_id}${l.name ? ` — ${l.name}` : ''}${l.timezone && isValidTimezone(l.timezone) ? '' : ' (saved as UTC: TRAPPER has no time zone)'}`}
+          noun="location" onClose={() => setTrapper(false)} keyOf={(l) => String(l.pk)} labelOf={(l) => `${l.location_id}${l.name ? ` — ${l.name}` : ''}${l.timezone && isValidTimezone(l.timezone) ? '' : ` (saved as UTC: TRAPPER ${l.timezone ? 'has one that is not known' : 'has no time zone'})`}`}
           load={async () => {
             if (project.trapper_pk == null) throw new Error(`${project.acronym} was not taken from TRAPPER, so there are no locations of it to import. Add the research project from TRAPPER first.`)
             return (await api.trapperLocations(NO_CREDENTIALS, project.trapper_pk)).results

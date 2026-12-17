@@ -57,6 +57,7 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
   const [trapperUrl, setTrapperUrl] = useState('')
   const [trapperError, setTrapperError] = useState<string | null>(null)
   const asked = useRef(0)   // the last request made to TRAPPER: the answer of an older one is not listened to
+  const settingsRead = useRef(0)   // the same for the settings, read again each time they are closed
   const copied = useRef<number | null>(null)   // the TRAPPER project already copied into what is entered by hand
   const [dataDir, setDataDir] = useState('')   // starts as the one Camtrap Flow has now
   const [currentDir, setCurrentDir] = useState('')
@@ -99,7 +100,9 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
   /** The settings can be changed with the setup open: what was taken from one TRAPPER server is not of another. */
   const settingsChanged = useRef<() => void>(() => {})
   settingsChanged.current = () => {
+    const mine = ++settingsRead.current
     api.getSettings().then((s) => {
+      if (mine !== settingsRead.current) return
       const url = s.TRAPPER?.base_url ?? ''
       if (url === trapperUrl) return
       setTrapperUrl(url)
@@ -163,8 +166,8 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
   }
   const draft = { ...EMPTY_RESEARCH_PROJECT, name, acronym: code }
   const errors = validateResearchProject(draft)
-  const refreshing = linked && !trapperList && !trapperError   // what is picked may not be there any more: nothing goes on until it is known
-  const projectOk = !errors.name && !errors.acronym && !refreshing
+  const unconfirmed = linked && !trapperList   // asked again, what is picked may not be there any more: nothing goes on until TRAPPER says it is
+  const projectOk = !errors.name && !errors.acronym && !unconfirmed
   const folderStep = !(projectCount && projectCount > 0)   // the data folder is common to every research project: it is asked for with the first one, and not again
   const num = (n: number) => (folderStep ? n : n - 1)   // the number a step shows
   const range = `${num(3)}–${num(7)}`
