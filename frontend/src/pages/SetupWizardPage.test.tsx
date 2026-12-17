@@ -141,6 +141,26 @@ describe('SetupWizardPage', () => {
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
   })
 
+  it('lets go of the old TRAPPER server too after a project that could not be kept (#306)', async () => {
+    mocked.getSettings.mockResolvedValue({ TRAPPER: { base_url: 'https://a.example' }, DATA: { dir: '/data' } } as never)
+    mocked.trapperResearchProjects.mockResolvedValue({ results: [{ pk: 7, name: 'Tatra mountains', acronym: 'TATR' }] } as never)
+    mocked.saveResearchProject.mockRejectedValueOnce(new Error('No disk.'))
+    render(<SetupWizardPage onBack={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Import from TRAPPER' }))
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Research project in TRAPPER' }))
+    await userEvent.click(screen.getByRole('option', { name: /TATR/ }))
+    await next()
+    await userEvent.click(await screen.findByRole('button', { name: /^Finish setup/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Create it' }))
+    await screen.findByText('The research project could not be kept')
+
+    mocked.getSettings.mockResolvedValue({ TRAPPER: { base_url: 'https://b.example' }, DATA: { dir: '/data' } } as never)
+    await act(async () => { window.dispatchEvent(new Event(DEFAULT_PROJECT_CHANGED)) })
+    expect(await screen.findByRole('alert')).toHaveTextContent('The TRAPPER server changed')
+    expect(screen.getByLabelText('Acronym *')).toHaveValue('')
+    expect(screen.queryByRole('button', { name: 'Back to the review' })).not.toBeInTheDocument()
+  })
+
   it('enters the trappers by hand or from a dropped CSV file, and lists them in a table', async () => {
     render(<SetupWizardPage onBack={vi.fn()} />)
     await project()
@@ -289,7 +309,7 @@ describe('SetupWizardPage', () => {
 
     expect(await screen.findByText('The initial setup is done, with some problems')).toBeInTheDocument()
     expect(mocked.saveResearchProject).not.toHaveBeenCalled()
-    expect(screen.getByRole('table', { name: 'Summary' })).toHaveTextContent('DONA was kept already — left as it is')
+    expect(screen.getByRole('table', { name: 'Summary' })).toHaveTextContent('dona was kept already — left as it is')   // as it is kept
     expect(screen.getByRole('list', { name: 'Problems' })).toHaveTextContent('DONA_01: The location DONA_01 is kept already.')
   })
 

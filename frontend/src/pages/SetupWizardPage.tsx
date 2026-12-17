@@ -57,7 +57,7 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
   const [trapperUrl, setTrapperUrl] = useState('')
   const [trapperError, setTrapperError] = useState<string | null>(null)
   const asked = useRef(0)   // the last request made to TRAPPER: the answer of an older one is not listened to
-  const [serverUnknown, setServerUnknown] = useState(false)   // the settings were closed, and which TRAPPER server they have is not known yet
+  const [serverRead, setServerRead] = useState<'known' | 'reading' | 'failed'>('known')   // whether it is known which TRAPPER server the settings have, since they were closed
   const settingsRead = useRef(0)   // the same for the settings, read again each time they are closed
   const copied = useRef<number | null>(null)   // the TRAPPER project already copied into what is entered by hand
   const [dataDir, setDataDir] = useState('')   // starts as the one Camtrap Flow has now
@@ -101,20 +101,21 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
   /** The settings can be changed with the setup open: what was taken from one TRAPPER server is not of another. */
   const settingsChanged = useRef<() => void>(() => {})
   settingsChanged.current = () => {
-    if (step === 9) return   // the setup is done: there is nothing left to protect, and what it says it did stays
+    // a setup that is done has nothing left to protect, and what it says it did stays; one that failed can still be made
+    if (step === 9 && result?.project.problems.length === 0) return
     const mine = ++settingsRead.current
-    setServerUnknown(true)
+    setServerRead('reading')
     api.getSettings().then((s) => {
       if (mine !== settingsRead.current) return
-      setServerUnknown(false)
+      setServerRead('known')
       const url = s.TRAPPER?.base_url ?? ''
       if (url === trapperUrl) return
       setTrapperUrl(url)
       asked.current += 1
       setTrapperList(null); setPicked(null); dropTrapperSites(); copied.current = null
       setTrapperError(source === 'trapper' ? 'The TRAPPER server changed in the settings: refresh and choose the research project again.' : null)
-      if (source === 'trapper' && picked) setStep((n) => (n < 9 ? 1 : n))
-    }).catch(() => {})   // it stays unknown: nothing of TRAPPER is kept until it is read
+      if (source === 'trapper' && picked) { setResult(null); setStep(1) }
+    }).catch(() => { if (mine === settingsRead.current) setServerRead('failed') })   // nothing of TRAPPER is kept until it is read
   }
   useEffect(() => {
     const changed = () => settingsChanged.current()
@@ -223,6 +224,7 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
       const here = results.find((p) => lower(p.acronym) === lower(code))
       if (here) {
         project = here.acronym
+        r.code = project   // said as it is kept
         r.project.skipped.push(code)
         if (trapperPk !== null && here.trapper_pk !== trapperPk) {
           linkedSites = false
@@ -497,7 +499,7 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
                   <p className="text-base leading-relaxed">Do you want to create <strong>{code}</strong> in <span className="font-mono">{chosenDir}</span>?</p>
                 </div>
               </div>
-              {linked && serverUnknown && (
+              {linked && serverRead === 'failed' && (
                 <div className="flex flex-wrap items-center gap-3">
                   <p role="alert" className="text-sm text-red-600 dark:text-red-400">The settings could not be read, so it is not known that the TRAPPER server is still the same.</p>
                   <button type="button" className={btnOutline} onClick={() => settingsChanged.current()}>Try again</button>
@@ -507,7 +509,7 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
                 <button type="button" className={`${btnOutline} flex items-center gap-2 !h-14 !px-6 text-lg`} disabled={applying} onClick={() => setStep(optional ? 7 : folderStep ? 2 : 1)}>
                   <Glyph className="h-5 w-5"><path d="M19 12H5M11 6l-6 6 6 6" /></Glyph>Back
                 </button>
-                <button type="button" className={`${btnPrimary} flex items-center gap-2 !h-14 !px-6 text-lg`} disabled={applying || (linked && serverUnknown)} aria-busy={applying} onClick={() => void apply()}>
+                <button type="button" className={`${btnPrimary} flex items-center gap-2 !h-14 !px-6 text-lg`} disabled={applying || (linked && serverRead !== 'known')} aria-busy={applying} onClick={() => void apply()}>
                   {applying
                     ? <span aria-hidden="true" className="h-5 w-5 rounded-full border-2 border-white/40 border-t-white animate-spin motion-reduce:animate-none" />
                     : <Glyph className="h-5 w-5"><path d="M5 3h11l4 4v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z" /><path d="M8 3v5h7V3M7 21v-7h10v7" /></Glyph>}

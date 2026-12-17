@@ -88,10 +88,10 @@ export function readItems<T extends object>(
         const chosen = f.options?.find((o) => [o.value, o.label].some((x) => x?.toLowerCase() === value.toLowerCase()))
         item[f.key] = chosen ? chosen.value : (blank as Record<string, unknown>)[f.key] ?? null
         if (f.strict && !chosen && (value || j === 0)) {   // another one is never put in its place
-          if (value) problems.push(`Row ${number}: ${f.label.toLowerCase()} “${value}” is none of ${f.options?.map((o) => o.value).join(', ')}; left out.`)
+          if (value) problems.push(`Row ${number}: ${f.label.toLowerCase()} “${value}” is none of ${f.options?.map((o) => o.label ?? o.value).join(', ')}; left out.`)
           else problems.push(`Row ${number}: no ${f.label.toLowerCase()}, so it is not a ${noun}; left out.`)
           wrongName = true
-        } else if (value && !chosen) problems.push(`Row ${number}: ${f.label.toLowerCase()} “${value}” is none of ${f.options?.map((o) => o.value).join(', ')}; left as ${String(item[f.key])}.`)
+        } else if (value && !chosen) problems.push(`Row ${number}: ${f.label.toLowerCase()} “${value}” is none of ${f.options?.map((o) => o.label ?? o.value).join(', ')}; left as ${String(item[f.key])}.`)
       }
       if (j === 0 && f.strict && value && f.validate?.(value)) {   // what names the item has to be right: nothing is made of a row without it
         problems.push(`Row ${number}: ${f.label.toLowerCase()} “${value}” — ${String(f.validate(value)).replace(/\.$/, '').toLowerCase()}; left out.`)
