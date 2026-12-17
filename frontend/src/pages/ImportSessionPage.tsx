@@ -880,12 +880,23 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
     setChecking(false)
   }
 
-  /** Back from fixing a deployment's dates: it is checked again, and what was prepared of it — from the files as they were — is not to be saved. */
-  function backFromFixing(name: string) {
+  /** Back from fixing dates: the folder fixed may be any of them, so nothing prepared — from the files as they were — is to be saved, and the images and the deployments are checked again. */
+  async function backFromFixing() {
     setFixingDates(null)
-    setPrepared(({ [name]: _stale, ...others }) => others)
+    setPrepared({})
     setReviewing(false)
-    void handleCheck()
+    setChecking(true); setChecks({})
+    // the order of the shots, among other things, depends on the dates; each result replaces its own, so that no deployment leaves the list meanwhile
+    for (const d of Object.keys(validations).length ? candidates : []) {
+      try {
+        const result = await api.validateImages(d.path, runnableImageChecks, projectId, null, setCheckProgress)
+        setValidations((v) => ({ ...v, [d.name]: { result } }))
+      } catch (e) {
+        setValidations((v) => ({ ...v, [d.name]: { error: e instanceof Error ? e.message : 'Could not validate the images.' } }))
+      }
+    }
+    setCheckProgress(null)
+    await handleCheck()
   }
 
   const mustPass = [...requiredDeploymentChecks]
@@ -1051,7 +1062,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   return (
     <>
     {fixed && (
-      <TimeFixPage initial={{ folder: fixed.path, researchProjectId: projectId, visit: visitOf(fixed.name)?.visit }} onBack={() => backFromFixing(fixed.name)}
+      <TimeFixPage initial={{ folder: fixed.path, researchProjectId: projectId, visit: visitOf(fixed.name)?.visit }} onBack={() => void backFromFixing()}
                    onOpenSettings={onOpenSettings} settingsOpen={settingsOpen} parent={title} />
     )}
     <div className={fixed ? 'hidden' : PAGE_CLASS}>

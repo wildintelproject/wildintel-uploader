@@ -650,7 +650,13 @@ describe('ImportSessionPage', () => {
       out_of_range: folder === '/s/DONA_01' ? [{ path: 'IMG_0001.jpg', date: '2020-01-01T00:00:00', rule: 'first', expected: 'x' }] : [],
     }))
     mockedApi.timefixTimeline.mockResolvedValue({ folder: '/s/DONA_01', period: null, tolerance_hours: 1, images: [], segments: [], undated: [], outside: 0, problems: [], ok: true, corrections: [] })
-    await toDetails()
+    await toChecksSubstep()
+    await userEvent.click(screen.getByRole('button', { name: 'Run checks' }))   // the checks of the images, run again after fixing
+    await waitFor(() => expect(mockedApi.validateImages).toHaveBeenCalledTimes(2))
+    await userEvent.click(await screen.findByRole('button', { name: /^Continue (with|to the dates)/ })) // images → dates
+    await assignLocations()
+    await toDetailsSubstep()
+    await screen.findAllByText(/R0003-DONA_01/)
     await next() // details → checks
     await userEvent.click(screen.getByRole('button', { name: 'Run checks' }))
     await userEvent.type(await screen.findByLabelText('Why it is right: Image dates fit the deployment of R0003-DONA_01'), 'Looked at')
@@ -663,11 +669,13 @@ describe('ImportSessionPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Fix the dates and times of R0003-DONA_01' }))
     await screen.findByRole('heading', { name: 'Check and fix dates and times' })
     mockedApi.validateDeployment.mockResolvedValue({ checked_count: 7, out_of_range: [], deployment_id: { ok: true, message: 'fine' }, sd_card: { ok: true, message: 'fine' } })
+    const imagesChecked = mockedApi.validateImages.mock.calls.length
     await userEvent.click(screen.getAllByRole('button', { name: 'Back' })[0]) // fixing → checks
     await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled())
     await next() // checks → prepare
 
-    expect(await screen.findByRole('button', { name: 'Prepare the 1 left' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Prepare 2 deployments' })).toBeInTheDocument()   // the folder fixed may have been another one
+    expect(mockedApi.validateImages.mock.calls.length).toBe(imagesChecked + 2)
     expect(screen.queryByRole('button', { name: /^Save \d+ deployments? to my collection$/ })).not.toBeInTheDocument()
   })
 
