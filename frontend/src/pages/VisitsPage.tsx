@@ -664,7 +664,9 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   const latestNumber = numbers.length ? numbers[numbers.length - 1] : 0
   const siteHas = (n: number) => (allVisits ?? []).some((w) => w.location_id.toLowerCase() === siteName && revisionNumber(w.session) === n)
   const pastRevisions = siteName ? numbers.filter((n) => n < latestNumber && !siteHas(n)).map((n) => `R${String(n).padStart(4, '0')}`) : []
-  const past = pastChoice && pastChoice.site === siteName && pastRevisions.includes(pastChoice.session) ? pastChoice.session : ''
+  // A location id is unique only within its research project.
+  const sameKey = `${project?.acronym}|${siteName}`
+  const past = pastChoice && pastChoice.site === sameKey && pastRevisions.includes(pastChoice.session) ? pastChoice.session : ''
   const currentSession = nextOne?.session ?? (kept ? sessionOf(kept.length) : undefined)
   // A location installed and removed for good in the same trip has both visits in that revision (#361): said here, as the next one is what is proposed.
   const [sameChoice, setSameChoice] = useState<string | null>(null)
@@ -674,8 +676,6 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   // A later revision with any row for the location — a visit that could not be made too — closes it: the removal would come before that row.
   const movedOn = (allVisits ?? []).some((w) => w.location_id.toLowerCase() === siteName && (revisionNumber(w.session) ?? 0) > (revisionNumber(lastThere?.session ?? '') ?? 0))
   const installedIn = !movedOn && lastThere?.actions.includes('Installation') && !lastThere.actions.includes('Archive') && lastThere.session !== currentSession ? lastThere.session : ''
-  // A location id is unique only within its research project.
-  const sameKey = `${project?.acronym}|${siteName}`
   const same = !past && sameChoice === sameKey ? installedIn : ''
   const nextSession = past || same || currentSession
   const cardOptions = { cards: allSdCards, session: visit.session || nextSession }
@@ -1102,16 +1102,19 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
   const [marking, setMarking] = useState(false)
   // Marking the locations as not visited finishes the revision before: it is asked again before it is done.
   const [confirmingMark, setConfirmingMark] = useState(false)
+  const [markError, setMarkError] = useState<string | null>(null)
+  // What was being confirmed, or failed, was asked at another location.
+  useEffect(() => { setConfirmingMark(false); setMarkError(null) }, [sameKey])
   // The locations of the revision before that were not visited are marked as such — the visits that could not be made — and the revision is finished.
   async function markNotVisited() {
     if (!project || !revisionBlock) return
     setMarking(true)
     try {
-      setConfirmingMark(false)
+      setConfirmingMark(false); setMarkError(null)
       await api.markNotVisited(project.acronym, revisionBlock.previous)
       setAllVisits((await api.listVisits(project.acronym)).results)
     } catch (e) {
-      setSaveError(e instanceof Error ? e.message : 'The locations could not be marked as not visited.')
+      setMarkError(e instanceof Error ? e.message : 'The locations could not be marked as not visited.')
     } finally {
       setMarking(false)
     }
@@ -1282,6 +1285,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
             </>}
           >
             {!defaultProject && <ResearchProjectPicker value={project?.acronym ?? ''} onSelect={selectProject} />}
+            {markError && !kindAsked && <Notice kind="error" role="alert" className="mb-3">{markError}</Notice>}
             {revisionBlock && !kindAsked && !confirmingMark && (
               <Notice kind="warning" role="alert" className="mb-3" action={<button type="button" className={btnOutline} disabled={marking} onClick={() => setConfirmingMark(true)}>Mark them as not visited</button>}>
                 {revisionBlock.message} This visit cannot be made until it is. Do you want to mark as not visited the locations of {revisionBlock.previous} that still are not visited: {revisionBlock.missing.join(', ')}?
@@ -1308,7 +1312,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
                   setSameChoice(kind === 'same' ? sameKey : null); setPastChoice(null); setConfirmingMark(false)
                   setSeeCamera(kind === 'same' ? 'yes' : null); setAfterRevision(kind === 'same' ? 'remove' : 'stay')
                 }}
-                pending={revisionBlock} confirming={confirmingMark} marking={marking} onConfirming={setConfirmingMark} onMark={() => void markNotVisited()}
+                pending={revisionBlock} error={markError} confirming={confirmingMark} marking={marking} onConfirming={setConfirmingMark} onMark={() => void markNotVisited()}
               />
             )}
           </WizardStep>
@@ -1317,7 +1321,7 @@ export default function VisitsPage({ onBack, onMainMenu, onOpenSettings, setting
             <Notice kind="info" className="mb-3 !items-start">
               <label className="flex flex-wrap items-center gap-3">
                 <span><strong>{visit.site}</strong> has no visit in {pastRevisions.join(', ')}. Revision of this visit:</span>
-                <select aria-label="Revision of this visit" className="rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-3 py-1.5" value={past} onChange={(e) => { setPastChoice(e.target.value ? { site: siteName, session: e.target.value } : null); setSameChoice(null) }}>
+                <select aria-label="Revision of this visit" className="rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-3 py-1.5" value={past} onChange={(e) => { setPastChoice(e.target.value ? { site: sameKey, session: e.target.value } : null); setSameChoice(null) }}>
                   <option value="">{currentSession}</option>
                   {pastRevisions.map((r) => <option key={r} value={r}>{r} (past)</option>)}
                 </select>

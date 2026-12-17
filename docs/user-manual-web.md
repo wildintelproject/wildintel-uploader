@@ -551,7 +551,8 @@ A visit is a form with these parts:
 Each field is marked *required* or *optional* according to the actions.
 
 When the location chosen has an installation as its last visit, and the project is at a later revision or about to start one, the form asks
-**What kind of visit is this?** *Start new revision R…* is the usual answer: if locations of the revision before are still pending, it says which and
+**What kind of visit is this?** The first answer is the usual one. It reads *Visit in revision R…* when the revision has already been started by visits to other locations, and *Start new
+revision R…* when this visit starts it: then, if locations of the revision before are still to be visited, it says which and
 offers to mark them as not visited. *Stay in revision R…* is the definitive removal made in the same trip: the form then offers only *Yes, I see it*
 and *Take it away, and archive the location*, and the visit is kept in the revision of the installation, even with other locations still to be visited.
 

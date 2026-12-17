@@ -2153,6 +2153,7 @@ describe('By hand: do you see the camera?', () => {
     await userEvent.click(screen.getByRole('radio', { name: /Stay in revision R0001/ }))
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: /Stay in revision R0001/ })).toHaveFocus()   // the step stays showing: the focus is not taken from it
     await pickWhen()
     // only the definitive removal can be kept in that revision: nothing else is offered
     expect(await screen.findByRole('radio', { name: 'Yes, I see it' })).toBeChecked()
