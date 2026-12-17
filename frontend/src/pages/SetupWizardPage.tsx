@@ -56,6 +56,7 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
   const [picked, setPicked] = useState<ResearchProject | null>(null)
   const [trapperUrl, setTrapperUrl] = useState('')
   const [trapperError, setTrapperError] = useState<string | null>(null)
+  const asked = useRef(0)   // the last request made to TRAPPER: the answer of an older one is not listened to
   const copied = useRef<number | null>(null)   // the TRAPPER project already copied into what is entered by hand
   const [dataDir, setDataDir] = useState('')   // starts as the one Camtrap Flow has now
   const [currentDir, setCurrentDir] = useState('')
@@ -78,8 +79,10 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
   /** Asks TRAPPER, with the account of the settings, for the research projects it has. */
   async function askTrapper() {
     setTrapperList(null); setTrapperError(null)
+    const mine = ++asked.current
     try {
       const { results } = await api.trapperResearchProjects(NO_CREDENTIALS)
+      if (mine !== asked.current) return
       setTrapperList(results)
       // what was picked is as TRAPPER has it now; if it is no longer there, it is let go with its locations
       if (picked) {
@@ -88,9 +91,29 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
         if (!now) dropTrapperSites()
       }
     } catch (e) {
+      if (mine !== asked.current) return
       setTrapperError(`${message(e, 'Could not reach TRAPPER.')} Check the TRAPPER account in the settings (⚙️) and try again.`)
     }
   }
+
+  /** The settings can be changed with the setup open: what was taken from one TRAPPER server is not of another. */
+  const settingsChanged = useRef<() => void>(() => {})
+  settingsChanged.current = () => {
+    api.getSettings().then((s) => {
+      const url = s.TRAPPER?.base_url ?? ''
+      if (url === trapperUrl) return
+      setTrapperUrl(url)
+      asked.current += 1
+      setTrapperList(null); setPicked(null); dropTrapperSites(); copied.current = null
+      setTrapperError(source === 'trapper' ? 'The TRAPPER server changed in the settings: refresh and choose the research project again.' : null)
+      if (source === 'trapper' && picked) setStep((n) => (n < 9 ? 1 : n))
+    }).catch(() => {})
+  }
+  useEffect(() => {
+    const changed = () => settingsChanged.current()
+    window.addEventListener(DEFAULT_PROJECT_CHANGED, changed)
+    return () => window.removeEventListener(DEFAULT_PROJECT_CHANGED, changed)
+  }, [])
 
   function takeFromTrapper(pk: string) {
     const found = trapperList?.find((p) => String(p.pk) === pk)
@@ -140,7 +163,8 @@ export default function SetupWizardPage({ onBack, onMainMenu, onRegisterVisit }:
   }
   const draft = { ...EMPTY_RESEARCH_PROJECT, name, acronym: code }
   const errors = validateResearchProject(draft)
-  const projectOk = !errors.name && !errors.acronym
+  const refreshing = linked && !trapperList && !trapperError   // what is picked may not be there any more: nothing goes on until it is known
+  const projectOk = !errors.name && !errors.acronym && !refreshing
   const folderStep = !(projectCount && projectCount > 0)   // the data folder is common to every research project: it is asked for with the first one, and not again
   const num = (n: number) => (folderStep ? n : n - 1)   // the number a step shows
   const range = `${num(3)}–${num(7)}`

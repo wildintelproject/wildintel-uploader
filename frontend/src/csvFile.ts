@@ -48,7 +48,7 @@ export function download(name: string, text: string): void {
 const squash = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
 
 /** What reading a CSV text as the items of a list gave. */
-export interface ItemsRead<T> { items: T[]; problems: string[] }
+export interface ItemsRead<T> { items: T[]; problems: string[]; rows: number[] }   // rows: the row of the file each item is of
 
 /** The items of a CSV text: the columns are found by the key or the label of a field (whatever the case, the spaces or the underscores).
  * A blank is none (null), a day must be YYYY-MM-DD, a row that lacks a `strict` field, or has it wrong, is left out and said, a yes/no is read as yes (yes, true, 1) or none, a value a field finds wrong is left blank and said, and a row without the first field — the one that names the item — is left out and said. */
@@ -56,7 +56,7 @@ export function readItems<T extends object>(
   text: string, fields: { key: keyof T & string; label: string; kind?: string; strict?: boolean; options?: { value: string }[]; validate?: (value: string) => string | null }[], blank: T, noun: string,
 ): ItemsRead<T> {
   const [header, ...rows] = parseCsv(text)
-  if (!header) return { items: [], problems: ['The file is empty.'] }
+  if (!header) return { items: [], problems: ['The file is empty.'], rows: [] }
   const columns = fields.map((f) => header.findIndex((h) => [squash(f.key), squash(f.label)].includes(squash(h))))
   if (columns[0] < 0) {
     const names = [...new Set([fields[0].key, fields[0].label])].map((n) => `“${n}”`).join(' or ')
@@ -65,9 +65,10 @@ export function readItems<T extends object>(
     return { items: [], problems: [
       `The file has no column for the ${fields[0].label.toLowerCase()}: it needs one called ${names}. Its columns are: ${header.join(', ')}.`,
       ...(visits ? [`It looks like a file of visits, not a list of ${noun}s: load it in Register the visits, which creates what is missing.`] : []),
-    ] }
+    ], rows: [] }
   }
   const items: T[] = []
+  const lines: number[] = []   // the row of the file each item is of
   const problems: string[] = []
   rows.forEach((row, i) => {
     const item: Record<string, unknown> = { ...(blank as Record<string, unknown>) }
@@ -78,9 +79,13 @@ export function readItems<T extends object>(
       if (f.kind === 'bool') item[f.key] = /^(yes|true|1|y|si|sí)$/i.test(value) ? 'yes' : null
       if (f.kind === 'select') {
         // A blank is what a new item starts with; another value has to be one of the options (whatever its case).
-        const chosen = f.options?.find((o) => o.value === value.toLowerCase())
+        const chosen = f.options?.find((o) => o.value.toLowerCase() === value.toLowerCase())
         item[f.key] = chosen ? chosen.value : (blank as Record<string, unknown>)[f.key] ?? null
-        if (value && !chosen) problems.push(`Row ${i + 2}: ${f.label.toLowerCase()} “${value}” is none of ${f.options?.map((o) => o.value).join(', ')}; left as ${String(item[f.key])}.`)
+        if (f.strict && !chosen && (value || j === 0)) {   // another one is never put in its place
+          if (value) problems.push(`Row ${i + 2}: ${f.label.toLowerCase()} “${value}” is none of ${f.options?.map((o) => o.value).join(', ')}; left out.`)
+          else problems.push(`Row ${i + 2}: no ${f.label.toLowerCase()}, so it is not a ${noun}; left out.`)
+          wrongName = true
+        } else if (value && !chosen) problems.push(`Row ${i + 2}: ${f.label.toLowerCase()} “${value}” is none of ${f.options?.map((o) => o.value).join(', ')}; left as ${String(item[f.key])}.`)
       }
       if (j === 0 && f.strict && value && f.validate?.(value)) {   // what names the item has to be right: nothing is made of a row without it
         problems.push(`Row ${i + 2}: ${f.label.toLowerCase()} “${value}” — ${String(f.validate(value)).replace(/\.$/, '').toLowerCase()}; left out.`)
@@ -102,9 +107,9 @@ export function readItems<T extends object>(
     if (wrongName) return
     if (!item[fields[0].key]) problems.push(`Row ${i + 2}: no ${fields[0].label.toLowerCase()}, so it is not a ${noun}; left out.`)
     else if (lacking) problems.push(`Row ${i + 2}: no ${lacking.label.toLowerCase()}, so it is not a ${noun}; left out.`)
-    else items.push(item as T)
+    else { items.push(item as T); lines.push(i + 2) }
   })
-  return { items, problems }
+  return { items, problems, rows: lines }
 }
 
 /** The items as CSV text — a column per field, headed by its key. */

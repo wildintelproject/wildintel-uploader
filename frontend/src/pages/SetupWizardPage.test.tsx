@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../api'
+import { DEFAULT_PROJECT_CHANGED } from '../components/DefaultResearchProject'
 import SetupWizardPage from './SetupWizardPage'
 
 vi.mock('../api', () => ({ api: { getSettings: vi.fn(), listResearchProjects: vi.fn(), saveResearchProject: vi.fn(), setupTrappers: vi.fn(), setupRoles: vi.fn(), saveLocalLocation: vi.fn(), setupFieldItems: vi.fn(), setDefaultResearchProject: vi.fn(), setDataDir: vi.fn(), browseFolder: vi.fn(), trapperResearchProjects: vi.fn(), trapperLocations: vi.fn(), listLocalLocations: vi.fn() } }))
@@ -97,6 +98,7 @@ describe('SetupWizardPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'From TRAPPER' }))
     expect(mocked.trapperLocations).toHaveBeenCalledWith(expect.anything(), 7)
     expect(await screen.findByRole('checkbox', { name: /T_03/ })).toBeDisabled()   // it has no coordinates
+    expect(screen.getByText('UTC (TRAPPER has none)')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('checkbox', { name: /T_01/ }))
     await userEvent.click(screen.getByRole('checkbox', { name: /T_02/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Import selected' }))
@@ -110,6 +112,29 @@ describe('SetupWizardPage', () => {
     expect(screen.getByText('Locations kept already — left as they are')).toBeInTheDocument()
     expect(mocked.saveLocalLocation).toHaveBeenCalledTimes(1)
     expect(mocked.saveLocalLocation).toHaveBeenCalledWith('TATR', expect.objectContaining({ location_id: 'T_02', trapper_pk: 2, timezone: 'Europe/Warsaw' }))
+  })
+
+  it('waits for a refresh of TRAPPER, and lets go of what was taken when its server changes (#306)', async () => {
+    let answer: (found: unknown) => void = () => {}
+    mocked.getSettings.mockResolvedValue({ TRAPPER: { base_url: 'https://a.example' } } as never)
+    mocked.trapperResearchProjects.mockResolvedValueOnce({ results: [{ pk: 7, name: 'Tatra mountains', acronym: 'TATR' }] } as never)
+      .mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }) as never)
+    render(<SetupWizardPage onBack={vi.fn()} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Import from TRAPPER' }))
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Research project in TRAPPER' }))
+    await userEvent.click(screen.getByRole('option', { name: /TATR/ }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled())
+
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
+    await act(async () => answer({ results: [{ pk: 7, name: 'Tatra mountains', acronym: 'TATR' }] }))
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeEnabled()
+
+    mocked.getSettings.mockResolvedValue({ TRAPPER: { base_url: 'https://b.example' } } as never)
+    await act(async () => { window.dispatchEvent(new Event(DEFAULT_PROJECT_CHANGED)) })
+    expect(await screen.findByRole('alert')).toHaveTextContent('The TRAPPER server changed')
+    expect(screen.getByLabelText('Acronym *')).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled()
   })
 
   it('enters the trappers by hand or from a dropped CSV file, and lists them in a table', async () => {

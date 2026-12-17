@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'r
 import { flushSync } from 'react-dom'
 import { download, readItems, toCsv } from '../csvFile'
 import type { Location } from '../types'
+import { isValidTimezone } from '../deploymentValidation'
 import PickTable, { LabelFrame, PickedTick } from './PickTable'
 import { btnOutline, btnPrimary, hintClass, inputClass, labelClass } from '../pages/ImportDeploymentPage'
 import { TAB, TABS, TAB_OFF, TAB_ON } from './tabStyles'
@@ -46,6 +47,8 @@ function TrapperLocations({ url, load, entered, onImport }: {
   const left = (items ?? []).filter((l) => !entered(l.location_id))
   const key = (l: Location) => String(l.pk)
   const placed = (l: Location) => l.latitude != null && l.longitude != null
+  // said before importing: a location linked to TRAPPER cannot be changed afterwards
+  const zone = (l: Location) => (l.timezone && isValidTimezone(l.timezone) ? l.timezone : 'UTC (TRAPPER has none)')
   const where = (l: Location) => (placed(l) ? `${l.latitude}, ${l.longitude}` : 'No coordinates in TRAPPER: add it by hand')
 
   return (
@@ -65,13 +68,13 @@ function TrapperLocations({ url, load, entered, onImport }: {
               { label: 'Location id', className: 'px-4 py-3 font-mono text-sm', cell: (l) => l.location_id, sort: (l) => l.location_id },
               { label: 'Name', cell: (l) => l.name || '—', sort: (l) => l.name ?? '' },
               { label: 'Coordinates', className: 'px-4 py-3 font-mono text-xs', cell: where },
-              { label: 'Timezone', cell: (l) => l.timezone || '—' },
+              { label: 'Timezone', cell: zone },
             ]}
             searchText={(l) => `${l.location_id} ${l.name ?? ''}`}
             renderLabel={(l, on, press) => (
               <LabelFrame picked={on} name={`the location ${l.location_id}`} onPress={press}>
                 <span className="flex items-start justify-between gap-2"><span className="font-mono text-sm font-semibold">{l.location_id}</span>{on && <PickedTick />}</span>
-                <span className="mt-1 block text-xs text-zinc-500 dark:text-zinc-400">{l.name ? `${l.name} · ` : ''}{where(l)}</span>
+                <span className="mt-1 block text-xs text-zinc-500 dark:text-zinc-400">{l.name ? `${l.name} · ` : ''}{where(l)} · {zone(l)}</span>
               </LabelFrame>)}
             names={{ table: 'TRAPPER locations', search: 'Search the TRAPPER locations', items: 'locations', pick: (l) => `the location ${l.location_id}`, pickPlaceholder: 'Type to pick a location…' }}
             optionLabel={(l) => `${l.location_id}${l.name ? ` · ${l.name}` : ''}`} searchPlaceholder="Search by id or name…"
@@ -107,6 +110,8 @@ export default function SetupList({ noun, fields, columns = 2, heading, onAdd, r
   const [report, setReport] = useState<string[]>([])
   const [tab, setTab] = useState<'manual' | 'trapper' | 'csv'>('manual')
   const file = useRef<HTMLInputElement>(null)
+  const gone = useRef(false)   // the step was left: a file still being read enters nothing
+  useEffect(() => { gone.current = false; return () => { gone.current = true } }, [])
   const ready = fields.every((f) => !f.required || values[f.name].trim() !== '')
 
   // the newest onAdd: the rows of a file are entered one after another, and each has to see the ones before it
@@ -119,7 +124,13 @@ export default function SetupList({ noun, fields, columns = 2, heading, onAdd, r
   /** The rows of a CSV file are entered one by one, as the form enters them: the columns are found by the name or the label of the fields; what is wrong is said and left out. */
   async function readCsv(chosen: File) {
     setError(null); setReport([])
-    const { items, problems } = readItems<Record<string, string | null>>(await chosen.text(), fields.map((f) => ({ key: f.name, label: f.label, strict: f.required, kind: f.type === 'select' ? 'select' : f.type === 'check' ? 'bool' : undefined, options: f.options })), empty(), noun)
+    let text: string
+    try { text = await chosen.text() } catch {
+      if (!gone.current) setError(`${chosen.name} could not be read: choose or drop it again.`)
+      return
+    }
+    if (gone.current) return
+    const { items, problems, rows: at } = readItems<Record<string, string | null>>(text, fields.map((f) => ({ key: f.name, label: f.label, strict: f.required || f.type === 'select', kind: f.type === 'select' ? 'select' : f.type === 'check' ? 'bool' : undefined, options: f.options })), empty(), noun)
     const lines = [...problems]
     let entered = 0
     for (const [i, item] of items.entries()) {
@@ -127,7 +138,7 @@ export default function SetupList({ noun, fields, columns = 2, heading, onAdd, r
         flushSync(() => { enter(Object.fromEntries(fields.map((f) => [f.name, item[f.name] ?? f.initial ?? ''])) as Record<string, string>) })
         entered += 1
       } catch (err) {
-        lines.push(`Row ${i + 2}: ${said(err)}`)
+        lines.push(`Row ${at[i]}: ${said(err)}`)
       }
     }
     setReport([`${entered} ${noun}${entered === 1 ? '' : 's'} entered from ${chosen.name}.`, ...lines])

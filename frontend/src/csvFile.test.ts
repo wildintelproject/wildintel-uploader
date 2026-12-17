@@ -77,3 +77,23 @@ describe('a file of visits loaded as a list', () => {
     expect(problems[1]).toContain('It looks like a file of visits')
   })
 })
+
+describe('readItems, choices of a list that names an item (#306)', () => {
+  const fields = [
+    { key: 'trapper' as const, label: 'Trapper', kind: 'select', strict: true, options: [{ value: 'Ana Pérez' }, { value: 'Luis Gómez' }] },
+    { key: 'role' as const, label: 'Role', kind: 'select', strict: true, options: [{ value: 'contributor' }, { value: 'principalInvestigator' }] },
+  ]
+  const blank = { trapper: 'Ana Pérez', role: 'contributor' }
+
+  it('matches them whatever their case, never puts another in their place, and keeps the row of the file', () => {
+    const read = readItems('trapper,role\nluis gómez,principalInvestigator\nEva,contributor\n,contributor\nAna Pérez,boss\nAna Pérez,\n', fields, blank, 'role')
+
+    expect(read.items).toEqual([{ trapper: 'Luis Gómez', role: 'principalInvestigator' }, { trapper: 'Ana Pérez', role: 'contributor' }])
+    expect(read.rows).toEqual([2, 6])
+    expect(read.problems).toHaveLength(3)
+    expect(read.problems[0]).toMatch(/^Row 3: trapper “Eva” is none of .*; left out\.$/)
+    expect(read.problems[1]).toBe('Row 4: no trapper, so it is not a role; left out.')
+    expect(read.problems[2]).toMatch(/^Row 5: role “boss” .*; left out\.$/)
+  })
+})
+

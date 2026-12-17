@@ -9,6 +9,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 - **The initial setup offers to import the research project from TRAPPER** (#306), besides creating a new one, and then its locations.
+- **The steps of the initial setup are redesigned** (#306): each record is entered by hand or from a CSV file, chosen or dropped, and what was added is listed in a table.
 - **A failed Must pass check of a deployment can be accepted with a reason** (#303): for that deployment only, the check staying Must pass for the rest. The reason and what had failed are added to the comments of the deployment.
 - **`wucli dump-source`** writes the app's source code — what hangs from `src/wildintel_uploader` — to a text file, or, with `--split`, to files of at most 500 KB (`--max-kb`).
 - **A visit can be added to a past revision, from a file or by hand** (#309): one of a location that has nothing in that revision — closed, or with revisions after it. The
