@@ -413,7 +413,7 @@ export default function TimeFixPage({ initial, onBack, parent = 'Utilities' }: {
             <input className={`${inputClass} w-full`} placeholder="Why (written down with the fix)" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Why the dates are shifted" />
             <div className="flex items-center gap-3 flex-wrap">
               <p className="text-sm mr-auto">
-                {offset ? <>Shift <strong>{runCount}</strong> image(s) by <strong className="tabular-nums">{offsetText(offset)}</strong>{first && timeOf[first] ? <> — {first} becomes {shown(new Date(Date.parse(`${timeOf[first]}Z`) + offset * 1000).toISOString().slice(0, 19))}</> : null}</> : <span className={hintClass}>Give the offset, or an image and its real time.</span>}
+                {offset ? <>Shift <strong>{runCount}</strong> image(s) by <strong className="tabular-nums">{offsetText(offset)}</strong>{first && timeOf[first] ? <> — {first} becomes {shown(new Date(Date.parse(`${timeOf[first]}Z`) + offset * 1000).toISOString().slice(0, 19))}</> : null}</> : <span className={hintClass}>{mode === 'reference' && offset === 0 ? 'That is the time the image already has: there is nothing to shift.' : 'Give the offset, or an image and its real time.'}</span>}
               </p>
               <button type="button" className={`${btnPrimary} flex items-center gap-2`} disabled={!offset || !first || busy} onClick={() => void applyShift()}>
                 {busy && <SmallSpinner />}Shift the dates

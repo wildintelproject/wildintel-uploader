@@ -83,6 +83,26 @@ describe('TimeFixPage', () => {
     expect(screen.getByText('+1 h')).toBeInTheDocument()
   })
 
+  it('writes the dates with the month by name and a 24-hour time (#315)', async () => {
+    await openFolder()
+    await userEvent.click(screen.getByRole('radio', { name: 'From an image whose real time I know' }))
+
+    expect(screen.getAllByRole('option', { name: 'IMG_0001.JPG · 2 Jun 2026, 10:00:00' }).length).toBeGreaterThan(0)
+  })
+
+  it('says there is nothing to shift when the real time is the one the image has', async () => {
+    await openFolder()
+    await userEvent.click(screen.getByRole('radio', { name: 'From an image whose real time I know' }))
+    await userEvent.selectOptions(screen.getByLabelText('Image'), 'IMG_0002.JPG')
+    await userEvent.type(screen.getByLabelText('Day'), '1')
+    await userEvent.selectOptions(screen.getByLabelText('Month'), 'Jan')
+    await userEvent.type(screen.getByLabelText('Year'), '2020')
+    await userEvent.type(screen.getByLabelText('Time'), '00:00:00')
+
+    expect(screen.getByText('That is the time the image already has: there is nothing to shift.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Shift the dates' })).toBeDisabled()
+  })
+
   it('removes the images with no date after asking', async () => {
     await openFolder()
     await userEvent.click(screen.getAllByRole('button', { name: 'Remove these images' })[1])
