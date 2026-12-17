@@ -2612,8 +2612,9 @@ opens the default version: <code>latest</code> once there's a release, else <cod
 <li>Move the notes under <strong>Upcoming release</strong> in <code>CHANGELOG.md</code> to a new
    <code>### [X.Y.Z](…compare/vA.B.C...vX.Y.Z) - YYYY-MM-DD</code> section, and bump <code>version</code> in
    <code>pyproject.toml</code>.</li>
-<li>Tag it — on <code>development</code>, the only branch for now; on <code>main</code> once there is one:
-   <code>git tag vX.Y.Z &amp;&amp; git push origin vX.Y.Z</code>.</li>
+<li>Merge that into <code>development</code>, then open a pull request from <code>development</code> to <code>main</code> and merge it with a merge commit: <code>main</code> is what has
+   been released, and <code>development</code>, the default branch, what comes next.</li>
+<li>Tag <code>main</code>: <code>git fetch &amp;&amp; git tag vX.Y.Z origin/main &amp;&amp; git push origin vX.Y.Z</code>.</li>
 <li><code>release.yml</code> builds everything and creates the release, its notes taken from that
    <code>CHANGELOG.md</code> section; <code>docs.yml</code> publishes the docs as <code>X.Y.Z</code>, aliased <code>latest</code> — the new
    default version.</li>
