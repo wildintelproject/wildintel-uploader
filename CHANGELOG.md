@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+## Releases
+
+### [0.2.0](https://github.com/wildintelproject/wildintel-uploader/releases/tag/v0.2.0) - 2026-12-17
+
 ### Added
 - **The capture method of a camera** — activity detection or time-lapse — is kept in the visit and in the deployment (#310). A research project that uses one
   gives it to them, and it is not asked; with both, it is chosen in each, activity detection unless said. A file of visits can give it in `capture_method`.
@@ -102,8 +106,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   a member of its own (`field`) instead of a `detail` that was shown as JSON; a request that does not match its schema says which fields
   (`errors`); what fails unforeseen is a 500 that says to look at the log; the error at the end of a stream carries its problem; and a
   401 of TRAPPER in the middle of an upload keeps its kind.
-
-## Releases
 
 ### [0.1.0](https://github.com/wildintelproject/wildintel-uploader/releases/tag/v0.1.0) - 2026-12-01
 
