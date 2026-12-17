@@ -679,6 +679,34 @@ describe('ImportSessionPage', () => {
     expect(screen.queryByRole('button', { name: /^Save \d+ deployments? to my collection$/ })).not.toBeInTheDocument()
   })
 
+  it('checks, after fixing dates, a folder whose images could not be checked before (#308)', async () => {
+    let down = true
+    mockedApi.validateImages.mockImplementation(async (path) => {
+      if (down && path === '/s/DONA_02') throw new Error('Could not read them.')
+      return { checked_count: 10, corrupted: [] }
+    })
+    mockedApi.validateDeployment.mockImplementation(async (folder: string) => ({
+      checked_count: 10, deployment_id: { ok: true, message: 'fine' }, sd_card: { ok: true, message: 'fine' },
+      out_of_range: folder === '/s/DONA_01' ? [{ path: 'IMG_0001.jpg', date: '2020-01-01T00:00:00', rule: 'first', expected: 'x' }] : [],
+    }))
+    mockedApi.timefixTimeline.mockResolvedValue({ folder: '/s/DONA_01', period: null, tolerance_hours: 1, images: [], segments: [], undated: [], outside: 0, problems: [], ok: true, corrections: [] })
+    await toChecksSubstep()
+    await userEvent.click(screen.getByRole('button', { name: 'Run checks' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue with 1 folder' }))
+    await assignLocations()
+    await toDetailsSubstep()
+    await screen.findAllByText(/R0003-DONA_01/)
+    await next() // details → checks
+    await userEvent.click(screen.getByRole('button', { name: 'Run checks' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Fix the dates and times of R0003-DONA_01' }))
+    await screen.findByRole('heading', { name: 'Check and fix dates and times' })
+    down = false
+    mockedApi.validateDeployment.mockClear()
+    await userEvent.click(screen.getAllByRole('button', { name: 'Back' })[0])
+
+    await waitFor(() => expect(mockedApi.validateDeployment.mock.calls.map((c) => c[0])).toEqual(['/s/DONA_01', '/s/DONA_02']))
+  })
+
   it('accepts a failed Must pass check for one deployment only, and keeps the reason in its comments (#303)', async () => {
     mockedApi.validateDeployment.mockImplementation(async (folder: string) => ({
       checked_count: 10, deployment_id: { ok: true, message: 'fine' }, sd_card: { ok: true, message: 'fine' },

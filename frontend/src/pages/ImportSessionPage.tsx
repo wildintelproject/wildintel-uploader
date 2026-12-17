@@ -252,8 +252,8 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   // The deployments ticked in the session folder; each is a unit in the image checks, and only those free of errors go on to the next steps.
   const candidates = (scan?.deployments ?? []).filter((d) => included.has(d.name))
   /** Whether a deployment may go on: its images could be checked, and it passed every check set to Must pass. */
-  const freeOfErrors = (name: string) => {
-    const outcome = validations[name]
+  const freeOfErrors = (name: string, found = validations) => {
+    const outcome = found[name]
     if (outcome?.error) return false
     return [...requiredImageChecks].filter((c) => checkSettings.VALIDATION[c]).every((c) => imageCheckPassed(c, outcome?.result ?? null) === true)
   }
@@ -858,10 +858,10 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   const toleranceHours = String(checkSettings.POSTVALIDATION.tolerance_hours)
   const statistics: StatisticsParams | null = statParamsValid(statParamsOf(checkSettings.POSTVALIDATION))
 
-  async function handleCheck() {
+  async function handleCheck(toCheck = chosen) {
     setChecking(true); setChecks({})
     setAccepted({})   // what was accepted was of the run before
-    for (const d of chosen) {
+    for (const d of toCheck) {
       try {
         const result = await api.validateDeployment(d.path, fieldsOf(d.name), runnableDeploymentChecks, {
           collectionName: null, expectedLocationId: drafts[d.name].fields.location_id || null, toleranceHours: Number(toleranceHours),
@@ -887,16 +887,18 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
     setReviewing(false)
     setChecking(true); setChecks({})
     // the order of the shots, among other things, depends on the dates; each result replaces its own, so that no deployment leaves the list meanwhile
+    const found = { ...validations }   // as they are now: the state is not seen here until the next render
     for (const d of Object.keys(validations).length ? candidates : []) {
       try {
         const result = await api.validateImages(d.path, runnableImageChecks, projectId, null, setCheckProgress)
-        setValidations((v) => ({ ...v, [d.name]: { result } }))
+        found[d.name] = { result }
       } catch (e) {
-        setValidations((v) => ({ ...v, [d.name]: { error: e instanceof Error ? e.message : 'Could not validate the images.' } }))
+        found[d.name] = { error: e instanceof Error ? e.message : 'Could not validate the images.' }
       }
+      setValidations((v) => ({ ...v, [d.name]: found[d.name] }))
     }
     setCheckProgress(null)
-    await handleCheck()
+    await handleCheck(candidates.filter((d) => freeOfErrors(d.name, found)))
   }
 
   const mustPass = [...requiredDeploymentChecks]
