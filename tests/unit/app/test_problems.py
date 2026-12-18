@@ -141,6 +141,8 @@ def test_the_openapi_says_the_media_type_the_api_answers_and_the_fields_of_a_req
     assert set(api["components"]["schemas"]["FieldProblem"]["properties"]) == {"type", "loc", "msg"}
     for path, ops in api["paths"].items():
         for method, operation in ops.items():
+            if not isinstance(operation, dict):                              # a path item may hold more than operations
+                continue
             for status in ("4XX", "422", "5XX"):
                 if status not in operation["responses"]:
                     continue
@@ -182,6 +184,7 @@ def test_the_media_type_is_moved_only_where_the_problem_is_said_and_whatever_a_p
     assert done["409"]["content"] == {"application/problem+json": {"schema": {"type": "object"}}}      # what the route says of its own is kept
     import copy
     assert problems._as_problem_media(copy.deepcopy(schema)) == schema      # again: nothing changes
+    assert problems._as_problem_media({"paths": {"/y": {"get": {"responses": {"200": {"content": None}}}}}})        # a null content is left alone
 
 
 def test_every_kind_is_told_in_the_documentation():
