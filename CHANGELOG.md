@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## Upcoming release
 
 ### Fixed
+- **The errors of a request that is not valid no longer say what was sent, and the OpenAPI says the media type the API answers** (#370): `errors` of a 422 had Pydantic's `input`, so a password sent in a request that failed came back in the answer, and a body with `NaN` made the handler fail with a 500; it says now where each field is and what is wrong, nothing else. The OpenAPI (and the generated types) said the errors were `application/json`; they are `application/problem+json`, and `Problem` describes `errors`.
 - **The type check of the CI passes again** (#366): the lists of the TRAPPER SDK may give a row it did not read, which is now said as an error instead of failing on it.
 
 ## Releases

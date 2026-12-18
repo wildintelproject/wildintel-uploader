@@ -88,6 +88,20 @@ def test_a_request_that_does_not_match_its_schema_says_which_fields():
     assert found["detail"].startswith("count: ") and [e["loc"] for e in found["errors"]] == [["body", "count"]]
 
 
+def test_the_fields_that_are_wrong_never_say_what_was_sent():
+    answer = _client().post("/body", json={"count": "many", "secret": "hunter2"})
+    found = answer.json()
+    assert answer.status_code == 422 and "hunter2" not in answer.text
+    assert all(set(e) == {"type", "loc", "msg"} for e in found["errors"])
+    assert [e["loc"] for e in found["errors"]] == [["body", "name"], ["body", "count"]]
+
+
+def test_a_body_with_a_number_json_cannot_hold_is_still_an_invalid_request_and_not_a_500():
+    answer = _client().post("/body", content='{"name": NaN, "count": 1}', headers={"content-type": "application/json"})
+    found = answer.json()
+    assert answer.status_code == 422 and found["type"].endswith("#invalid-request") and found["errors"][0]["loc"] == ["body", "name"]
+
+
 def test_what_fails_unforeseen_is_a_500_with_no_traceback():
     answer = _client().get("/boom")
     assert answer.status_code == 500 and answer.json()["type"].endswith("#server-error") and "unforeseen" not in answer.text
@@ -117,6 +131,22 @@ def test_the_openapi_says_the_errors_are_problems():
     assert "Problem" in api["components"]["schemas"]
     every = [op["responses"] for ops in api["paths"].values() for op in ops.values()]
     assert every and all({"4XX", "5XX"} <= set(responses) for responses in every)
+
+
+def test_the_openapi_says_the_media_type_the_api_answers_and_the_fields_of_a_request_that_is_not_valid():
+    from wildintel_uploader.web.main import app
+    api = app.openapi()
+    assert {"Problem", "FieldProblem"} <= set(api["components"]["schemas"])
+    assert "errors" in api["components"]["schemas"]["Problem"]["properties"]
+    assert set(api["components"]["schemas"]["FieldProblem"]["properties"]) == {"type", "loc", "msg"}
+    for path, ops in api["paths"].items():
+        for method, operation in ops.items():
+            for status in ("4XX", "422", "5XX"):
+                if status not in operation["responses"]:
+                    continue
+                content = operation["responses"][status]["content"]
+                assert list(content) == ["application/problem+json"], f"{method.upper()} {path} {status}"
+                assert content["application/problem+json"]["schema"]["$ref"].endswith("/Problem")
 
 
 def test_every_kind_is_told_in_the_documentation():
