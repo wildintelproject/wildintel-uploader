@@ -121,7 +121,7 @@ Every error of the web API is a **problem detail** ([RFC 9457](https://www.rfc-e
 
 ### `invalid-request`
 
-**The request is not valid.** The request doesn't match what the route takes: `errors` says each field that is wrong (Pydantic's `loc`, `msg`, `type`).
+**The request is not valid.** The request doesn't match what the route takes: `errors` says each field that is wrong (Pydantic's `loc`, `msg`, `type`; never the value that was sent).
 
 ### `location-archived`
 

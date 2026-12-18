@@ -88,6 +88,20 @@ def test_a_request_that_does_not_match_its_schema_says_which_fields():
     assert found["detail"].startswith("count: ") and [e["loc"] for e in found["errors"]] == [["body", "count"]]
 
 
+def test_the_fields_that_are_wrong_never_say_what_was_sent():
+    answer = _client().post("/body", json={"count": "many", "secret": "hunter2"})
+    found = answer.json()
+    assert answer.status_code == 422 and "hunter2" not in answer.text
+    assert all(set(e) == {"type", "loc", "msg"} for e in found["errors"])
+    assert [e["loc"] for e in found["errors"]] == [["body", "name"], ["body", "count"]]
+
+
+def test_a_body_with_a_number_json_cannot_hold_is_still_an_invalid_request_and_not_a_500():
+    answer = _client().post("/body", content='{"name": NaN, "count": 1}', headers={"content-type": "application/json"})
+    found = answer.json()
+    assert answer.status_code == 422 and found["type"].endswith("#invalid-request") and found["errors"][0]["loc"] == ["body", "name"]
+
+
 def test_what_fails_unforeseen_is_a_500_with_no_traceback():
     answer = _client().get("/boom")
     assert answer.status_code == 500 and answer.json()["type"].endswith("#server-error") and "unforeseen" not in answer.text
@@ -117,6 +131,60 @@ def test_the_openapi_says_the_errors_are_problems():
     assert "Problem" in api["components"]["schemas"]
     every = [op["responses"] for ops in api["paths"].values() for op in ops.values()]
     assert every and all({"4XX", "5XX"} <= set(responses) for responses in every)
+
+
+def test_the_openapi_says_the_media_type_the_api_answers_and_the_fields_of_a_request_that_is_not_valid():
+    from wildintel_uploader.web.main import app
+    api = app.openapi()
+    assert {"Problem", "FieldProblem"} <= set(api["components"]["schemas"])
+    assert "errors" in api["components"]["schemas"]["Problem"]["properties"]
+    assert set(api["components"]["schemas"]["FieldProblem"]["properties"]) == {"type", "loc", "msg"}
+    for path, ops in api["paths"].items():
+        for method, operation in ops.items():
+            if not isinstance(operation, dict):                              # a path item may hold more than operations
+                continue
+            for status in ("4XX", "422", "5XX"):
+                if status not in operation["responses"]:
+                    continue
+                content = operation["responses"][status]["content"]
+                assert list(content) == ["application/problem+json"], f"{method.upper()} {path} {status}"
+                assert content["application/problem+json"]["schema"]["$ref"].endswith("/Problem")
+
+
+def test_the_openapi_is_made_again_when_the_routes_change_and_when_it_was_made_before_install():
+    app = FastAPI(responses=problems.RESPONSES)
+    before = app.openapi()                                                  # made before install and cached by FastAPI
+    problems.install(app)
+
+    @app.get("/a")
+    def a() -> dict:
+        return {}
+
+    assert "/a" in app.openapi()["paths"]                                   # the routes that came after
+    responses = app.openapi()["paths"]["/a"]["get"]["responses"]
+    assert list(responses["422"]["content"]) == ["application/problem+json"] and before is not app.openapi()
+
+    @app.get("/b")
+    def b() -> dict:
+        return {}
+
+    assert {"/a", "/b"} <= set(app.openapi()["paths"])                      # a route added after the first OpenAPI is there too
+
+
+def test_the_media_type_is_moved_only_where_the_problem_is_said_and_whatever_a_path_holds_is_left():
+    ref = {"schema": {"$ref": "#/components/schemas/Problem"}}
+    schema = {"paths": {"/x": {"parameters": [{"name": "id", "in": "query"}], "summary": "x",
+                               "get": {"responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Other"}}}},
+                                                     "404": {"description": "no content"},
+                                                     "422": {"content": {"application/json": ref}},
+                                                     "409": {"content": {"application/json": ref, "application/problem+json": {"schema": {"type": "object"}}}}}}}}}
+    done = problems._as_problem_media(schema)["paths"]["/x"]["get"]["responses"]
+    assert list(done["200"]["content"]) == ["application/json"]             # an answer that is not a problem
+    assert "content" not in done["404"] and list(done["422"]["content"]) == ["application/problem+json"]
+    assert done["409"]["content"] == {"application/problem+json": {"schema": {"type": "object"}}}      # what the route says of its own is kept
+    import copy
+    assert problems._as_problem_media(copy.deepcopy(schema)) == schema      # again: nothing changes
+    assert problems._as_problem_media({"paths": {"/y": {"get": {"responses": {"200": {"content": None}}}}}})        # a null content is left alone
 
 
 def test_every_kind_is_told_in_the_documentation():
