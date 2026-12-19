@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## Upcoming release
 
 ### Changed
+- **`web/main.py` makes the app with `create_app(container)`** (#382), as wildintel-zooniverse and camtrap-verify do: `web.main:app` is the same app, and a test can make one with a container of its own. Dishka is set up after the routers, as in the other two.
 - **The developer manual says when a model of what a route receives refuses what it does not know** (#380): only a body that changes only what it sends.
 - **`web/openapi.py` and its test are the same as in wildintel-zooniverse and camtrap-verify** (#378): `frontend/openapi.json` is written with the same line endings on every system (no CRLF on Windows), `python -m wildintel_uploader.web.openapi` makes it, and its tests are in `tests/unit/app/test_openapi.py`.
 - **The web stack is the same as in wildintel-zooniverse and camtrap-verify** (#376): `uv.lock` has the same versions of FastAPI, Starlette, Uvicorn, httpx and Pydantic. The login of the uploader of TRAPPER passes `verify` to httpx as the SDK does (`ssl_verify`): the path of a CA, which httpx 0.29 does not take as the type it was passed, is an SSL context.

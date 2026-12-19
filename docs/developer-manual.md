@@ -144,7 +144,7 @@ wildintel-uploader/
 │   │   ├── api/                 # FastAPI routers, one per module — thin: a request into a call to the contract, and its answer or error back
 │   │   └── cli/                 # the Typer app (app.py) and the commands of each module
 │   ├── web/
-│   │   ├── main.py              # the FastAPI app: the routers of entrypoints/api + the built frontend as static files
+│   │   ├── main.py              # the FastAPI app, made by create_app(container): the routers of entrypoints/api + the built frontend as static files
 │   │   ├── app_entry.py         # executable entry point: the web app — or, with arguments, the CLI
 │   │   └── settings.py          # the server's settings (env vars / .env)
 │   └── wucli.py                 # the development CLI (uv run wucli …)
