@@ -86,6 +86,20 @@ def test_every_route_answers_with_an_exact_schema():
     assert not loose, loose
 
 
+def test_every_json_route_answers_with_what_it_leaves_out_left_out():
+    """The routes answer with response_model_exclude_unset, so a key an answer leaves out stays out (#372)."""
+    assert not sorted(f"{method} {route.path}" for _, route in _routes() if route.response_model is not None
+                      and not route.response_model_exclude_unset for method in route.methods)
+
+
+def test_every_route_of_the_app_is_one_of_the_routes_this_file_checks():
+    """``_routes()`` finds the routes of the modules of ``entrypoints.api``: a route added to the app anywhere else would escape every test of it (#372)."""
+    from wildintel_uploader.web.main import app
+    operations = {(method.upper(), path) for path, item in app.openapi()["paths"].items() for method in item}
+    found = {(method, route.path_format) for _, route in _routes() for method in route.methods if method != "HEAD"}
+    assert operations == found
+
+
 def test_the_openapi_the_frontend_makes_its_types_from_is_up_to_date():
     """#252: ``frontend/openapi.json`` is the OpenAPI of the routes. When a route changes, ``wucli frontend types`` makes it again — and, from it,
     ``frontend/src/api.generated.ts``, which CI checks too."""
