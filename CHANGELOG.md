@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## Upcoming release
 
 ### Changed
+- **The developer manual says when a model of what a route receives refuses what it does not know** (#380): only a body that changes only what it sends.
 - **`web/openapi.py` and its test are the same as in wildintel-zooniverse and camtrap-verify** (#378): `frontend/openapi.json` is written with the same line endings on every system (no CRLF on Windows), `python -m wildintel_uploader.web.openapi` makes it, and its tests are in `tests/unit/app/test_openapi.py`.
 - **The web stack is the same as in wildintel-zooniverse and camtrap-verify** (#376): `uv.lock` has the same versions of FastAPI, Starlette, Uvicorn, httpx and Pydantic. The login of the uploader of TRAPPER passes `verify` to httpx as the SDK does (`ssl_verify`): the path of a CA, which httpx 0.29 does not take as the type it was passed, is an SSL context.
 - **Every JSON route answers with `response_model_exclude_unset`, and a test holds it** (#372), as in wildintel-zooniverse and camtrap-verify: the 8 routes of the settings that did not (`/configs`, `/general`, `DELETE /log`, `/sections/{section}`) do now, and a route that does not, or a route of the app that the tests of the contract do not reach, is a failure.

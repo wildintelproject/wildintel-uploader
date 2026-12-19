@@ -212,6 +212,12 @@ does has `= None`, and a key the schema does not say is refused — so the tests
 from that — both are committed, a test and CI fail when they are out of date —, and `frontend/src/api.contract.ts` says, for the answers the frontend has written types for, that what the
 backend answers can be used as them: add a line there when a type is written by hand for an answer.
 
+**What a route receives** is Pydantic's own (#380): a model of a request ignores a key it does not know and reads a value as its field says (`"3"` is a 3),
+so that a client that sends one more key does not break, and the frontend sends what its types say. The exception is a body that **changes only what it
+sends** — a partial update, which reads `model_dump(exclude_unset=True)` —: there an unknown key is refused, `model_config = ConfigDict(extra="forbid")`, as a typo
+would answer "saved" and save nothing, and the model says why in its docstring, as `PreferencesRequest` does in camtrap-verify. `UpdateResearchProjectRequest` and
+`UpdateLocationRequest` are the ones of this app that would be. Making a model strict can break a client, so each one is a change of its own.
+
 A schema says that its fields with a default are **always** in the answer with `model_config = ConfigDict(json_schema_serialization_defaults_required=True)`
 (`DeploymentOfSession` does): the OpenAPI, and the types made from it, then take them as required. It goes only on a schema whose route answers every one of
 them; a key a route may leave out has `= None` and no option, as the routes answer with `response_model_exclude_unset` — which every JSON route does, and
