@@ -22,9 +22,10 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
+from fastapi.utils import is_body_allowed_for_status_code
 from pydantic import BaseModel, ConfigDict
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 
 from wildintel_uploader.modules.backup.domain.ports import BackupError, BackupGone
 from wildintel_uploader.modules.catalog.application.migration import TargetNotEmpty
@@ -223,6 +224,25 @@ def kind_of(exc: BaseException | None) -> Kind | None:
     return next((KINDS[cls] for cls in type(exc).__mro__ if cls in KINDS), None)
 
 
+def _phrase(status: int | None) -> str:
+    """The name of a status, as HTTP says it: ``Error`` for none, or for one that HTTP has no name for.
+
+    Args:
+        status: The HTTP status.
+
+    Returns:
+        Its name.
+
+    Examples:
+        >>> _phrase(404), _phrase(499), _phrase(None)
+        ('Not Found', 'Error', 'Error')
+    """
+    try:
+        return HTTPStatus(status).phrase if status else "Error"
+    except ValueError:
+        return "Error"
+
+
 def problem(status: int | None, *, kind: Kind | None = None, detail: str | None = None, instance: str | None = None,
             **extra: Any) -> dict[str, Any]:
     """A problem detail.
@@ -243,7 +263,7 @@ def problem(status: int | None, *, kind: Kind | None = None, detail: str | None 
         >>> problem(None, kind=Kind("x", "X"))["type"]
         'https://wildintelproject.github.io/wildintel-uploader/latest/errors/#x'
     """
-    title = kind.title if kind else (HTTPStatus(status).phrase if status else "Error")
+    title = kind.title if kind else _phrase(status)
     out: dict[str, Any] = {"type": kind.type if kind else "about:blank", "title": title, "status": status, "detail": detail,
                            "instance": instance, **extra}
     return {k: v for k, v in out.items() if v is not None}
@@ -299,6 +319,8 @@ def _detail_and_extra(detail: Any) -> tuple[str | None, dict[str, Any]]:
     """
     if isinstance(detail, dict):
         rest = {k: v for k, v in detail.items() if k != "message"}
+        if "errors" in rest:                              # the fields that are wrong, as a request that is not valid says them
+            rest["errors"] = _fields(rest["errors"])
         return (str(detail["message"]) if "message" in detail else None), jsonable_encoder(rest)
     if detail is None or isinstance(detail, str):
         return detail, {}
@@ -316,8 +338,11 @@ async def _http_exception(request: Request, exc: Exception) -> JSONResponse:
         The answer.
     """
     assert isinstance(exc, StarletteHTTPException)
+    if not is_body_allowed_for_status_code(exc.status_code):         # a 204 or a 304 has no body
+        return Response(status_code=exc.status_code, headers=getattr(exc, "headers", None))
     words, extra = _detail_and_extra(exc.detail)
-    content = problem(exc.status_code, kind=kind_of(exc.__cause__), detail=words, instance=request.url.path, **extra)
+    kind = kind_of(exc.__cause__) or (SERVER_ERROR if exc.status_code >= 500 else None)
+    content = problem(exc.status_code, kind=kind, detail=words, instance=request.url.path, **extra)
     return answer(content, headers=getattr(exc, "headers", None))
 
 
@@ -340,6 +365,25 @@ def _where(loc: tuple | list) -> str:
     return ".".join(parts)
 
 
+def _fields(errors: Any) -> list[dict[str, Any]]:
+    """The fields that are wrong, as a problem says them: where and what, never the value that was sent (Pydantic's ``input``, which may be a
+    password, and which, if it were a ``NaN``, would make the answer itself fail).
+
+    Args:
+        errors: Those of Pydantic (``exc.errors()``).
+
+    Returns:
+        One ``{"type", "loc", "msg"}`` for each.
+
+    Examples:
+        >>> _fields([{"type": "missing", "loc": ("body", "name"), "msg": "Field required", "input": {"password": "x"}}])
+        [{'type': 'missing', 'loc': ['body', 'name'], 'msg': 'Field required'}]
+        >>> _fields([{"loc": ("a.toml",), "msg": "bad"}])
+        [{'type': '', 'loc': ['a.toml'], 'msg': 'bad'}]
+    """
+    return [{"type": str(e.get("type", "")), "loc": jsonable_encoder(list(e.get("loc", ()))), "msg": str(e.get("msg", ""))} for e in errors]
+
+
 async def _invalid_request(request: Request, exc: Exception) -> JSONResponse:
     """A request that does not match the schema of its route, as a problem: each field that is wrong in ``errors``.
 
@@ -351,9 +395,7 @@ async def _invalid_request(request: Request, exc: Exception) -> JSONResponse:
         The answer, a 422.
     """
     assert isinstance(exc, RequestValidationError)
-    # only where and what: Pydantic also says the value that was sent (``input``), which may be a password, and a number the JSON of an answer
-    # can't hold (NaN) would make this very handler fail
-    errors = [{"type": str(e.get("type", "")), "loc": jsonable_encoder(list(e.get("loc", ()))), "msg": str(e.get("msg", ""))} for e in exc.errors()]
+    errors = _fields(exc.errors())
     detail = "; ".join(f"{_where(e['loc'])}: {e['msg']}" for e in errors) or None
     return answer(problem(422, kind=INVALID_REQUEST, detail=detail, instance=request.url.path, errors=errors))
 

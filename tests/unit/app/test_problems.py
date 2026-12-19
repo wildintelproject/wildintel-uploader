@@ -125,6 +125,46 @@ def test_the_errors_of_the_app_are_problems():
     assert answer.json()["type"].endswith("#unknown-project")
 
 
+def test_the_title_of_a_status_that_http_has_no_name_for_is_error_and_does_not_fail():
+    assert problems.problem(499, detail="Closed.")["title"] == "Error"
+
+
+def test_an_answer_that_has_no_body_has_none():
+    app = FastAPI()
+    problems.install(app)
+
+    @app.get("/same")
+    def same() -> dict:
+        raise HTTPException(304)
+
+    answer = TestClient(app).get("/same")
+    assert answer.status_code == 304 and answer.content == b""
+
+
+def test_an_http_exception_of_a_server_error_with_no_kind_of_its_own_is_the_kind_server_error():
+    app = FastAPI()
+    problems.install(app)
+
+    @app.get("/broken")
+    def broken() -> dict:
+        raise HTTPException(503, "Down.")
+
+    body = TestClient(app).get("/broken").json()
+    assert body["type"] == problems.SERVER_ERROR.type and body["status"] == 503 and body["detail"] == "Down."
+
+
+def test_the_fields_that_are_wrong_in_a_detail_never_say_the_value_that_was_sent():
+    app = FastAPI()
+    problems.install(app)
+
+    @app.get("/fields")
+    def fields() -> dict:
+        raise HTTPException(422, {"message": "No.", "errors": [{"type": "missing", "loc": ("body", "a"), "msg": "Required", "input": "s3cret"}]})
+
+    body = TestClient(app).get("/fields").json()
+    assert body["detail"] == "No." and body["errors"] == [{"type": "missing", "loc": ["body", "a"], "msg": "Required"}]
+
+
 def test_the_openapi_says_the_errors_are_problems():
     from wildintel_uploader.web.main import app
     api = app.openapi()
