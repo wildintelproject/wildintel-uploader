@@ -102,7 +102,7 @@ def _latest_release(releases: list[dict]) -> dict | None:
 
 
 @router.get("/api/version/check", response_model=CheckForUpdateAnswer, response_model_exclude_unset=True)
-async def check_for_update() -> dict:
+def check_for_update() -> dict:
     """Whether a newer release exists on GitHub. "error" is set when that
     couldn't be found out (offline, GitHub's rate limit...) — distinct from
     "up to date", so the UI can offer a retry.\f
@@ -119,8 +119,8 @@ async def check_for_update() -> dict:
         return result
 
     try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            r = await client.get(
+        with httpx.Client(timeout=5.0) as client:
+            r = client.get(
                 _GITHUB_RELEASES, params={"per_page": 30}, headers={"Accept": "application/vnd.github+json"},
             )
             r.raise_for_status()

@@ -27,18 +27,29 @@ def _releases(*tags, assets=(), prerelease=()):
 
 
 def _check(monkeypatch, *, current="0.1.0", payload=None, error=None, system="Linux"):
-    import httpx
+    from types import SimpleNamespace
     from wildintel_uploader.entrypoints.api import health
 
     monkeypatch.setattr(health, "current_version", lambda: current)
     monkeypatch.setattr(health.platform, "system", lambda: system)
 
-    async def fake_get(self, url, **kwargs):
-        if error:
-            raise error
-        return _FakeResponse(payload)
+    class FakeClient:
+        """What ``health`` asks GitHub with. The module's ``httpx`` is the one replaced: the test client of Starlette is an ``httpx.Client`` too."""
+        def __init__(self, **kwargs):
+            pass
 
-    monkeypatch.setattr(httpx.AsyncClient, "get", fake_get)
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def get(self, url, **kwargs):
+            if error:
+                raise error
+            return _FakeResponse(payload)
+
+    monkeypatch.setattr(health, "httpx", SimpleNamespace(Client=FakeClient))
     from wildintel_uploader.web.main import app
     return TestClient(app).get("/api/version/check").json()
 

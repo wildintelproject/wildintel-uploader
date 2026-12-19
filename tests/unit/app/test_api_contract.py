@@ -90,3 +90,12 @@ def test_every_route_of_the_app_is_one_of_the_routes_this_file_checks():
     operations = {(method.upper(), path) for path, item in app.openapi()["paths"].items() for method in item}
     found = {(method, route.path_format) for _, route in _routes() for method in route.methods if method != "HEAD"}
     assert operations == found
+
+
+def test_every_route_is_a_plain_def():
+    """A route that is async cannot be injected by the synchronous container of Dishka: the routes are def with FromDishka, as in
+    wildintel-zooniverse and camtrap-verify (#386)."""
+    routes = _routes()
+    assert routes
+    assert sorted(f"{method} {route.path}" for _, route in routes if inspect.iscoroutinefunction(inspect.unwrap(route.endpoint))
+                  for method in route.methods) == []
