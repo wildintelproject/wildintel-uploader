@@ -17,6 +17,7 @@ import logging
 
 import httpx
 from trapper_client import TrapperClient
+from trapper_client.api_client_base import ssl_verify
 from trapper_client.err import BadRequestError
 from trapper_client.schemas.classifications import ClassificationProject
 from trapper_client.schemas.deployments import DeploymentExport
@@ -251,7 +252,7 @@ class TrapperSdk(TrapperSite):
         trapper = client(credentials)
 
         async def login() -> None:
-            async with httpx.AsyncClient(base_url=(trapper.base_url or credentials[0]).rstrip("/") + "/", verify=trapper.verify_ssl) as http:
+            async with httpx.AsyncClient(base_url=(trapper.base_url or credentials[0]).rstrip("/") + "/", verify=ssl_verify(trapper.verify_ssl)) as http:
                 await uploader_class()(client=trapper)._login(http)
         asyncio.run(login())
 
