@@ -160,8 +160,9 @@ KINDS: dict[type[BaseException], Kind] = {
 INVALID_REQUEST = Kind("invalid-request", "The request is not valid")
 WRONG_HOST = Kind("wrong-host", "The request is not for this computer")
 NOT_OPENED_BY_THE_APP = Kind("not-opened-by-the-app", "The page was not opened by the app")
+NOT_SAME_ORIGIN = Kind("not-same-origin", "The request is not of this page")
 SERVER_ERROR = Kind("server-error", "The app failed")
-OWN_KINDS = (INVALID_REQUEST, WRONG_HOST, NOT_OPENED_BY_THE_APP, SERVER_ERROR)
+OWN_KINDS = (INVALID_REQUEST, WRONG_HOST, NOT_OPENED_BY_THE_APP, NOT_SAME_ORIGIN, SERVER_ERROR)
 
 
 class FieldProblem(BaseModel):

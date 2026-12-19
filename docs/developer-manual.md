@@ -118,7 +118,7 @@ wins over the settings page's. Both can also go in `src/wildintel_uploader/web/.
 this computer (`WILDINTEL_UPLOADER_WEB_ALLOWED_HOSTS`: `127.0.0.1`, `localhost`, `[::1]`, whatever the port) — what stops a page of another
 site made to resolve to `127.0.0.1` (DNS rebinding). The packaged app (`web/app_entry.py`) also makes a token each time it starts and opens the
 browser at `/?token=…`: that first load gets an `HttpOnly`, `SameSite=Strict` cookie and goes on to the address without it, and from then on
-every `/api/…` but `/api/health` asks for the cookie (401 without it; the page then says it was not opened by the app). A cookie, not a header:
+every `/api/…` but `/api/health` asks for the cookie (401 without it; the page then says it was not opened by the app), and so do `/openapi.json`, `/docs` and `/redoc`. What changes something is answered only when `Sec-Fetch-Site` says it is of this origin (a 403 `not-same-origin`): a browser sends the cookie to every port of `127.0.0.1`, so a page of another local service would carry it. Every answer says `Cross-Origin-Resource-Policy: same-origin`. A cookie, not a header:
 the images and the downloads are links the page does not fetch itself. `wucli` in development starts the server with no token, and the Vite
 proxy says `Host: localhost:8769`, so neither needs anything; the tests add `testserver`, TestClient's name (`tests/conftest.py`).
 
@@ -636,7 +636,7 @@ does it, with the handlers it installs in the app (`problems.install`):
   500 `server-error`, its traceback in the log, not in the answer.
 - **The streams** end a failure with `{"type": "error", "detail", "problem"}` (`streaming.py`, `problems.of_error`): the problem has no
   `status`, the answer was a 200 already.
-- **`web/access.py`** answers its 400 and its 401 as problems too (`wrong-host`, `not-opened-by-the-app`).
+- **`web/access.py`** answers its 400, its 401 and its 403 as problems too (`wrong-host`, `not-opened-by-the-app`, `not-same-origin`).
 - **The OpenAPI** says it of every route (`problems.RESPONSES`: `4XX`, `422`, `5XX` as `Problem`).
 - **The frontend** throws an `ApiError` (`api.ts`): its message is the `detail` — what the page shows —, and it keeps `status`, the `problem`
   and its `kind` (`'visit-locked'`), for a page that needs to tell one error from another.

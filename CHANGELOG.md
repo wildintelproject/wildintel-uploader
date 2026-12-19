@@ -7,14 +7,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Security
+- **The local access of the app is the one of camtrap-verify** (#384): a token or a cookie with a character that is not ASCII is refused (it answered a 500); `/openapi.json`, `/docs` and `/redoc` ask for the cookie like `/api/…`; what changes something is answered only when `Sec-Fetch-Site` says it is of this origin (a 403, the new problem kind `not-same-origin`), because a browser sends the cookie to every port of `127.0.0.1`; a WebSocket asks for the host and the cookie; `allowed_hosts` may have a port; the redirect of the first load keeps the path as it was asked; and the log hides the token whatever its arguments are made of. Every answer says `Cross-Origin-Resource-Policy: same-origin`, as in wildintel-zooniverse.
+
 ### Changed
 - **`web/main.py` makes the app with `create_app(container)`** (#382), as wildintel-zooniverse and camtrap-verify do: `web.main:app` is the same app, and a test can make one with a container of its own. Dishka is set up after the routers, as in the other two.
 - **The developer manual says when a model of what a route receives refuses what it does not know** (#380): only a body that changes only what it sends.
 - **`web/openapi.py` and its test are the same as in wildintel-zooniverse and camtrap-verify** (#378): `frontend/openapi.json` is written with the same line endings on every system (no CRLF on Windows), `python -m wildintel_uploader.web.openapi` makes it, and its tests are in `tests/unit/app/test_openapi.py`.
 - **The web stack is the same as in wildintel-zooniverse and camtrap-verify** (#376): `uv.lock` has the same versions of FastAPI, Starlette, Uvicorn, httpx and Pydantic. The login of the uploader of TRAPPER passes `verify` to httpx as the SDK does (`ssl_verify`): the path of a CA, which httpx 0.29 does not take as the type it was passed, is an SSL context.
 - **Every JSON route answers with `response_model_exclude_unset`, and a test holds it** (#372), as in wildintel-zooniverse and camtrap-verify: the 8 routes of the settings that did not (`/configs`, `/general`, `DELETE /log`, `/sections/{section}`) do now, and a route that does not, or a route of the app that the tests of the contract do not reach, is a failure.
-
-### Changed
 - **`problems.py` does the same as in wildintel-zooniverse and camtrap-verify** (#374): a status HTTP has no name for is titled `Error` and no longer fails the handler that answers it, an `HTTPException` of a 204 or a 304 is answered with no body, one of a 500 or more with no kind of its own is `server-error`, and the fields that are wrong in a `detail` are said without the value sent.
 
 ### Fixed
