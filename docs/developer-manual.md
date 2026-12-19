@@ -212,6 +212,11 @@ does has `= None`, and a key the schema does not say is refused — so the tests
 from that — both are committed, a test and CI fail when they are out of date —, and `frontend/src/api.contract.ts` says, for the answers the frontend has written types for, that what the
 backend answers can be used as them: add a line there when a type is written by hand for an answer.
 
+A schema says that its fields with a default are **always** in the answer with `model_config = ConfigDict(json_schema_serialization_defaults_required=True)`
+(`DeploymentOfSession` does): the OpenAPI, and the types made from it, then take them as required. It goes only on a schema whose route answers every one of
+them; a key a route may leave out has `= None` and no option, as the routes answer with `response_model_exclude_unset` — which every JSON route does, and
+`test_api_contract.py` fails for one that does not (#372), as for a route of the app that its tests do not reach.
+
 Each module says in its own `README.md` what it does, its contract and how it is used, with examples; a test keeps every part of each
 contract named there.
 
