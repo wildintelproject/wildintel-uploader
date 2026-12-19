@@ -16,12 +16,12 @@ class Answer(BaseModel):
     model_config = ConfigDict(extra="allow", populate_by_name=True)
 
 
-class ExactAnswer(BaseModel):
+class ExactAnswer(Answer):
     """What an answer of the web API is made of when its schema says exactly what the route answers (#251): the keys that are always there have no
     default, a key that is only sometimes there says so with ``= None`` or ``Field(default=None)``, and a key the schema does not say is refused
     (``extra="forbid"``) — the tests of the API fail when a route answers a key its schema does not say.
     """
-    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    model_config = ConfigDict(extra="forbid")
 
 
 def listed(*values: str) -> WithJsonSchema:
