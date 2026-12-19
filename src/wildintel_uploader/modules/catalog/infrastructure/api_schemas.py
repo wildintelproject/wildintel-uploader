@@ -12,7 +12,7 @@ from wildintel_uploader.shared.answers import ExactAnswer
 from typing import Any, Literal, Optional
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from dataclasses import asdict, replace
 
@@ -90,6 +90,8 @@ class UpdateResearchProjectRequest(ResearchProjectRecord):
 
         {"acronym": "DONA", "status": "finished"}
     """
+
+    model_config = ConfigDict(extra="forbid")   # a partial update: a key it does not know would answer "saved" with nothing changed
 
     name: Optional[str] = Field(default=None, min_length=1, max_length=255)  # type: ignore[assignment]
     acronym: str = Field(min_length=1)
@@ -249,6 +251,8 @@ class UpdateLocationRequest(LocalLocationsRequest):
 
         {"research_project_id": "DONA", "location_id": "DONA_01", "name": "Doñana 1"}
     """
+
+    model_config = ConfigDict(extra="forbid")   # a partial update: a key it does not know would answer "saved" with nothing changed
 
     location_id: str = Field(min_length=1)
     name: Optional[str] = None

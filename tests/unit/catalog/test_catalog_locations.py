@@ -147,6 +147,8 @@ def test_the_addresses_of_before_answer_as_they_did(client):
     assert client.post("/api/deployment-import/locations/list", json={"research_project_id": "DONA"}).json()["results"][0]["location_id"] == "DONA_01"
     fixed = client.post("/api/deployment-import/locations/update", json={"research_project_id": "DONA", "location_id": "DONA_01", "timezone": "UTC"})
     assert fixed.status_code == 409
+    typo = client.post("/api/deployment-import/locations/update", json={"research_project_id": "DONA", "location_id": "DONA_01", "nmae": "One"})
+    assert typo.status_code == 422 and "nmae" in str(typo.json())   # a partial update refuses a key it does not know, not "saved"
     assert client.post("/api/deployment-import/locations/update", json={"research_project_id": "DONA", "location_id": "NOPE"}).status_code == 404
     assert client.post("/api/deployment-import/locations/delete", json={"research_project_id": "DONA", "location_id": "dona_01"}).json() == {"deleted": "DONA_01"}
 
