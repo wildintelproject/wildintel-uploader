@@ -241,6 +241,7 @@ contract named there.
 | `uploaders` | TRAPPER: the account, uploading the deployments kept, importing one from the wizard, syncing. Settings: `TRAPPER`, `AGOUTI`. | [README](https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/uploaders/README.md) |
 | `backup` | Backups of the settings and of a research project, and restoring them. | [README](https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/backup/README.md) |
 | `reports` | The reports of what each module did. | [README](https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/reports/README.md) |
+| `updates` | Whether a newer release of the app exists, on GitHub. | [README](https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/updates/README.md) |
 
 **How they meet.** A module uses another **only through its domain** — its contract —, never its infrastructure. `entrypoints/wiring/` is
 the one place that puts them together — a factory for each context (settings, catalog, files, deployments, visits, uploaders, backup) —:

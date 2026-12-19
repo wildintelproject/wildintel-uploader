@@ -1,0 +1,73 @@
+"""The rules of the releases: which is the newest, whether it is newer than this one, and which file to offer."""
+from __future__ import annotations
+
+from wildintel_uploader.modules.updates.domain.records import Release
+
+
+def parse_version(version: str) -> tuple[int, ...]:
+    """A version as numbers, to compare.
+
+    Args:
+        version: The version: ``v1.4.2``, ``1.4.2-rc1``…
+
+    Returns:
+        Its three numbers; (0, 0, 0) for what isn't one.
+
+    Examples:
+        >>> parse_version("v1.4.2-rc1"), parse_version("dev")
+        ((1, 4, 2), (0, 0, 0))
+    """
+    try:
+        return tuple(int(x) for x in version.lstrip("v").split("-")[0].split(".")[:3])
+    except (ValueError, AttributeError):
+        return (0, 0, 0)
+
+
+def platform_keyword(system: str) -> str:
+    """The word the release assets of a system have in their name.
+
+    Args:
+        system: The name of the system, as ``platform.system()`` says it.
+
+    Returns:
+        ``windows``, ``macos`` or ``linux``.
+    """
+    return {"Windows": "windows", "Darwin": "macos"}.get(system, "linux")
+
+
+def download_url(release: Release, system: str) -> str | None:
+    """The release asset built for a system (…-linux-x86_64.AppImage, …-windows-x64.exe, …-macos-arm64.dmg), else the
+    release's own page.
+
+    Args:
+        release: The release.
+        system: The name of the system, as ``platform.system()`` says it.
+
+    Returns:
+        The address to download it, or None.
+    """
+    keyword = platform_keyword(system)
+    for asset in release.get("assets") or []:
+        if keyword in asset.get("name", "").lower():
+            return asset.get("browser_download_url")
+    return release.get("html_url")
+
+
+def latest_release(releases: list[Release]) -> Release | None:
+    """The newest vX.Y.Z release — not the rolling "dev" pre-release, nor a draft.
+
+    Args:
+        releases: The releases.
+
+    Returns:
+        The release, or None when there is none.
+
+    Examples:
+        >>> latest_release([{"tag_name": "v1.2.0"}, {"tag_name": "v1.10.0"}, {"tag_name": "dev", "prerelease": True}])["tag_name"]
+        'v1.10.0'
+    """
+    candidates = [
+        r for r in releases
+        if r.get("tag_name", "").startswith("v") and not r.get("draft") and not r.get("prerelease")
+    ]
+    return max(candidates, key=lambda r: parse_version(r["tag_name"]), default=None)
