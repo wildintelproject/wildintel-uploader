@@ -15628,6 +15628,7 @@
         "type": "object"
       },
       "UpdateLocationRequest": {
+        "additionalProperties": false,
         "description": "A change to a location kept — its name, where it is, its status… The fields left out stay as they are; one given as\nnull is cleared. Its timezone and summer time can't change: given, they must say the same.\n\nAttributes:\n    research_project_id: The research project.\n    location_id: The location: what finds it.\n    name: Its name.\n    latitude: WGS84 decimal degrees, -90 to 90.\n    longitude: WGS84 decimal degrees, -180 to 180.\n    coordinate_uncertainty: In metres, from 1 up.\n    timezone: Its IANA timezone: every deployment there is read in it, and TRAPPER only takes a package that says the same.\n    ignore_dst: Whether its cameras ignore summer time — never in UTC, which has none.\n    in_service: The day it was put into production, ``YYYY-MM-DD``.\n    status: ``planned``, ``pending``, ``ready``, ``active`` or ``archived``.\n    status_date: When its status changed, ``YYYY-MM-DD``.\n    status_note: Why.\n\nExample::\n\n    {\"research_project_id\": \"DONA\", \"location_id\": \"DONA_01\", \"name\": \"Doñana 1\"}",
         "properties": {
           "coordinate_uncertainty": {
@@ -16155,6 +16156,7 @@
         "type": "object"
       },
       "UpdateResearchProjectRequest": {
+        "additionalProperties": false,
         "description": "A change to a research project kept: the fields given are the ones that change, the rest stay. Its acronym names it\nand its folder, so it is what finds it, never what changes.\n\nAttributes:\n    name: Its name.\n    acronym: Its acronym: what finds it — never changed.\n    sampling_design: TRAPPER's option, 1 to 6.\n    sensor_method: TRAPPER's option, 1 to 3.\n    animal_types: TRAPPER's option, 1 to 3.\n    bait_use: TRAPPER's option, 1 to 6.\n    event_interval: Minutes, from 0 up.\n    status: ``planned``, ``active``, ``finished`` or ``archived``: a finished one is not offered when a deployment is imported.\n    keywords: Free text.\n    abstract: At most 2000 characters.\n    methods: At most 2000 characters.\n    description: At most 2000 characters.\n    trapper_pk: Its id in TRAPPER, when it was filled in from there — to find its locations there later.\n\nExample::\n\n    {\"acronym\": \"DONA\", \"status\": \"finished\"}",
         "properties": {
           "abstract": {
