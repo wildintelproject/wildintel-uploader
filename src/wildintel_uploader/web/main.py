@@ -6,6 +6,7 @@ Creates the app, registers middleware and routers, mounts the built frontend.
 import sys
 from pathlib import Path
 
+from dishka import Container
 from dishka.integrations.fastapi import setup_dishka
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -31,25 +32,31 @@ from wildintel_uploader.shared.app_name import APP_TITLE
 from wildintel_uploader.web.access import LocalAccess
 from wildintel_uploader.web.server_settings import configure_logging, settings
 
-configure_logging()
-
-app = FastAPI(title=f"{APP_TITLE} API", responses=problems.RESPONSES)
-# Every error as a problem detail (RFC 9457, #273): see entrypoints/api/problems.py.
-problems.install(app)
-# The modules, given to the routers that ask for them as FromDishka[...] (see entrypoints/wiring).
-setup_dishka(wiring.make_app_container(), app)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.cors_origins,
-    allow_methods=["*"],
-    allow_headers=["*"],
+ROUTERS = (
+    health.router,
+    settings_entrypoint.router,
+    catalog_entrypoint.router,
+    catalog_entrypoint.setup_router,
+    catalog_entrypoint.import_router,
+    catalog_entrypoint.settings_router,
+    uploaders_entrypoint.trapper_router,
+    prevalidation_entrypoint.router,
+    postvalidation_entrypoint.router,
+    deployments_entrypoint.router,
+    deployments_entrypoint.repair_router,
+    deployments_entrypoint.statistics_router,
+    desktop_entrypoint.router,
+    uploaders_entrypoint.import_router,
+    settings_page.router,
+    deployments_entrypoint.sessions_router,
+    uploaders_entrypoint.upload_router,
+    uploaders_entrypoint.sync_router,
+    reports_entrypoint.router,
+    sources_entrypoint.router,
+    visits_entrypoint.router,
+    timefix_entrypoint.router,
+    backup_entrypoint.router,
 )
-# Added last, so it runs first: only this computer's names, and — when the app was started with a token — only who has its cookie (#193).
-app.add_middleware(LocalAccess, allowed_hosts=settings.allowed_hosts)
-
-for _router in [health.router, settings_entrypoint.router, catalog_entrypoint.router, catalog_entrypoint.setup_router, catalog_entrypoint.import_router, catalog_entrypoint.settings_router, uploaders_entrypoint.trapper_router, prevalidation_entrypoint.router, postvalidation_entrypoint.router, deployments_entrypoint.router, deployments_entrypoint.repair_router, deployments_entrypoint.statistics_router, desktop_entrypoint.router, uploaders_entrypoint.import_router, settings_page.router, deployments_entrypoint.sessions_router, uploaders_entrypoint.upload_router, uploaders_entrypoint.sync_router, reports_entrypoint.router,  sources_entrypoint.router, visits_entrypoint.router, timefix_entrypoint.router, backup_entrypoint.router]:
-    app.include_router(_router)
 
 
 def _static_dir() -> Path | None:
@@ -61,6 +68,34 @@ def _static_dir() -> Path | None:
     return candidate if candidate.exists() else None
 
 
-_sd = _static_dir()
-if _sd is not None:
-    app.mount("/", StaticFiles(directory=str(_sd), html=True), name="static")
+def create_app(container: Container) -> FastAPI:
+    """Makes the app: the errors as problem details, the middleware, the routers, the modules for the routers and the built frontend.
+
+    Args:
+        container: The modules, given to the routers that ask for them as ``FromDishka[...]`` (see entrypoints/wiring).
+
+    Returns:
+        The app.
+    """
+    app = FastAPI(title=f"{APP_TITLE} API", responses=problems.RESPONSES)
+    problems.install(app)         # every error as a problem detail (RFC 9457, #273): see entrypoints/api/problems.py
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    # Added last, so it runs first: only this computer's names, and — when the app was started with a token — only who has its cookie (#193).
+    app.add_middleware(LocalAccess, allowed_hosts=settings.allowed_hosts)
+    for router in ROUTERS:
+        app.include_router(router)
+    setup_dishka(container, app)
+
+    static_dir = _static_dir()
+    if static_dir is not None:
+        app.mount("/", StaticFiles(directory=str(static_dir), html=True), name="static")
+    return app
+
+
+configure_logging()
+app = create_app(wiring.make_app_container())
