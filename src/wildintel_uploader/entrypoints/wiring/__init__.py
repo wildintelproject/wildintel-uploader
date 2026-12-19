@@ -15,7 +15,7 @@ What is resolved when
 - Scope.REQUEST — the settings, the catalog, the sources, the visits and the deployments: made for each request or command, from the settings files
   config points at then; a test that points them elsewhere is heeded.
 - Scope.APP — the log, the machine, the storage of the records, the clock, what is known of the files, the checks, the preprocessing, the fixes of
-  the dates, the uploaders, the backups and the reports: made once. None of them keeps a folder or a setting from when it was made: each asks for
+  the dates, the uploaders, the backups, the reports and the check for updates: made once. None of them keeps a folder or a setting from when it was made: each asks for
   them when it needs them — `section("…")`, `lambda: config.collections_dir()`, a `root()` — so a change to the settings while the app runs (the
   data folder moved, an account kept) is heeded at once. An adapter given a Path where it should be given a function that says it would keep the
   folder of the start: that is the mistake to look for here.
@@ -30,6 +30,7 @@ from wildintel_uploader.entrypoints.wiring.deployments import build_deployments,
 from wildintel_uploader.entrypoints.wiring.visits import build_sources, build_visits, build_timefix, SourcesProvider, VisitsProvider, TimeFixProvider  # noqa: E402,F401
 from wildintel_uploader.entrypoints.wiring.uploaders import build_uploaders, trapper_uploads, UploadersProvider  # noqa: E402,F401
 from wildintel_uploader.entrypoints.wiring.backup import build_backup, BackupProvider  # noqa: E402,F401
+from wildintel_uploader.entrypoints.wiring.updates import UpdatesProvider  # noqa: E402,F401
 from wildintel_uploader.entrypoints.wiring.container import make_app_container  # noqa: E402,F401
 
 __all__ = [
@@ -72,5 +73,6 @@ __all__ = [
     "UploadersProvider",
     "build_backup",
     "BackupProvider",
+    "UpdatesProvider",
     "make_app_container",
 ]
