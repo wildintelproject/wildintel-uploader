@@ -1,5 +1,5 @@
 """#248: the contract of the web API — what a route answers is said by a schema of its module's api_schemas, never a view or a record of a domain
-as it is; and the OpenAPI of the app, which says it, is made."""
+as it is; the OpenAPI of the app, which says it, is held by test_openapi.py."""
 import ast
 import importlib
 import inspect
@@ -69,14 +69,6 @@ def test_every_json_route_says_what_it_answers_with_a_schema():
     assert not undeclared, f"Routes that answer without a schema of their api_schemas: {undeclared}"
 
 
-def test_the_openapi_of_the_app_is_made_and_says_what_each_route_answers():
-    from wildintel_uploader.web.main import app
-
-    paths = app.openapi()["paths"]
-    answered = [op for item in paths.values() for op in item.values() if isinstance(op, dict) and "responses" in op]
-    assert len(answered) >= 130 and all("200" in op["responses"] or "201" in op["responses"] or "204" in op["responses"] for op in answered)
-
-
 def test_every_route_answers_with_an_exact_schema():
     """#251: a key always answered is required, one that is not says so, and one the schema does not say is refused — for every route of the API."""
     from wildintel_uploader.shared.answers import ExactAnswer
@@ -98,10 +90,3 @@ def test_every_route_of_the_app_is_one_of_the_routes_this_file_checks():
     operations = {(method.upper(), path) for path, item in app.openapi()["paths"].items() for method in item}
     found = {(method, route.path_format) for _, route in _routes() for method in route.methods if method != "HEAD"}
     assert operations == found
-
-
-def test_the_openapi_the_frontend_makes_its_types_from_is_up_to_date():
-    """#252: ``frontend/openapi.json`` is the OpenAPI of the routes. When a route changes, ``wucli frontend types`` makes it again — and, from it,
-    ``frontend/src/api.generated.ts``, which CI checks too."""
-    from wildintel_uploader.web import openapi
-    assert openapi.FILE.read_text(encoding="utf-8") == openapi.schema_text(), "frontend/openapi.json is out of date: run `wucli frontend types`"

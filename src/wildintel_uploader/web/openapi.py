@@ -1,5 +1,8 @@
 """The OpenAPI of the web API as a file the frontend generates its types from (#252): ``frontend/openapi.json``, kept in step with the routes by a test,
-and ``frontend/src/api.generated.ts``, made from it by ``npm run api:types`` (or ``wucli frontend types``)."""
+and ``frontend/src/api.generated.ts``, made from it by ``npm run api:types`` (or ``wucli frontend types``).
+
+    uv run python -m wildintel_uploader.web.openapi      # from src
+"""
 from __future__ import annotations
 
 import json
@@ -28,5 +31,9 @@ def write() -> Path:
     Returns:
         The file.
     """
-    FILE.write_text(schema_text(), encoding="utf-8")
+    FILE.write_text(schema_text(), encoding="utf-8", newline="\n")       # the same bytes on every system: no CRLF on Windows
     return FILE
+
+
+if __name__ == "__main__":
+    print(write())
