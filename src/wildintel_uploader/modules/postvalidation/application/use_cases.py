@@ -41,7 +41,7 @@ class PostvalidationUseCases(PostvalidationService):
                  on_check: OnCheck | None = None) -> dict:
         """See PostvalidationService.validate."""
         if not self._info.is_folder(folder):
-            raise PostvalidationError(f"Not a folder: {folder}")
+            raise PostvalidationError(f"The folder of this deployment is not there any more: untick it, or put the folder back ({folder}).")
         if context.tolerance_hours < 0:
             raise PostvalidationError("The tolerance can't be negative.")
         media = MediaFolder(folder, self._info, self._pmap)
