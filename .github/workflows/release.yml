@@ -1,8 +1,8 @@
 # Run by hand: GitHub → Actions → Release → Run workflow (choose the branch).
 name: Release
 
-# A tag vX.Y.Z builds the packages — Linux AppImage, Windows portable .exe,
-# macOS .dmg — and publishes the X.Y.Z release, its notes taken from
+# A tag vX.Y.Z builds the packages — Linux AppImage, .deb and .rpm, Windows
+# portable .exe, macOS .dmg — and publishes the X.Y.Z release, its notes taken from
 # CHANGELOG.md. Running it by hand (Actions → Release → Run workflow) refreshes
 # the rolling "dev" pre-release instead — never on a push to a branch.
 on:
@@ -68,7 +68,7 @@ jobs:
       matrix:
         include:
           # 22.04: an older glibc, so the AppImage runs on more distributions.
-          - name: Linux (.AppImage)
+          - name: Linux (.AppImage, .deb, .rpm)
             os: ubuntu-22.04
           - name: Windows (portable .exe)
             os: windows-latest
@@ -165,6 +165,14 @@ jobs:
 
           ARCH=x86_64 ./appimagetool AppDir/ "dist/camtrap-flow-${VERSION}-linux-x86_64.AppImage"
 
+      # ── Linux: .deb and .rpm ────────────────────────────────────────────────
+      - name: Build .deb and .rpm
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y rpm
+          sudo gem install fpm --version 1.16.0 --no-document
+          sh packaging/linux/build-packages.sh build/dist/wildintel-uploader "$VERSION" dist deb rpm
+
       # ── Windows: portable exe ───────────────────────────────────────────────
       - name: Stage portable exe
         if: runner.os == 'Windows'
@@ -191,6 +199,8 @@ jobs:
           name: packages-${{ runner.os }}${{ matrix.arch && format('-{0}', matrix.arch) || '' }}
           path: |
             dist/*.AppImage
+            dist/*.deb
+            dist/*.rpm
             dist/*.exe
             dist/*.dmg
 

@@ -38,6 +38,14 @@ Download the file for your system from the
 
     </div>
 
+    On Ubuntu 22.04, Debian 12, Fedora 36, RHEL 10 or later (glibc 2.35) you can install it instead, with the `.deb` or the `.rpm`; then
+    run `wildintel-uploader`, or open **Camtrap Flow** from the applications menu:
+
+    ```bash
+    sudo apt install ./camtrap-flow-X.Y.Z-linux-x86_64.deb    # Debian, Ubuntu; remove: sudo apt remove camtrap-flow
+    sudo dnf install ./camtrap-flow-X.Y.Z-linux-x86_64.rpm    # Fedora, RHEL;   remove: sudo dnf remove camtrap-flow
+    ```
+
 === "Windows"
 
     Download `camtrap-flow-X.Y.Z-windows-x64.exe` and double-click it. If Windows SmartScreen
