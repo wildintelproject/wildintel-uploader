@@ -67,6 +67,30 @@ def deployment_period(visits: list[dict], research_project_id: str, location_id:
     return cast(dt.datetime, _when(dated[index])), cast(dt.datetime, _when(end))   # dated: each has its date and time
 
 
+# The years a camera's clock goes back to, on 1 January, when its settings are lost (#398).
+FACTORY_YEARS = (1970, 2000, 2020)
+# A clock that resets at every trigger: at least this many segments of a factory date, none longer than a burst.
+RESETS_TO_GIVE_UP = 5
+BURST = dt.timedelta(minutes=1)
+
+
+def is_factory_date(when: dt.datetime) -> bool:
+    """Whether a time is just after a camera's factory date: the first hour of 1 January of one of ``FACTORY_YEARS``.
+
+    Args:
+        when: The time of an image.
+
+    Returns:
+        Whether it is.
+
+    Examples:
+        >>> from datetime import datetime as d
+        >>> is_factory_date(d(2020, 1, 1, 0, 0, 48)), is_factory_date(d(2020, 1, 1, 9)), is_factory_date(d(2026, 1, 1))
+        (True, False, False)
+    """
+    return when.year in FACTORY_YEARS and (when.month, when.day, when.hour) == (1, 1, 0)
+
+
 def segments(names: list[str], times: list[dt.datetime | None], period: Period | None, tolerance: dt.timedelta) -> list[dict]:
     """The runs of dated images whose time never goes backwards, in the camera's order — each taken with one setting of the clock —, how each fits
     the period, and the offset suggested for one that doesn't: the first to start when the deployment started, a later one to go on from where the
@@ -80,8 +104,10 @@ def segments(names: list[str], times: list[dt.datetime | None], period: Period |
         tolerance: How far out of the period an image may be and still be in it.
 
     Returns:
-        ``[{"first", "last", "first_index", "last_index", "first_time", "last_time", "count", "inside", "state", "suggestion", "note"}, …]`` — ``state``
+        ``[{"first", "last", "first_index", "last_index", "first_time", "last_time", "count", "inside", "state", "suggestion", "note", "default_date", "every_trigger"}, …]`` — ``state``
         is ``"ok"``, ``"partly"``, ``"outside"`` or, with no period, ``"unchecked"``; ``suggestion`` is ``{"offset_seconds", "why"}``, or None; ``note`` says why none is, or None.
+        ``default_date``: it is not in a period and starts at a camera's factory date. ``every_trigger``: it is one of many short ones of those, a clock
+        that reset at every trigger, whose real times can't be recovered: nothing is suggested for it.
 
     Examples:
         >>> from datetime import datetime as d, timedelta
@@ -107,13 +133,22 @@ def segments(names: list[str], times: list[dt.datetime | None], period: Period |
         segment["count"] += 1
         segment["inside"] += int(lo is None or hi is None or lo <= when <= hi)
         previous = when
+    for segment in out:
+        unplaced = segment["inside"] < segment["count"] or not period
+        segment["default_date"] = unplaced and is_factory_date(segment["first_time"])
+        segment["every_trigger"] = False
+    resets = [s for s in out if s["default_date"] and s["last_time"] - s["first_time"] < BURST]
+    if len(resets) >= RESETS_TO_GIVE_UP:
+        for segment in resets:
+            segment["every_trigger"] = True
+    before = None   # the last segment whose times can be gone on from
     for i, segment in enumerate(out):
         suggestion, note = None, None
-        if period and lo is not None and hi is not None and segment["inside"] < segment["count"]:
-            if i == 0:
+        if period and lo is not None and hi is not None and segment["inside"] < segment["count"] and not segment["every_trigger"]:
+            if before is None:
                 target, why = period[0], "so that it starts when the deployment started"
             else:
-                end = min(out[i - 1]["last_time"], dt.datetime.max - dt.timedelta(seconds=1))   # an absurd date must not overflow
+                end = min(before["last_time"], dt.datetime.max - dt.timedelta(seconds=1))   # an absurd date must not overflow
                 target, why = end + dt.timedelta(seconds=1), "so that it goes on from where the one before ended"
             apart, second = target - segment["first_time"], dt.timedelta(seconds=1)
             # whole seconds towards zero, with no float: one rounded up could end past the last date there is
@@ -123,16 +158,18 @@ def segments(names: list[str], times: list[dt.datetime | None], period: Period |
             left = sum(1 for t in moments[i] if not lo - start <= t - segment["first_time"] <= hi - start)
             if not left:
                 suggestion = {"offset_seconds": int(offset.total_seconds()), "why": why}
-            elif i and out[i - 1]["inside"] < out[i - 1]["count"]:
+            elif before and before["inside"] < before["count"]:
                 note = ("No shift is suggested yet: it would follow the segment before, which is not in the period. Fix that one first, or "
                         "shift this one by hand in the next step.")
-            elif i:
+            elif before:
                 note = ("No shift is suggested: the segment does not fit in what is left of the period after the segment before. If the clock "
                         "was wrong, shift these dates, or the part of them that is wrong, by hand in the next step.")
             else:
                 note = (f"No shift is suggested: moving all of it would still leave {left} image(s) outside the period. If only part of these "
                         "images has a wrong date, shift that part by hand in the next step.")
         segment["suggestion"], segment["note"] = suggestion, note
+        if not segment["every_trigger"]:
+            before = segment
         if not period:
             segment["state"] = "unchecked"   # nothing to compare with: never "in its period" (#397)
         else:
@@ -176,6 +213,13 @@ def timeline(folder: str, names: list[str], times: list[dt.datetime | None], per
         problems.append(f"{len(undated)} image(s) have no date.")
     if len(found) > 1:
         problems.append(f"The time goes backwards {len(found) - 1} time(s): the images make {len(found)} segments.")
+    resets = sum(1 for s in found if s["every_trigger"])
+    defaults = sum(1 for s in found if s["default_date"]) - resets
+    if resets:
+        problems.append(f"The camera's clock went back to its factory date at almost every trigger ({resets} segments): the real times of those "
+                        "images can't be recovered.")
+    if defaults:
+        problems.append(f"{defaults} segment(s) start at a camera's factory date: the clock was probably reset.")
     if outside:
         problems.append(f"{outside} image(s) were taken outside the deployment's period.")
     first = min((t for t in times if t is not None), default=None)

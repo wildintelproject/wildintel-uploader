@@ -45,6 +45,14 @@ const SEGMENT_STATE: Record<TimeSegment['state'], [string, string]> = {
   unchecked: ['Not checked', 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'],
 }
 
+const FACTORY_DATE = <span className="rounded-full px-2 py-0.5 text-xs font-semibold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300">Camera default date: the clock was probably reset</span>
+
+/** Said once for all the segments of a clock that reset at every trigger (#398), instead of listing them. */
+function resetsText(segments: TimeSegment[]) {
+  const images = segments.reduce((n, s) => n + s.count, 0)
+  return `The camera’s clock went back to its factory date at almost every trigger: ${segments.length} segments, ${images} image(s). Their real times can’t be recovered.`
+}
+
 /** The images' times against their order — a straight climb when the clock was right; the period as a band. */
 function TimeChart({ timeline }: { timeline: Timeline }) {
   const points = timeline.images.map((img, i) => ({ i, t: img.time ? Date.parse(`${img.time}Z`) : null })).filter((p): p is { i: number; t: number } => p.t !== null)
@@ -196,7 +204,9 @@ export default function TimeFixPage({ initial, onBack, parent = 'Utilities' }: {
   }
 
   const applyShift = () => offset && run(() => api.timefixShift(target(), first, last || null, offset, reason), 'Could not change the dates.')
-  const runNames = (seg: TimeSegment) => names.slice(names.indexOf(seg.first), names.indexOf(seg.last) + 1)
+  // Without the images with no date that lie between: they are in no segment, and are removed on their own.
+  const runNames = (seg: TimeSegment) => names.slice(names.indexOf(seg.first), names.indexOf(seg.last) + 1).filter((n) => !timeline?.undated.includes(n))
+  const resets = timeline?.segments.filter((seg) => seg.every_trigger) ?? []
   const runCount = first ? (last ? names.indexOf(last) - names.indexOf(first) + 1 : names.length - names.indexOf(first)) : 0
 
   return (
@@ -271,11 +281,13 @@ export default function TimeFixPage({ initial, onBack, parent = 'Utilities' }: {
             <h3 className="font-semibold mb-2">Segments</h3>
             <p className={`${hintClass} mb-2`}>A new segment starts wherever the time goes backwards from one image to the next — usually the clock reset or changed. {timeline.period ? 'The next step is to fix the ones that are not in their period.' : 'With no visit, they are not checked against a period.'}</p>
             <div className="space-y-2">
-              {timeline.segments.map((seg) => {
+              {resets.length > 0 && <p className="rounded-lg border border-amber-300 dark:border-amber-800 p-3 text-sm text-amber-800 dark:text-amber-300" role="status">{resetsText(resets)}</p>}
+              {timeline.segments.filter((seg) => !seg.every_trigger).map((seg) => {
                 const [text, tone] = SEGMENT_STATE[seg.state]
                 return (
                   <div key={seg.first} className="rounded-lg border border-zinc-200 dark:border-zinc-700 p-3 flex flex-wrap items-center gap-3">
                     <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tone}`}>{text}</span>
+                    {seg.default_date && FACTORY_DATE}
                     <span className="text-sm"><span className="font-mono">{seg.first}</span> → <span className="font-mono">{seg.last}</span> · {seg.count} image(s)</span>
                     <span className={hintClass}>{shown(seg.first_time)} → {shown(seg.last_time)}</span>
                   </div>
@@ -304,11 +316,18 @@ export default function TimeFixPage({ initial, onBack, parent = 'Utilities' }: {
             {timeline.period && timeline.segments.every((seg) => seg.state === 'ok') && timeline.undated.length === 0 && (
               <p className="text-sm text-emerald-700 dark:text-emerald-400" role="status">✔ Every segment is in its period: there is nothing to fix here.</p>
             )}
-            {timeline.segments.filter((seg) => seg.state !== 'ok' && seg.state !== 'unchecked').map((seg) => {
+            {resets.length > 0 && (
+              <div className="rounded-lg border border-amber-300 dark:border-amber-800 p-3 flex flex-wrap items-center gap-3">
+                <p className="basis-full text-sm text-amber-800 dark:text-amber-300">{resetsText(resets)}</p>
+                <button type="button" className={`${btnOutline} ml-auto`} disabled={busy} onClick={() => { setReason(''); setConfirm({ kind: 'remove', names: resets.flatMap(runNames) }) }}>Remove these images</button>
+              </div>
+            )}
+            {timeline.segments.filter((seg) => seg.state !== 'ok' && seg.state !== 'unchecked' && !seg.every_trigger).map((seg) => {
               const [text, tone] = SEGMENT_STATE[seg.state]
               return (
                 <div key={seg.first} className="rounded-lg border border-zinc-200 dark:border-zinc-700 p-3 flex flex-wrap items-center gap-3">
                   <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${tone}`}>{text}</span>
+                  {seg.default_date && FACTORY_DATE}
                   <span className="text-sm"><span className="font-mono">{seg.first}</span> → <span className="font-mono">{seg.last}</span> · {seg.count} image(s)</span>
                   <span className={hintClass}>{shown(seg.first_time)} → {shown(seg.last_time)}</span>
                   <div className="flex basis-full flex-wrap items-center gap-2 border-t border-zinc-200 dark:border-zinc-700 pt-3">
@@ -462,7 +481,7 @@ export default function TimeFixPage({ initial, onBack, parent = 'Utilities' }: {
           <HelpCard title="Segments" tone="text-amber-600 dark:text-amber-400" icon={HELP_ICONS.filter}>
             <p>A <strong>segment</strong> is a run of consecutive images taken with the camera’s clock in <strong>one setting</strong>. The images are read in the order the camera numbered them; while the time goes up they are in the same segment, and a <strong>new one starts wherever the time goes backwards</strong> from one image to the next.</p>
             <p className="mt-1.5">With a clock that worked, all the images make one segment. With several, the clock was reset or changed: for instance, when the batteries ran out the camera went back to its factory date, so <span className="font-mono">IMG_0001</span>–<span className="font-mono">IMG_0500</span> say 2026 and <span className="font-mono">IMG_0501</span> on say 2020.</p>
-            <p className="mt-1.5">Each segment is compared with the period of the visit (with a margin of a few hours) and says if it is <em>In its period</em>, <em>Partly outside</em> or <em>Outside its period</em>. Without a visit they say <em>Not checked</em>.</p>
+            <p className="mt-1.5">Each segment is compared with the period of the visit (with a margin of a few hours) and says if it is <em>In its period</em>, <em>Partly outside</em> or <em>Outside its period</em>. Without a visit they say <em>Not checked</em>. One that starts at a camera’s factory date (1 January 1970, 2000 or 2020, in the first hour) is marked as such; when the clock reset at almost every trigger they are said together, as their real times can’t be recovered.</p>
             <p className="mt-1.5">In the step <em>Fix the segments</em>, for each one that is not in its period you choose: <strong>move its images into the period</strong> — the shift is shown and asked before it is made: the first segment is moved to start when the deployment started, and each later one to go on from where the one before ended — or <strong>remove them</strong>. When moving the whole segment would not put all of it in the period, no shift is suggested and the segment says why: fix the one before first, it does not fit after it, or only part of it is wrong and is shifted by hand in the next step. The images with <em>No date</em> are not in any segment. Without a visit no segment is listed in this step: they were not checked.</p>
           </HelpCard>
           <HelpCard title="Fix the dates" tone="text-violet-600 dark:text-violet-400" icon={HELP_ICONS.tags}>
@@ -474,7 +493,7 @@ export default function TimeFixPage({ initial, onBack, parent = 'Utilities' }: {
             <p className="mt-1.5">Write <em>why</em>: it is kept with the fix.</p>
           </HelpCard>
           <HelpCard title="Remove images" tone="text-red-600 dark:text-red-400" icon={HELP_ICONS.upload}>
-            <p>The images whose time can’t be trusted, and that nothing tells when they were taken, can be removed from the folder: a segment that is outside its period, or the images with no date. They are <strong>deleted</strong> from the folder; their names are written down with the fix and the reason.</p>
+            <p>The images whose time can’t be trusted, and that nothing tells when they were taken, can be removed from the folder: a segment that is outside its period, the segments of a clock that reset at almost every trigger (all together), or the images with no date. They are <strong>deleted</strong> from the folder; their names are written down with the fix and the reason.</p>
           </HelpCard>
           <HelpCard title="Fixes made" tone="text-sky-600 dark:text-sky-400" icon={HELP_ICONS.progress}>
             <p>Every fix is written down in the folder, in <span className="font-mono">time_corrections.json</span>, and listed under <em>Fixes made</em>. A shift is undone by shifting back by the same amount.</p>

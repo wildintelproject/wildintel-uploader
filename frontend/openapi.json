@@ -13592,11 +13592,19 @@
       },
       "Segment": {
         "additionalProperties": false,
-        "description": "A run of images whose time never goes backwards.\n\nAttributes:\n    first_index: The position of its first image.\n    first: Its first image.\n    first_time: Its time, ISO 8601.\n    last_index: The position of its last image.\n    last: Its last image.\n    last_time: Its time.\n    count: How many images it has.\n    inside: How many are inside the deployment's period; all of them when there is no period.\n    state: ``ok``, ``partly`` or ``outside`` the period; ``unchecked`` when there is no period.\n    suggestion: What is suggested for it; None when nothing is.\n    note: Why no shift is suggested for a segment out of its period; None otherwise.",
+        "description": "A run of images whose time never goes backwards.\n\nAttributes:\n    first_index: The position of its first image.\n    first: Its first image.\n    first_time: Its time, ISO 8601.\n    last_index: The position of its last image.\n    last: Its last image.\n    last_time: Its time.\n    count: How many images it has.\n    inside: How many are inside the deployment's period; all of them when there is no period.\n    state: ``ok``, ``partly`` or ``outside`` the period; ``unchecked`` when there is no period.\n    suggestion: What is suggested for it; None when nothing is.\n    note: Why no shift is suggested for a segment out of its period; None otherwise.\n    default_date: Whether, not being in a period, it starts at a camera's factory date.\n    every_trigger: Whether it is one of many short ones of those: a clock that reset at every trigger.",
         "properties": {
           "count": {
             "title": "Count",
             "type": "integer"
+          },
+          "default_date": {
+            "title": "Default Date",
+            "type": "boolean"
+          },
+          "every_trigger": {
+            "title": "Every Trigger",
+            "type": "boolean"
           },
           "first": {
             "title": "First",
@@ -13669,7 +13677,9 @@
           "inside",
           "state",
           "suggestion",
-          "note"
+          "note",
+          "default_date",
+          "every_trigger"
         ],
         "title": "Segment",
         "type": "object"

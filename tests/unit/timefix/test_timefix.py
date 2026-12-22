@@ -137,6 +137,30 @@ def test_a_later_segment_says_why_it_gets_no_shift():
 
 
 
+def test_a_segment_at_a_factory_date_is_marked_unless_it_is_in_its_period():
+    times = [datetime(2026, 2, 10), datetime(2020, 1, 1, 0, 0, 48)]
+    assert [s["default_date"] for s in rules.segments(["a", "b"], times, PERIOD, timedelta(0))] == [False, True]
+    assert [s["default_date"] for s in rules.segments(["a", "b"], times, None, timedelta(0))] == [False, True]
+    midnight = (datetime(2019, 12, 1), datetime(2020, 2, 1))   # a real 1 January inside its period
+    assert rules.segments(["a"], [datetime(2020, 1, 1)], midnight, timedelta(0))[0]["default_date"] is False
+
+
+def test_a_clock_that_resets_at_every_trigger_is_said_once_and_gets_no_shift():
+    times = [datetime(2020, 1, 1, 0, 0, s) for _ in range(5) for s in (0, 1)]
+    seen = rules.timeline("f", [str(i) for i in range(10)], times, PERIOD, 0, [])
+    assert [(s["every_trigger"], s["suggestion"], s["note"]) for s in seen["segments"]] == [(True, None, None)] * 5
+    assert sum("can't be recovered" in p for p in seen["problems"]) == 1
+    assert not any(s["every_trigger"] for s in rules.segments([str(i) for i in range(8)], times[:8], PERIOD, timedelta(0)))
+
+
+def test_the_segment_after_the_resets_goes_on_from_the_last_one_with_a_real_time():
+    resets = [datetime(2020, 1, 1, 0, 0, s) for _ in range(5) for s in (0, 1)]
+    times = [datetime(2026, 2, 21), *resets, datetime(2019, 5, 5, 10)]
+    last = rules.segments([str(i) for i in range(len(times))], times, PERIOD, timedelta(0))[-1]
+    assert last["note"] is None
+    assert datetime(2019, 5, 5, 10) + timedelta(seconds=last["suggestion"]["offset_seconds"]) == datetime(2026, 2, 21, 0, 0, 1)
+
+
 def test_the_timeline_splits_where_the_time_goes_backwards(card):
     seen = _timefix().timeline(str(card), VISIT_OF)
 
