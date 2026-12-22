@@ -1257,6 +1257,10 @@ export interface TimeSegment {
   note: string | null
   state: components['schemas']['Segment']['state']
   suggestion: { offset_seconds: number; why: string } | null
+  /** Not in a period, and starting at a camera's factory date (#398). */
+  default_date: boolean
+  /** One of many short ones of those: a clock that reset at every trigger. */
+  every_trigger: boolean
 }
 export interface TimeCorrection {
   at: string

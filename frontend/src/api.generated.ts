@@ -8226,10 +8226,16 @@ export interface components {
          *         state: ``ok``, ``partly`` or ``outside`` the period; ``unchecked`` when there is no period.
          *         suggestion: What is suggested for it; None when nothing is.
          *         note: Why no shift is suggested for a segment out of its period; None otherwise.
+         *         default_date: Whether, not being in a period, it starts at a camera's factory date.
+         *         every_trigger: Whether it is one of many short ones of those: a clock that reset at every trigger.
          */
         Segment: {
             /** Count */
             count: number;
+            /** Default Date */
+            default_date: boolean;
+            /** Every Trigger */
+            every_trigger: boolean;
             /** First */
             first: string;
             /** First Index */

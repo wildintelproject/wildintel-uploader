@@ -8,6 +8,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## Upcoming release
 
 ### Added
+- **Fix dates and times marks the dates a camera goes back to when its clock resets** (#398): *Camera default date: the clock was probably reset*; a clock that reset at almost every trigger is said in one message, with no shift suggested.
 - **`.deb` and `.rpm` packages for Linux** (#369), besides the AppImage: the app is installed in `/opt/wildintel-uploader`, with the `wildintel-uploader` command and an entry in the applications menu.
 
 ### Security
