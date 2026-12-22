@@ -385,6 +385,35 @@ def _fields(errors: Any) -> list[dict[str, Any]]:
     return [{"type": str(e.get("type", "")), "loc": jsonable_encoder(list(e.get("loc", ()))), "msg": str(e.get("msg", ""))} for e in errors]
 
 
+def _deployment_dates(body: Any, errors: list[dict[str, Any]]) -> str:
+    """The deployment and the dates a request was refused for, to be logged (#402). Only those: the rest of what was sent may hold passwords (#370).
+
+    Args:
+        body: The body of the request.
+        errors: Its errors, as ``_fields`` gives them.
+
+    Returns:
+        ``deployment R0001-HAER_0710, start_date='…', end_date=None``, with the dates that are wrong, or nothing when none is.
+
+    Examples:
+        >>> body = {"deployment": {"deployment_id": "R0001-A", "end_date": None}, "password": "secret"}
+        >>> _deployment_dates(body, [{"loc": ["body", "deployment", "end_date"]}])
+        'deployment R0001-A, end_date=None'
+        >>> _deployment_dates(body, [{"loc": ["body", "password"]}])
+        ''
+        >>> _deployment_dates(body, [{"loc": ["body", "deployment", "other", "end_date"]}])
+        ''
+    """
+    deployment = body.get("deployment") if isinstance(body, dict) else None
+    if not isinstance(deployment, dict):
+        return ""
+    wrong = [e["loc"][2] for e in errors if len(e["loc"]) == 3 and e["loc"][:2] == ["body", "deployment"] and e["loc"][2] in ("start_date", "end_date")]
+    if not wrong:
+        return ""
+    said = ", ".join(f"{field}={str(value)[:40]!r}" if (value := deployment.get(field)) is not None else f"{field}=None" for field in wrong)
+    return f"deployment {str(deployment.get('deployment_id'))[:80]}, {said}"
+
+
 async def _invalid_request(request: Request, exc: Exception) -> JSONResponse:
     """A request that does not match the schema of its route, as a problem: each field that is wrong in ``errors``.
 
@@ -398,6 +427,8 @@ async def _invalid_request(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, RequestValidationError)
     errors = _fields(exc.errors())
     detail = "; ".join(f"{_where(e['loc'])}: {e['msg']}" for e in errors) or None
+    if dates := _deployment_dates(exc.body, errors):
+        logger.warning("%s %s refused: %s (%s)", request.method, request.url.path, detail, dates)
     return answer(problem(422, kind=INVALID_REQUEST, detail=detail, instance=request.url.path, errors=errors))
 
 

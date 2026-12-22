@@ -29,7 +29,7 @@ import { SOURCE_ORDER } from '../components/DateSourcePicker'
 import Notice, { BadgeIcon, Mark } from '../components/Notice'
 import type { DateSource, Period } from '../components/DateSourcePicker'
 import type { EpicollectEntry } from '../epicollectImport'
-import { isValidTimezone, shownErrors, stampTimezone, validateDeployment } from '../deploymentValidation'
+import { isValidTimezone, refusedDates, shownErrors, stampTimezone, validateDeployment } from '../deploymentValidation'
 import ResearchProjectPicker from '../components/ResearchProjectPicker'
 import RevisionSquares from '../components/RevisionSquares'
 import { MENU_ICONS, PageHeader } from '../components/TaskCard'
@@ -172,7 +172,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   useEffect(() => {
     if (!fixedProject || !defaultProject) return
     // Read again with another sensor method, the same project is taken as it is now, and what was entered stays (#310).
-    if (project?.acronym !== defaultProject.acronym) { setProject(defaultProject); setDrafts({}) }
+    if (project?.acronym !== defaultProject.acronym) { setProject(defaultProject); forgetDetails() }
     else if (project.sensor_method !== defaultProject.sensor_method) setProject(defaultProject)
   }, [fixedProject, defaultProject]) // eslint-disable-line react-hooks/exhaustive-deps
   const [localLocations, setLocalLocations] = useState<LocalLocation[]>([])
@@ -376,14 +376,29 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
 
   /** Links a folder to a visit (or none): what its details were is worked out again from it. */
   function linkFolder(name: string, key: string) {
+    // a folder whose visit is taken from it is left with nothing of it either
+    for (const [other, k] of Object.entries(folderVisit)) if (k === key && other !== name) forgetDetails(other)
     setFolderVisit((current) => {
       const next = { ...current }
       for (const [other, k] of Object.entries(next)) if (k === key && other !== name) delete next[other] // a visit is of one deployment
       if (key) next[name] = key; else delete next[name]
       return next
     })
-    setDrafts((all) => { const next = { ...all }; delete next[name]; return next })
-    sourcePicked.current.delete(name); guessRequested.current.delete(name)
+    forgetDetails(name)
+  }
+
+  /** Drops the details of a folder, or of all of them, to be worked out again — with where their dates came from, or they would not be given dates again (#402). */
+  function forgetDetails(name?: string) {
+    const without = <T,>(all: Record<string, T>) => {
+      if (name === undefined) return {}
+      const next = { ...all }
+      delete next[name]
+      return next
+    }
+    setDrafts(without)
+    setDateSources(without)
+    if (name === undefined) { sourcePicked.current.clear(); guessRequested.current.clear() }
+    else { sourcePicked.current.delete(name); guessRequested.current.delete(name) }
   }
 
   /** Picks the revision the visits are of — or none, to see them all: the ticked visits are of another one, so they are let go. */
@@ -391,7 +406,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
     setRevisionPick(revision)
     // the visits of the revision are all ticked, to be taken off one by one; with none picked, none is
     if (revision !== null && closedVisits) tickVisits(closedVisits.filter((c) => revisionOfVisit(c) === revision), true, new Set())
-    else if (pickedVisits.size > 0) { setPickedVisits(new Set()); setDrafts({}); setRevisionFromVisits(false) }
+    else if (pickedVisits.size > 0) { setPickedVisits(new Set()); forgetDetails(); setRevisionFromVisits(false) }
   }
 
   // The first revision of those offered — the latest — is picked when the visits are read, with all its visits ticked.
@@ -426,7 +441,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
 
   function applyPicked(next: Set<string>) {
     setPickedVisits(next)
-    setDrafts({})
+    forgetDetails()
     const first = (closedVisits ?? []).find((v) => next.has(visitKey(v)))
     const revision = first ? revisionOfVisit(first) : null
     if (first && revision) { revisionTouched.current = true; setRevision(String(revision)); setRevisionFromLog(null); setRevisionSuggested(false); setRevisionFromVisits(true) }
@@ -868,9 +883,10 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
     setChecking(true); setChecks({})
     setAccepted({})   // what was accepted was of the run before
     for (const d of toCheck) {
+      const sent = fieldsOf(d.name)
       try {
-        const result = await api.validateDeployment(d.path, fieldsOf(d.name), runnableDeploymentChecks, {
-          collectionName: null, expectedLocationId: drafts[d.name].fields.location_id || null, toleranceHours: Number(toleranceHours),
+        const result = await api.validateDeployment(d.path, sent, runnableDeploymentChecks, {
+          collectionName: null, expectedLocationId: sent.location_id || null, toleranceHours: Number(toleranceHours),
           researchProjectId: projectId || null, statistics: statistics ?? undefined,
           visit: visitOf(d.name) ? {
             left_session: visitOf(d.name)!.visit.session, left_sd: visitOf(d.name)!.visit.sd ?? null,
@@ -880,7 +896,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
         })
         setChecks((c) => ({ ...c, [d.name]: { result } }))
       } catch (e) {
-        setChecks((c) => ({ ...c, [d.name]: { error: e instanceof Error ? e.message : 'Could not check the deployment.' } }))
+        setChecks((c) => ({ ...c, [d.name]: { error: refusedDates(e, sent) ?? (e instanceof Error ? e.message : 'Could not check the deployment.') } }))
       }
     }
     setChecking(false)
@@ -1114,7 +1130,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
                       description={fixedProject
                         ? <>The <span className="font-mono font-semibold">{defaultProject?.acronym ?? defaultAcronym}</span> revision and the visits during which you put the SD cards that contain the images.</>
                         : 'The research project is the same for all of them. Research projects are kept in the collections folder.'}>
-            {!fixedProject && <ResearchProjectPicker value={projectId} onSelect={(picked) => { setProject(picked); setDrafts({}) }} />}
+            {!fixedProject && <ResearchProjectPicker value={projectId} onSelect={(picked) => { setProject(picked); forgetDetails() }} />}
             {originError && <p className="text-sm text-red-600 dark:text-red-400 mt-2">{originError}</p>}
             {projectId && closedVisits === null && <p role="status" className="text-sm text-zinc-500 dark:text-zinc-400">Reading the visits…</p>}
             {projectId && closedVisits !== null && closedVisits.length === 0 && (

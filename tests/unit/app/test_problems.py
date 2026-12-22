@@ -237,3 +237,26 @@ def test_every_kind_is_told_in_the_documentation():
 def test_the_examples_hold():
     result = doctest.testmod(problems)
     assert result.attempted > 0 and result.failed == 0
+
+
+def test_the_dates_a_deployment_is_refused_for_are_logged_and_nothing_else_of_it(caplog):
+    class Deployment(BaseModel):
+        deployment_id: str
+        start_date: int
+        notes: str
+
+    class Body(BaseModel):
+        deployment: Deployment
+
+    app = FastAPI()
+    problems.install(app)
+
+    @app.post("/check")
+    def check(body: Body) -> None:
+        pass
+
+    with caplog.at_level("WARNING"):
+        sent = {"deployment": {"deployment_id": "R0001-A", "start_date": "2026-01-09T11:24:00", "notes": "secret"}}
+        assert TestClient(app).post("/check", json=sent).status_code == 422
+    assert "deployment R0001-A, start_date='2026-01-09T11:24:00'" in caplog.text
+    assert "secret" not in caplog.text

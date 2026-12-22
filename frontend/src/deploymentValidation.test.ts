@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EMPTY_DEPLOYMENT_FIELDS } from './types'
 import type { DeploymentFields } from './types'
-import { offsetAt, shownErrors, stampTimezone, validateDeployment } from './deploymentValidation'
+import { offsetAt, refusedDates, shownErrors, stampTimezone, validateDeployment } from './deploymentValidation'
 
 const VALID: DeploymentFields = {
   ...EMPTY_DEPLOYMENT_FIELDS, deployment_id: 'dep1', latitude: 52.70442, longitude: 23.84995,
@@ -94,5 +94,26 @@ describe('timezone designators', () => {
     expect(stampTimezone('2024-07-01T12:00:00+02:00', 'Atlantic/Canary')).toBe('2024-07-01T12:00:00+01:00')
     expect(stampTimezone('2024-07-01T12:00:00', '')).toBe('2024-07-01T12:00:00')
     expect(stampTimezone('', 'Europe/Madrid')).toBe('')
+  })
+})
+
+describe('refusedDates', () => {
+  const refused = (...keys: string[]) => ({ problem: { errors: keys.map((k) => ({ loc: ['body', 'deployment', k] })) } })
+
+  it('says a missing date, a date with no time zone and a date badly written, each in its own words', () => {
+    const sent = { ...VALID, start_date: '', end_date: '2020-04-01T22:00:00' }
+    expect(refusedDates(refused('start_date', 'end_date'), sent)).toMatch(/dep1 has no start date.*end date of dep1 has no time zone: 2020-04-01T22:00:00/)
+    expect(refusedDates(refused('start_date'), { ...VALID, start_date: '2020-03-01 22:00:00+01:00' })).toMatch(/not written as the checks ask for it/)
+  })
+
+  it('says a missing end date, and one that has a value but was refused', () => {
+    expect(refusedDates(refused('end_date'), { ...VALID, end_date: '' })).toMatch(/dep1 has no end date/)
+    expect(refusedDates(refused('end_date'), { ...VALID, end_date: '2020-04-01 22:00:00+02:00' })).toMatch(/end date of dep1 is not written/)
+  })
+
+  it('says nothing when the refusal was not for the dates, or there is no list of errors', () => {
+    expect(refusedDates(refused('latitude'), VALID)).toBeNull()
+    expect(refusedDates({ problem: { errors: [null] } }, VALID)).toBeNull()
+    expect(refusedDates(new Error('x'), VALID)).toBeNull()
   })
 })

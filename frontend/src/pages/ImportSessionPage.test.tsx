@@ -556,6 +556,49 @@ describe('ImportSessionPage', () => {
     expect(screen.getByText('1. Choose the checks', { selector: 'h4' })).toBeInTheDocument() // done, shut, with its pencil
   })
 
+  it('gives a folder the dates of its visit again when its visit is changed (#402)', async () => {
+    await toDetails()
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Clear the visit of DONA_01' }))
+    await userEvent.click(screen.getByRole('combobox', { name: 'Visit of DONA_01' }))
+    await userEvent.click(screen.getAllByRole('option')[0])
+    await next()
+    await screen.findAllByText(/R0003-DONA_01/)
+    await next()
+    await userEvent.click(await screen.findByRole('button', { name: 'Run checks' }))
+
+    await waitFor(() => expect(mockedApi.validateDeployment).toHaveBeenCalledTimes(2))
+    expect(mockedApi.validateDeployment.mock.calls[0][1].start_date).toBe('2026-10-02T08:00:00+02:00')   // the visit's, not the images'
+    expect(mockedApi.validateDeployment.mock.calls[0][1].end_date).toBe('2026-11-02T08:14:05+01:00')
+  })
+
+  it('gives the folders the dates of their visits again when the visits ticked change (#402)', async () => {
+    await toDetails()
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select none' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: /^Select all/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Continue to the images/ }))
+    await next()
+    await screen.findAllByText(/R0003-DONA_01/)
+    await next()
+    await userEvent.click(await screen.findByRole('button', { name: 'Run checks' }))
+
+    await waitFor(() => expect(mockedApi.validateDeployment).toHaveBeenCalledTimes(2))
+    expect(mockedApi.validateDeployment.mock.calls.map((c) => c[1].start_date)).toEqual(['2026-10-02T08:00:00+02:00', '2026-10-02T09:30:00+02:00'])
+  })
+
+  it('says in plain words which date of which deployment the checks refused (#402)', async () => {
+    mockedApi.validateDeployment.mockRejectedValueOnce(Object.assign(new Error('deployment.start_date: Value error'), {
+      problem: { errors: [{ loc: ['body', 'deployment', 'start_date'] }] },
+    }))
+    await toDetails()
+    await next()
+    await userEvent.click(await screen.findByRole('button', { name: 'Run checks' }))
+
+    expect((await screen.findAllByText(/The start date of R0003-DONA_01 is not written as the checks ask for it \(2026-01-09T11:24:00\+01:00\): 2026-10-02T08:00:00\+02:00\./)).length).toBeGreaterThan(0)
+  })
+
   it('checks each deployment after the details', async () => {
     await toDetails()
     await next()
