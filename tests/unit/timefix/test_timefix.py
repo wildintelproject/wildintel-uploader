@@ -198,6 +198,7 @@ def test_without_a_visit_the_dates_cant_be_checked_against_a_period(card):
 
     assert seen["period"] is None and seen["segments"][1]["suggestion"] is None
     assert any("No visit was chosen" in p for p in seen["problems"])
+    assert [s["state"] for s in seen["segments"]] == ["unchecked", "unchecked"]   # never "in its period" (#397)
 
 
 def test_the_api_reads_the_timeline_with_the_visits_period_and_refuses_a_bad_run(card, visits):

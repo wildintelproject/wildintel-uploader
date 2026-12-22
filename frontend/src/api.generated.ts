@@ -8222,8 +8222,8 @@ export interface components {
          *         last: Its last image.
          *         last_time: Its time.
          *         count: How many images it has.
-         *         inside: How many are inside the deployment's period.
-         *         state: ``ok``, ``partly`` or ``outside`` the period.
+         *         inside: How many are inside the deployment's period; all of them when there is no period.
+         *         state: ``ok``, ``partly`` or ``outside`` the period; ``unchecked`` when there is no period.
          *         suggestion: What is suggested for it; None when nothing is.
          *         note: Why no shift is suggested for a segment out of its period; None otherwise.
          */
@@ -8250,7 +8250,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "ok" | "partly" | "outside";
+            state: "ok" | "partly" | "outside" | "unchecked";
             suggestion: components["schemas"]["Suggestion"] | null;
         };
         /**

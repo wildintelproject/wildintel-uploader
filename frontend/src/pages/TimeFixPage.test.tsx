@@ -63,6 +63,12 @@ describe('TimeFixPage', () => {
     expect(await screen.findByText(/shifted \+2 d 1 h 1 s/)).toBeInTheDocument()
   })
 
+  it('says there is nothing to fix when every segment is in the period of the visit', async () => {
+    mockedApi.timefixTimeline.mockResolvedValue({ ...BROKEN, segments: [BROKEN.segments[0]], undated: [], outside: 0, problems: [], ok: true })
+    await openFolder()
+    expect(screen.getByText(/there is nothing to fix here/)).toBeInTheDocument()
+  })
+
   it('says why no shift is suggested for a segment (#316)', async () => {
     const note = 'No shift is suggested: moving all of it would still leave 1 image(s) outside the period.'
     mockedApi.timefixTimeline.mockResolvedValue({ ...BROKEN, segments: [BROKEN.segments[0], { ...BROKEN.segments[1], suggestion: null, note }] })
@@ -130,6 +136,22 @@ describe('without a visit', () => {
 
     await screen.findByRole('heading', { name: 'Segments' })
     expect(mockedApi.timefixTimeline).toHaveBeenCalledWith({ folder: FOLDER })
+  })
+
+  it('says the segments were not checked, never that they are in their period (#397)', async () => {
+    mockedApi.timefixTimeline.mockResolvedValue({
+      ...BROKEN, period: null, undated: [], outside: 0, problems: ["No visit was chosen: the dates can't be checked against the deployment's period."],
+      segments: BROKEN.segments.map((s) => ({ ...s, state: 'unchecked' as const, inside: s.count, suggestion: null })),
+    })
+    render(<TimeFixPage />)
+    await userEvent.type(await screen.findByLabelText('Folder'), FOLDER)
+    await userEvent.click(screen.getByRole('button', { name: 'Check the dates' }))
+
+    expect(await screen.findAllByText('Not checked')).toHaveLength(2)
+    expect(screen.getByText(/the segments were not checked against a period/)).toBeInTheDocument()
+    expect(screen.queryByText('In its period')).not.toBeInTheDocument()
+    expect(screen.queryByText(/there is nothing to fix here/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/What do you want to do with/)).not.toBeInTheDocument()
   })
 })
 

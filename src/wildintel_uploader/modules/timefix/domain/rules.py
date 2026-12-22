@@ -81,7 +81,7 @@ def segments(names: list[str], times: list[dt.datetime | None], period: Period |
 
     Returns:
         ``[{"first", "last", "first_index", "last_index", "first_time", "last_time", "count", "inside", "state", "suggestion", "note"}, …]`` — ``state``
-        is ``"ok"``, ``"partly"`` or ``"outside"``; ``suggestion`` is ``{"offset_seconds", "why"}``, or None; ``note`` says why none is, or None.
+        is ``"ok"``, ``"partly"``, ``"outside"`` or, with no period, ``"unchecked"``; ``suggestion`` is ``{"offset_seconds", "why"}``, or None; ``note`` says why none is, or None.
 
     Examples:
         >>> from datetime import datetime as d, timedelta
@@ -133,7 +133,10 @@ def segments(names: list[str], times: list[dt.datetime | None], period: Period |
                 note = (f"No shift is suggested: moving all of it would still leave {left} image(s) outside the period. If only part of these "
                         "images has a wrong date, shift that part by hand in the next step.")
         segment["suggestion"], segment["note"] = suggestion, note
-        segment["state"] = "ok" if segment["inside"] == segment["count"] else ("outside" if segment["inside"] == 0 else "partly")
+        if not period:
+            segment["state"] = "unchecked"   # nothing to compare with: never "in its period" (#397)
+        else:
+            segment["state"] = "ok" if segment["inside"] == segment["count"] else ("outside" if segment["inside"] == 0 else "partly")
     for segment in out:
         segment["first_time"], segment["last_time"] = segment["first_time"].isoformat(), segment["last_time"].isoformat()
     return out
