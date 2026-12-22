@@ -47,9 +47,10 @@ def download_url(release: Release, system: str) -> str | None:
         The address to download it, or None.
     """
     keyword = platform_keyword(system)
-    for asset in release.get("assets") or []:
-        if keyword in asset.get("name", "").lower():
-            return asset.get("browser_download_url")
+    built = [a for a in release.get("assets") or [] if keyword in a.get("name", "").lower()]
+    # Linux has the AppImage, the .deb and the .rpm (#369): the AppImage, which runs on any distribution, whatever their order.
+    for asset in sorted(built, key=lambda a: a.get("name", "").lower().endswith((".deb", ".rpm"))):
+        return asset.get("browser_download_url")
     return release.get("html_url")
 
 

@@ -10,7 +10,7 @@ Uso (o, equivalente, `uv run wildintel-uploader …`):
     uv run wucli backend test [-v] [-k filtro]
     uv run wucli frontend dev|build|preview|test|lint
     uv run wucli docs serve|build|screenshots [nombre …]
-    uv run wucli package build [--format auto|appimage|windows|macos] [--version 0.1.0]
+    uv run wucli package build [--format auto|appimage|deb|rpm|windows|macos] [--version 0.1.0]
     uv run wucli dump-source [-o source.txt] [--split] [--max-kb 500]
 """
 import os
@@ -67,6 +67,8 @@ class ServeMode(str, Enum):
 class PackageFormat(str, Enum):
     auto     = "auto"
     appimage = "appimage"
+    deb      = "deb"
+    rpm      = "rpm"
     windows  = "windows"
     macos    = "macos"
 
@@ -323,7 +325,7 @@ def dump_source(
 
 # ── package ───────────────────────────────────────────────────────────────────
 
-package_app = typer.Typer(help="Construye los paquetes de distribución (.AppImage / .exe / .dmg).")
+package_app = typer.Typer(help="Construye los paquetes de distribución (.AppImage / .deb / .rpm / .exe / .dmg).")
 app.add_typer(package_app, name="package")
 
 # Cada formato se construye en su propio sistema: PyInstaller no hace
@@ -381,6 +383,24 @@ def _build_appimage(version: str) -> None:
     _report(out)
 
 
+def _build_linux_package(version: str, fmt: str) -> None:
+    """El .deb o el .rpm, con el mismo script que la release (packaging/linux/build-packages.sh)."""
+    _require("fpm", "Instálalo con: gem install fpm --version 1.16.0")
+    if fmt == "rpm":
+        _require("rpmbuild", "Instala rpm-build (Fedora) o rpm (Debian/Ubuntu).")
+    built = _pyinstaller(version, onedir=True)
+    _run("sh", str(ROOT_DIR / "packaging" / "linux" / "build-packages.sh"), str(built), version, str(DIST_DIR), fmt)
+    _report(DIST_DIR / f"{PACKAGE_NAME}-{version}-linux-x86_64.{fmt}")
+
+
+def _build_deb(version: str) -> None:
+    _build_linux_package(version, "deb")
+
+
+def _build_rpm(version: str) -> None:
+    _build_linux_package(version, "rpm")
+
+
 def _build_windows(version: str) -> None:
     built = _pyinstaller(version, onedir=False)
     out = DIST_DIR / f"{PACKAGE_NAME}-{version}-windows-x64.exe"
@@ -403,14 +423,15 @@ def _build_macos(version: str) -> None:
 @package_app.command("build")
 def package_build(
     fmt: PackageFormat = typer.Option(PackageFormat.auto, "--format", "-f",
-                                      help="Formato: auto (el de este sistema), appimage, windows o macos."),
+                                      help="Formato: auto (el de este sistema), appimage, deb, rpm, windows o macos."),
     version: str | None = typer.Option(None, "--version", "-v",
                                        help="Versión (por defecto: el tag de git, o 0.0.0-dev)."),
 ) -> None:
     """Construye el paquete de este sistema en dist/ — igual que la release."""
     native = _NATIVE.get(sys.platform)
     target = native if fmt == PackageFormat.auto else fmt
-    if target is None or target != native:
+    linux_only = (PackageFormat.deb, PackageFormat.rpm)
+    if target is None or (target != native and not (sys.platform == "linux" and target in linux_only)):
         console.print(f"[red]✘  {fmt.value} no se puede construir en este sistema ({sys.platform}).[/red]  "
                       "Cada paquete se construye en su propio sistema — o en GitHub, con release.yml.")
         raise typer.Exit(1)
@@ -420,7 +441,8 @@ def package_build(
                         title="Camtrap Flow — package"))
     DIST_DIR.mkdir(parents=True, exist_ok=True)
     {PackageFormat.appimage: _build_appimage, PackageFormat.windows: _build_windows,
-     PackageFormat.macos: _build_macos}[target](v)
+     PackageFormat.macos: _build_macos,
+     PackageFormat.deb: _build_deb, PackageFormat.rpm: _build_rpm}[target](v)
 
 
 # ── entry point ───────────────────────────────────────────────────────────────

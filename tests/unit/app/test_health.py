@@ -58,6 +58,11 @@ def test_check_is_up_to_date_when_nothing_newer_exists():
     assert body["latest"] == "0.3.0" and body["update_available"] is False and body["error"] is None
 
 
+def test_check_on_linux_offers_the_appimage_whatever_the_order_of_the_packages():
+    names = [f"camtrap-flow-0.2.0-linux-x86_64.{ext}" for ext in ("deb", "rpm", "AppImage")]
+    assert _check(payload=_releases("v0.2.0", assets=names))["download_url"].endswith(".AppImage")
+
+
 def test_check_download_url_is_the_asset_for_this_os():
     payload = _releases("v0.2.0", assets=["z-0.2.0-linux-x86_64.AppImage", "z-0.2.0-windows-x64.exe"])
 

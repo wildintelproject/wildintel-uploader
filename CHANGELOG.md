@@ -7,6 +7,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Added
+- **`.deb` and `.rpm` packages for Linux** (#369), besides the AppImage: the app is installed in `/opt/wildintel-uploader`, with the `wildintel-uploader` command and an entry in the applications menu.
+
 ### Security
 - **The local access of the app is the one of camtrap-verify** (#384): a token or a cookie with a character that is not ASCII is refused (it answered a 500); `/openapi.json`, `/docs` and `/redoc` ask for the cookie like `/api/…`; what changes something is answered only when `Sec-Fetch-Site` says it is of this origin (a 403, the new problem kind `not-same-origin`), because a browser sends the cookie to every port of `127.0.0.1`; a WebSocket asks for the host and the cookie; `allowed_hosts` may have a port; the redirect of the first load keeps the path as it was asked; and the log hides the token whatever its arguments are made of. Every answer says `Cross-Origin-Resource-Policy: same-origin`, as in wildintel-zooniverse.
 
