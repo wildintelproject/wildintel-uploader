@@ -52,7 +52,7 @@ function TimeChart({ timeline }: { timeline: Timeline }) {
   const W = 720, H = 220, L = 120, R = 12, T = 12, B = 28
   const start = timeline.period ? Date.parse(`${timeline.period.start}Z`) : null
   const end = timeline.period ? Date.parse(`${timeline.period.end}Z`) : null
-  const values = [...points.map((p) => p.t), ...(start && end ? [start, end] : [])]
+  const values = [...points.map((p) => p.t), ...(start !== null && end !== null ? [start, end] : [])]
   const lo = Math.min(...values), hi = Math.max(...values)
   const span = hi - lo || 1
   const n = Math.max(1, timeline.images.length - 1)
@@ -63,7 +63,7 @@ function TimeChart({ timeline }: { timeline: Timeline }) {
   return (
     <figure className="overflow-x-auto">
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full min-w-[32rem] text-zinc-500 dark:text-zinc-400" role="img" aria-label="Time of each image, in the camera's order">
-        {start && end && <rect x={L} width={W - L - R} y={y(end)} height={Math.max(1, y(start) - y(end))} className="fill-emerald-500/15" />}
+        {start !== null && end !== null && <rect x={L} width={W - L - R} y={y(end)} height={Math.max(1, y(start) - y(end))} className="fill-emerald-500/15" />}
         {ticks.map((t) => (
           <g key={t}>
             <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="currentColor" strokeOpacity={0.15} />
@@ -71,8 +71,8 @@ function TimeChart({ timeline }: { timeline: Timeline }) {
           </g>
         ))}
         {points.map((p) => {
-          const inside = !start || !end || (p.t >= start - timeline.tolerance_hours * 3.6e6 && p.t <= end + timeline.tolerance_hours * 3.6e6)
-          return <circle key={p.i} cx={x(p.i)} cy={y(p.t)} r={points.length > 500 ? 1.2 : 2.5} className={!start || !end ? 'fill-zinc-500 dark:fill-zinc-400' : inside ? 'fill-blue-600 dark:fill-blue-400' : 'fill-red-600 dark:fill-red-400'} />
+          const inside = start === null || end === null || (p.t >= start - timeline.tolerance_hours * 3.6e6 && p.t <= end + timeline.tolerance_hours * 3.6e6)
+          return <circle key={p.i} cx={x(p.i)} cy={y(p.t)} r={points.length > 500 ? 1.2 : 2.5} className={start === null || end === null ? 'fill-zinc-500 dark:fill-zinc-400' : inside ? 'fill-blue-600 dark:fill-blue-400' : 'fill-red-600 dark:fill-red-400'} />
         })}
         <text x={L} y={H - 8} fontSize="11" fill="currentColor">first image</text>
         <text x={W - R} y={H - 8} fontSize="11" fill="currentColor" textAnchor="end">last image</text>
