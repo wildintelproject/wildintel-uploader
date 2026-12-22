@@ -42,6 +42,7 @@ const SEGMENT_STATE: Record<TimeSegment['state'], [string, string]> = {
   ok: ['In its period', 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'],
   partly: ['Partly outside', 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300'],
   outside: ['Outside its period', 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300'],
+  unchecked: ['Not checked', 'bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300'],
 }
 
 /** The images' times against their order — a straight climb when the clock was right; the period as a band. */
@@ -71,12 +72,12 @@ function TimeChart({ timeline }: { timeline: Timeline }) {
         ))}
         {points.map((p) => {
           const inside = !start || !end || (p.t >= start - timeline.tolerance_hours * 3.6e6 && p.t <= end + timeline.tolerance_hours * 3.6e6)
-          return <circle key={p.i} cx={x(p.i)} cy={y(p.t)} r={points.length > 500 ? 1.2 : 2.5} className={inside ? 'fill-blue-600 dark:fill-blue-400' : 'fill-red-600 dark:fill-red-400'} />
+          return <circle key={p.i} cx={x(p.i)} cy={y(p.t)} r={points.length > 500 ? 1.2 : 2.5} className={!start || !end ? 'fill-zinc-500 dark:fill-zinc-400' : inside ? 'fill-blue-600 dark:fill-blue-400' : 'fill-red-600 dark:fill-red-400'} />
         })}
         <text x={L} y={H - 8} fontSize="11" fill="currentColor">first image</text>
         <text x={W - R} y={H - 8} fontSize="11" fill="currentColor" textAnchor="end">last image</text>
       </svg>
-      <figcaption className={hintClass}>Each dot is an image, in the camera&rsquo;s order; the green band is the deployment&rsquo;s period. Red dots fall outside it.</figcaption>
+      <figcaption className={hintClass}>Each dot is an image, in the camera&rsquo;s order; {timeline.period ? 'the green band is the deployment’s period. Red dots fall outside it.' : 'with no visit there is no period to compare them with.'}</figcaption>
     </figure>
   )
 }
@@ -268,7 +269,7 @@ export default function TimeFixPage({ initial, onBack, parent = 'Utilities' }: {
 
           <section aria-label="Segments">
             <h3 className="font-semibold mb-2">Segments</h3>
-            <p className={`${hintClass} mb-2`}>A new segment starts wherever the time goes backwards from one image to the next — usually the clock reset or changed. The next step is to fix the ones that are not in their period.</p>
+            <p className={`${hintClass} mb-2`}>A new segment starts wherever the time goes backwards from one image to the next — usually the clock reset or changed. {timeline.period ? 'The next step is to fix the ones that are not in their period.' : 'With no visit, they are not checked against a period.'}</p>
             <div className="space-y-2">
               {timeline.segments.map((seg) => {
                 const [text, tone] = SEGMENT_STATE[seg.state]
@@ -297,10 +298,13 @@ export default function TimeFixPage({ initial, onBack, parent = 'Utilities' }: {
                   description="For each segment that is not in its period: move its images into it, or remove them.">
         {timeline && (
           <section className="space-y-3" aria-label="Fix the segments">
-            {timeline.segments.every((seg) => seg.state === 'ok') && timeline.undated.length === 0 && (
+            {!timeline.period && timeline.segments.length > 0 && (
+              <p className="text-sm text-amber-700 dark:text-amber-400" role="status">No visit was chosen, so the segments were not checked against a period. Choose the visit in the first step to check them, or shift the dates by hand in the next step.</p>
+            )}
+            {timeline.period && timeline.segments.every((seg) => seg.state === 'ok') && timeline.undated.length === 0 && (
               <p className="text-sm text-emerald-700 dark:text-emerald-400" role="status">✔ Every segment is in its period: there is nothing to fix here.</p>
             )}
-            {timeline.segments.filter((seg) => seg.state !== 'ok').map((seg) => {
+            {timeline.segments.filter((seg) => seg.state !== 'ok' && seg.state !== 'unchecked').map((seg) => {
               const [text, tone] = SEGMENT_STATE[seg.state]
               return (
                 <div key={seg.first} className="rounded-lg border border-zinc-200 dark:border-zinc-700 p-3 flex flex-wrap items-center gap-3">
@@ -458,8 +462,8 @@ export default function TimeFixPage({ initial, onBack, parent = 'Utilities' }: {
           <HelpCard title="Segments" tone="text-amber-600 dark:text-amber-400" icon={HELP_ICONS.filter}>
             <p>A <strong>segment</strong> is a run of consecutive images taken with the camera’s clock in <strong>one setting</strong>. The images are read in the order the camera numbered them; while the time goes up they are in the same segment, and a <strong>new one starts wherever the time goes backwards</strong> from one image to the next.</p>
             <p className="mt-1.5">With a clock that worked, all the images make one segment. With several, the clock was reset or changed: for instance, when the batteries ran out the camera went back to its factory date, so <span className="font-mono">IMG_0001</span>–<span className="font-mono">IMG_0500</span> say 2026 and <span className="font-mono">IMG_0501</span> on say 2020.</p>
-            <p className="mt-1.5">Each segment is compared with the period of the visit (with a margin of a few hours) and says if it is <em>In its period</em>, <em>Partly outside</em> or <em>Outside its period</em>.</p>
-            <p className="mt-1.5">In the step <em>Fix the segments</em>, for each one that is not in its period you choose: <strong>move its images into the period</strong> — the shift is shown and asked before it is made: the first segment is moved to start when the deployment started, and each later one to go on from where the one before ended — or <strong>remove them</strong>. When moving the whole segment would not put all of it in the period, no shift is suggested and the segment says why: fix the one before first, it does not fit after it, or only part of it is wrong and is shifted by hand in the next step. The images with <em>No date</em> are not in any segment.</p>
+            <p className="mt-1.5">Each segment is compared with the period of the visit (with a margin of a few hours) and says if it is <em>In its period</em>, <em>Partly outside</em> or <em>Outside its period</em>. Without a visit they say <em>Not checked</em>.</p>
+            <p className="mt-1.5">In the step <em>Fix the segments</em>, for each one that is not in its period you choose: <strong>move its images into the period</strong> — the shift is shown and asked before it is made: the first segment is moved to start when the deployment started, and each later one to go on from where the one before ended — or <strong>remove them</strong>. When moving the whole segment would not put all of it in the period, no shift is suggested and the segment says why: fix the one before first, it does not fit after it, or only part of it is wrong and is shifted by hand in the next step. The images with <em>No date</em> are not in any segment. Without a visit no segment is listed in this step: they were not checked.</p>
           </HelpCard>
           <HelpCard title="Fix the dates" tone="text-violet-600 dark:text-violet-400" icon={HELP_ICONS.tags}>
             <p>Pick the run of images — <em>From image</em> and <em>To image</em>, up to the last one if none is said — and how far to move them:</p>

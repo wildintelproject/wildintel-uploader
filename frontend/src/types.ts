@@ -1254,7 +1254,7 @@ export interface TimeSegment {
   inside: number
   /** Why no shift is suggested for a segment out of its period (#316). */
   note: string | null
-  state: 'ok' | 'outside' | 'partly'
+  state: 'ok' | 'outside' | 'partly' | 'unchecked'
   suggestion: { offset_seconds: number; why: string } | null
 }
 export interface TimeCorrection {

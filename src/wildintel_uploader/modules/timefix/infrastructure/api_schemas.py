@@ -112,8 +112,8 @@ class Segment(ExactAnswer):
         last: Its last image.
         last_time: Its time.
         count: How many images it has.
-        inside: How many are inside the deployment's period.
-        state: ``ok``, ``partly`` or ``outside`` the period.
+        inside: How many are inside the deployment's period; all of them when there is no period.
+        state: ``ok``, ``partly`` or ``outside`` the period; ``unchecked`` when there is no period.
         suggestion: What is suggested for it; None when nothing is.
         note: Why no shift is suggested for a segment out of its period; None otherwise.
     """
@@ -125,7 +125,7 @@ class Segment(ExactAnswer):
     last_time: str
     count: int
     inside: int
-    state: Literal["ok", "partly", "outside"]
+    state: Literal["ok", "partly", "outside", "unchecked"]
     suggestion: Suggestion | None
     note: str | None
 

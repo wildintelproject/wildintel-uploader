@@ -33,8 +33,9 @@ settings are lost halfway. So the images, in the order the camera numbered them,
 | `ok` | All its images are in the deployment's period, widened by `POSTVALIDATION.tolerance_hours` |
 | `partly` | Some are |
 | `outside` | None is |
+| `unchecked` | No visit was chosen: there is no period to compare with |
 
-For a segment that is not `ok`, an offset is suggested: the first segment to start when the deployment started, a later one to go on from a
+For a segment that is `partly` or `outside`, an offset is suggested: the first segment to start when the deployment started, a later one to go on from a
 second after the one before ended. The period is the visits' — from the visit that left the camera to the next one at the same location that
 collected the card —, as the cameras' clock shows it.
 
