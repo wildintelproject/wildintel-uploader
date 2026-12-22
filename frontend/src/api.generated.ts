@@ -1692,7 +1692,8 @@ export interface paths {
         };
         /**
          * Download Log
-         * @description The current log file — to attach to a bug report.
+         * @description The current log file — to attach to a bug report. It is read once and sent as it was then: the app writes to it while it is sent, and a file
+         *     that grows after its length was said made the answer fail (#402).
          */
         get: operations["download_log_api_settings_log_get"];
         put?: never;
