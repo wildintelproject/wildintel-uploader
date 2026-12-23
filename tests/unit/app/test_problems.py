@@ -88,6 +88,20 @@ def test_a_request_that_does_not_match_its_schema_says_which_fields():
     assert found["detail"].startswith("count: ") and [e["loc"] for e in found["errors"]] == [["body", "count"]]
 
 
+def test_the_fields_that_are_wrong_never_say_what_was_sent():
+    answer = _client().post("/body", json={"count": "many", "secret": "hunter2"})
+    found = answer.json()
+    assert answer.status_code == 422 and "hunter2" not in answer.text
+    assert all(set(e) == {"type", "loc", "msg"} for e in found["errors"])
+    assert [e["loc"] for e in found["errors"]] == [["body", "name"], ["body", "count"]]
+
+
+def test_a_body_with_a_number_json_cannot_hold_is_still_an_invalid_request_and_not_a_500():
+    answer = _client().post("/body", content='{"name": NaN, "count": 1}', headers={"content-type": "application/json"})
+    found = answer.json()
+    assert answer.status_code == 422 and found["type"].endswith("#invalid-request") and found["errors"][0]["loc"] == ["body", "name"]
+
+
 def test_what_fails_unforeseen_is_a_500_with_no_traceback():
     answer = _client().get("/boom")
     assert answer.status_code == 500 and answer.json()["type"].endswith("#server-error") and "unforeseen" not in answer.text
@@ -111,12 +125,106 @@ def test_the_errors_of_the_app_are_problems():
     assert answer.json()["type"].endswith("#unknown-project")
 
 
+def test_the_title_of_a_status_that_http_has_no_name_for_is_error_and_does_not_fail():
+    assert problems.problem(499, detail="Closed.")["title"] == "Error"
+
+
+def test_an_answer_that_has_no_body_has_none():
+    app = FastAPI()
+    problems.install(app)
+
+    @app.get("/same")
+    def same() -> dict:
+        raise HTTPException(304)
+
+    answer = TestClient(app).get("/same")
+    assert answer.status_code == 304 and answer.content == b""
+
+
+def test_an_http_exception_of_a_server_error_with_no_kind_of_its_own_is_the_kind_server_error():
+    app = FastAPI()
+    problems.install(app)
+
+    @app.get("/broken")
+    def broken() -> dict:
+        raise HTTPException(503, "Down.")
+
+    body = TestClient(app).get("/broken").json()
+    assert body["type"] == problems.SERVER_ERROR.type and body["status"] == 503 and body["detail"] == "Down."
+
+
+def test_the_fields_that_are_wrong_in_a_detail_never_say_the_value_that_was_sent():
+    app = FastAPI()
+    problems.install(app)
+
+    @app.get("/fields")
+    def fields() -> dict:
+        raise HTTPException(422, {"message": "No.", "errors": [{"type": "missing", "loc": ("body", "a"), "msg": "Required", "input": "s3cret"}]})
+
+    body = TestClient(app).get("/fields").json()
+    assert body["detail"] == "No." and body["errors"] == [{"type": "missing", "loc": ["body", "a"], "msg": "Required"}]
+
+
 def test_the_openapi_says_the_errors_are_problems():
     from wildintel_uploader.web.main import app
     api = app.openapi()
     assert "Problem" in api["components"]["schemas"]
     every = [op["responses"] for ops in api["paths"].values() for op in ops.values()]
     assert every and all({"4XX", "5XX"} <= set(responses) for responses in every)
+
+
+def test_the_openapi_says_the_media_type_the_api_answers_and_the_fields_of_a_request_that_is_not_valid():
+    from wildintel_uploader.web.main import app
+    api = app.openapi()
+    assert {"Problem", "FieldProblem"} <= set(api["components"]["schemas"])
+    assert "errors" in api["components"]["schemas"]["Problem"]["properties"]
+    assert set(api["components"]["schemas"]["FieldProblem"]["properties"]) == {"type", "loc", "msg"}
+    for path, ops in api["paths"].items():
+        for method, operation in ops.items():
+            if not isinstance(operation, dict):                              # a path item may hold more than operations
+                continue
+            for status in ("4XX", "422", "5XX"):
+                if status not in operation["responses"]:
+                    continue
+                content = operation["responses"][status]["content"]
+                assert list(content) == ["application/problem+json"], f"{method.upper()} {path} {status}"
+                assert content["application/problem+json"]["schema"]["$ref"].endswith("/Problem")
+
+
+def test_the_openapi_is_made_again_when_the_routes_change_and_when_it_was_made_before_install():
+    app = FastAPI(responses=problems.RESPONSES)
+    before = app.openapi()                                                  # made before install and cached by FastAPI
+    problems.install(app)
+
+    @app.get("/a")
+    def a() -> dict:
+        return {}
+
+    assert "/a" in app.openapi()["paths"]                                   # the routes that came after
+    responses = app.openapi()["paths"]["/a"]["get"]["responses"]
+    assert list(responses["422"]["content"]) == ["application/problem+json"] and before is not app.openapi()
+
+    @app.get("/b")
+    def b() -> dict:
+        return {}
+
+    assert {"/a", "/b"} <= set(app.openapi()["paths"])                      # a route added after the first OpenAPI is there too
+
+
+def test_the_media_type_is_moved_only_where_the_problem_is_said_and_whatever_a_path_holds_is_left():
+    ref = {"schema": {"$ref": "#/components/schemas/Problem"}}
+    schema = {"paths": {"/x": {"parameters": [{"name": "id", "in": "query"}], "summary": "x",
+                               "get": {"responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Other"}}}},
+                                                     "404": {"description": "no content"},
+                                                     "422": {"content": {"application/json": ref}},
+                                                     "409": {"content": {"application/json": ref, "application/problem+json": {"schema": {"type": "object"}}}}}}}}}
+    done = problems._as_problem_media(schema)["paths"]["/x"]["get"]["responses"]
+    assert list(done["200"]["content"]) == ["application/json"]             # an answer that is not a problem
+    assert "content" not in done["404"] and list(done["422"]["content"]) == ["application/problem+json"]
+    assert done["409"]["content"] == {"application/problem+json": {"schema": {"type": "object"}}}      # what the route says of its own is kept
+    import copy
+    assert problems._as_problem_media(copy.deepcopy(schema)) == schema      # again: nothing changes
+    assert problems._as_problem_media({"paths": {"/y": {"get": {"responses": {"200": {"content": None}}}}}})        # a null content is left alone
 
 
 def test_every_kind_is_told_in_the_documentation():
@@ -129,3 +237,69 @@ def test_every_kind_is_told_in_the_documentation():
 def test_the_examples_hold():
     result = doctest.testmod(problems)
     assert result.attempted > 0 and result.failed == 0
+
+
+def test_the_dates_a_deployment_is_refused_for_are_logged_and_nothing_else_of_it(caplog):
+    class Deployment(BaseModel):
+        deployment_id: str
+        start_date: int
+        notes: str
+
+    class Body(BaseModel):
+        deployment: Deployment
+
+    app = FastAPI()
+    problems.install(app)
+
+    @app.post("/check")
+    def check(body: Body) -> None:
+        pass
+
+    with caplog.at_level("WARNING"):
+        sent = {"deployment": {"deployment_id": "R0001-A", "start_date": "2026-01-09T11:24:00", "notes": "secret"}}
+        assert TestClient(app).post("/check", json=sent).status_code == 422
+    assert "deployment 'R0001-A', start_date='2026-01-09T11:24:00'" in caplog.text
+    assert "secret" not in caplog.text
+
+
+def test_a_line_break_in_what_is_logged_of_a_deployment_does_not_split_the_log_record(caplog):
+    app = FastAPI()
+    problems.install(app)
+
+    class Deployment(BaseModel):
+        deployment_id: str
+        start_date: int
+
+    class Body(BaseModel):
+        deployment: Deployment
+
+    @app.post("/check")
+    def check(body: Body) -> None:
+        pass
+
+    with caplog.at_level("WARNING"):
+        sent = {"deployment": {"deployment_id": "R0001-A\nFAKE 200 line", "start_date": "no\ndate"}}
+        assert TestClient(app).post("/check", json=sent).status_code == 422
+    assert "\nFAKE" not in caplog.text and "R0001-A\\nFAKE 200 line" in caplog.text
+
+
+def test_a_line_break_in_a_field_name_does_not_split_the_log_record_either(caplog):
+    app = FastAPI()
+    problems.install(app)
+
+    class Deployment(BaseModel):
+        model_config = {"extra": "forbid"}
+        deployment_id: str
+        start_date: int
+
+    class Body(BaseModel):
+        deployment: Deployment
+
+    @app.post("/check")
+    def check(body: Body) -> None:
+        pass
+
+    with caplog.at_level("WARNING"):
+        sent = {"deployment": {"deployment_id": "R0001-A", "start_date": "bad", "note\nFAKE 200 line": 1}}
+        assert TestClient(app).post("/check", json=sent).status_code == 422
+    assert "\nFAKE" not in caplog.text and "note\\nFAKE 200 line" in caplog.text

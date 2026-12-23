@@ -118,7 +118,7 @@ wins over the settings page's. Both can also go in `src/wildintel_uploader/web/.
 this computer (`WILDINTEL_UPLOADER_WEB_ALLOWED_HOSTS`: `127.0.0.1`, `localhost`, `[::1]`, whatever the port) — what stops a page of another
 site made to resolve to `127.0.0.1` (DNS rebinding). The packaged app (`web/app_entry.py`) also makes a token each time it starts and opens the
 browser at `/?token=…`: that first load gets an `HttpOnly`, `SameSite=Strict` cookie and goes on to the address without it, and from then on
-every `/api/…` but `/api/health` asks for the cookie (401 without it; the page then says it was not opened by the app). A cookie, not a header:
+every `/api/…` but `/api/health` asks for the cookie (401 without it; the page then says it was not opened by the app), and so do `/openapi.json`, `/docs` and `/redoc`. What changes something is answered only when `Sec-Fetch-Site` says it is of this origin (a 403 `not-same-origin`): a browser sends the cookie to every port of `127.0.0.1`, so a page of another local service would carry it. Every answer says `Cross-Origin-Resource-Policy: same-origin`. A cookie, not a header:
 the images and the downloads are links the page does not fetch itself. `wucli` in development starts the server with no token, and the Vite
 proxy says `Host: localhost:8769`, so neither needs anything; the tests add `testserver`, TestClient's name (`tests/conftest.py`).
 
@@ -144,7 +144,7 @@ wildintel-uploader/
 │   │   ├── api/                 # FastAPI routers, one per module — thin: a request into a call to the contract, and its answer or error back
 │   │   └── cli/                 # the Typer app (app.py) and the commands of each module
 │   ├── web/
-│   │   ├── main.py              # the FastAPI app: the routers of entrypoints/api + the built frontend as static files
+│   │   ├── main.py              # the FastAPI app, made by create_app(container): the routers of entrypoints/api + the built frontend as static files
 │   │   ├── app_entry.py         # executable entry point: the web app — or, with arguments, the CLI
 │   │   └── settings.py          # the server's settings (env vars / .env)
 │   └── wucli.py                 # the development CLI (uv run wucli …)
@@ -212,6 +212,17 @@ does has `= None`, and a key the schema does not say is refused — so the tests
 from that — both are committed, a test and CI fail when they are out of date —, and `frontend/src/api.contract.ts` says, for the answers the frontend has written types for, that what the
 backend answers can be used as them: add a line there when a type is written by hand for an answer.
 
+**What a route receives** is Pydantic's own (#380): a model of a request ignores a key it does not know and reads a value as its field says (`"3"` is a 3),
+so that a client that sends one more key does not break, and the frontend sends what its types say. The exception is a body that **changes only what it
+sends** — a partial update, which reads `model_dump(exclude_unset=True)` —: there an unknown key is refused, `model_config = ConfigDict(extra="forbid")`, as a typo
+would answer "saved" and save nothing, and the model says why in its docstring, as `PreferencesRequest` does in camtrap-verify. `UpdateResearchProjectRequest` and
+`UpdateLocationRequest` are the ones of this app that would be. Making a model strict can break a client, so each one is a change of its own.
+
+A schema says that its fields with a default are **always** in the answer with `model_config = ConfigDict(json_schema_serialization_defaults_required=True)`
+(`DeploymentOfSession` does): the OpenAPI, and the types made from it, then take them as required. It goes only on a schema whose route answers every one of
+them; a key a route may leave out has `= None` and no option, as the routes answer with `response_model_exclude_unset` — which every JSON route does, and
+`test_api_contract.py` fails for one that does not (#372), as for a route of the app that its tests do not reach.
+
 Each module says in its own `README.md` what it does, its contract and how it is used, with examples; a test keeps every part of each
 contract named there.
 
@@ -230,6 +241,7 @@ contract named there.
 | `uploaders` | TRAPPER: the account, uploading the deployments kept, importing one from the wizard, syncing. Settings: `TRAPPER`, `AGOUTI`. | [README](https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/uploaders/README.md) |
 | `backup` | Backups of the settings and of a research project, and restoring them. | [README](https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/backup/README.md) |
 | `reports` | The reports of what each module did. | [README](https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/reports/README.md) |
+| `updates` | Whether a newer release of the app exists, on GitHub. | [README](https://github.com/wildintelproject/wildintel-uploader/blob/development/src/wildintel_uploader/modules/updates/README.md) |
 
 **How they meet.** A module uses another **only through its domain** — its contract —, never its infrastructure. `entrypoints/wiring/` is
 the one place that puts them together — a factory for each context (settings, catalog, files, deployments, visits, uploaders, backup) —:
@@ -625,7 +637,7 @@ does it, with the handlers it installs in the app (`problems.install`):
   500 `server-error`, its traceback in the log, not in the answer.
 - **The streams** end a failure with `{"type": "error", "detail", "problem"}` (`streaming.py`, `problems.of_error`): the problem has no
   `status`, the answer was a 200 already.
-- **`web/access.py`** answers its 400 and its 401 as problems too (`wrong-host`, `not-opened-by-the-app`).
+- **`web/access.py`** answers its 400, its 401 and its 403 as problems too (`wrong-host`, `not-opened-by-the-app`, `not-same-origin`).
 - **The OpenAPI** says it of every route (`problems.RESPONSES`: `4XX`, `422`, `5XX` as `Problem`).
 - **The frontend** throws an `ApiError` (`api.ts`): its message is the `detail` — what the page shows —, and it keeps `status`, the `problem`
   and its `kind` (`'visit-locked'`), for a page that needs to tell one error from another.
@@ -711,7 +723,7 @@ uv run wucli package build -f appimage -v 0.1.0
 
 | Platform | Result |
 |---|---|
-| Linux | `camtrap-flow-X.Y.Z-linux-x86_64.AppImage` (built on Ubuntu 22.04, an older glibc, so it runs on more distributions) |
+| Linux | `camtrap-flow-X.Y.Z-linux-x86_64.AppImage`, `.deb` and `.rpm` (built on Ubuntu 22.04, an older glibc, so they run on more distributions). The `.deb` and `.rpm` are made with `fpm` by `packaging/linux/build-packages.sh` (`wucli package build -f deb`, `-f rpm`) |
 | Windows | `camtrap-flow-X.Y.Z-windows-x64.exe`, portable |
 | macOS | `camtrap-flow-X.Y.Z-macos-arm64.dmg`, Apple Silicon |
 
@@ -786,7 +798,7 @@ from GitHub's **Actions** tab → the workflow → **Run workflow**, choosing th
 |---|---|---|---|
 | `ci.yml` | Pushes and pull requests to `main` | ✓ | Backend tests; frontend lint, tests, type check and build; docs build. |
 | `docs.yml` | Docs changes on `main`, `v*` tags | ✓ | Publishes this site to GitHub Pages with mike — see [Documentation versions](#documentation-versions). |
-| `release.yml` | `v*` tags | ✓ | Runs the tests, builds the packages — Linux AppImage, Windows portable `.exe`, macOS `.dmg` — and publishes a GitHub release, or (by hand) the rolling **dev** pre-release. |
+| `release.yml` | `v*` tags | ✓ | Runs the tests, builds the packages — Linux AppImage, `.deb` and `.rpm`, Windows portable `.exe`, macOS `.dmg` — and publishes a GitHub release, or (by hand) the rolling **dev** pre-release. |
 
 !!! warning "The Trapper SDK in CI"
     `pyproject.toml` takes the SDK from `../wildintel-trapper-sdk`. Every workflow clones it

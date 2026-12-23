@@ -112,10 +112,12 @@ class Segment(ExactAnswer):
         last: Its last image.
         last_time: Its time.
         count: How many images it has.
-        inside: How many are inside the deployment's period.
-        state: ``ok``, ``partly`` or ``outside`` the period.
+        inside: How many are inside the deployment's period; all of them when there is no period.
+        state: ``ok``, ``partly`` or ``outside`` the period; ``unchecked`` when there is no period.
         suggestion: What is suggested for it; None when nothing is.
         note: Why no shift is suggested for a segment out of its period; None otherwise.
+        default_date: Whether, not being in a period, it starts at a camera's factory date.
+        every_trigger: Whether it is one of many short ones of those: a clock that reset at every trigger.
     """
     first_index: int
     first: str
@@ -125,9 +127,11 @@ class Segment(ExactAnswer):
     last_time: str
     count: int
     inside: int
-    state: Literal["ok", "partly", "outside"]
+    state: Literal["ok", "partly", "outside", "unchecked"]
     suggestion: Suggestion | None
     note: str | None
+    default_date: bool
+    every_trigger: bool
 
 
 class Correction(ExactAnswer):

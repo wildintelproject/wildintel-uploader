@@ -121,7 +121,7 @@ Every error of the web API is a **problem detail** ([RFC 9457](https://www.rfc-e
 
 ### `invalid-request`
 
-**The request is not valid.** The request doesn't match what the route takes: `errors` says each field that is wrong (Pydantic's `loc`, `msg`, `type`).
+**The request is not valid.** The request doesn't match what the route takes: `errors` says each field that is wrong (Pydantic's `loc`, `msg`, `type`; never the value that was sent).
 
 ### `location-archived`
 
@@ -186,6 +186,12 @@ Every error of the web API is a **problem detail** ([RFC 9457](https://www.rfc-e
 ### `not-opened-by-the-app`
 
 **The page was not opened by the app.** The page was not opened by the app, or by an app started before (#193). Close it and open the app again, or open the address the app printed.
+
+### `not-same-origin`
+
+**The request is not of this page.** What changes something is only answered when it comes from the page the app serves, not from another page of this computer (another port of `127.0.0.1`).
+
+<small>Raised by `web.access`, with a 403.</small>
 
 ### `preprocessing-refused`
 

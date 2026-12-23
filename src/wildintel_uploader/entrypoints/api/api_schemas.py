@@ -30,16 +30,6 @@ class HealthAnswer(ExactAnswer):
     status: str
 
 
-class CheckForUpdateAnswer(ExactAnswer):
-    """What GET /api/version/check answers."""
-    current: str
-    latest: str | None
-    update_available: bool
-    release_url: str | None
-    download_url: str | None
-    error: str | None
-
-
 class VersionAnswer(ExactAnswer):
     """What GET /api/version answers: ``current``, the version of the app."""
     current: str

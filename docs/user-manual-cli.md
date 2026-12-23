@@ -43,6 +43,8 @@ package opens the web app; run with any, it's the command line:
 ```console
 // Linux
 $ ./camtrap-flow-X.Y.Z-linux-x86_64.AppImage --help
+// Linux, installed from the .deb or the .rpm
+$ wildintel-uploader --help
 // Windows
 $ camtrap-flow-X.Y.Z-windows-x64.exe --help
 // macOS

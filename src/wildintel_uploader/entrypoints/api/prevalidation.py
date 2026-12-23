@@ -70,7 +70,7 @@ def validate_images_stream(req: ValidateImagesRequest, prevalidation: Prevalidat
     """
     source = Path(req.path).expanduser()
     if not source.is_dir():
-        raise HTTPException(400, f"Not a folder: {source}")
+        raise HTTPException(400, f"The folder of this deployment is not there any more: untick it, or put the folder back ({source}).")
     return streaming.from_work(lambda tell: prevalidation.check_folder(
         source, _checks(req), research_project_id=req.research_project_id, deployment_id=req.deployment_id,
         progress=streaming.throttled(tell), on_check=streaming.checks_told(tell)), "Validating the images failed")

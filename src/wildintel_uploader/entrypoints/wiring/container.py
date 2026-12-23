@@ -13,7 +13,7 @@ def providers() -> list[Provider]:
         The providers.
     """
     return [w.SettingsProvider(), w.CatalogProvider(), w.FileInfoProvider(), w.ValidationProvider(), w.PreprocessingProvider(), w.SourcesProvider(),
-            w.VisitsProvider(), w.DeploymentsProvider(), w.TimeFixProvider(), w.UploadersProvider(), w.BackupProvider(), w.ReportsProvider()]
+            w.VisitsProvider(), w.DeploymentsProvider(), w.TimeFixProvider(), w.UploadersProvider(), w.BackupProvider(), w.ReportsProvider(), w.UpdatesProvider()]
 
 
 def make_app_container() -> Container:

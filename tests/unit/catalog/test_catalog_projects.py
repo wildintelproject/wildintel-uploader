@@ -225,6 +225,8 @@ def test_the_addresses_of_before_answer_as_they_did(client):
     assert [p["acronym"] for p in client.post("/api/deployment-import/research-projects/list").json()["results"]] == ["DONA"]
     assert client.post("/api/deployment-import/research-projects/update", json={"acronym": "NOPE", "name": "x"}).status_code == 404
     assert client.post("/api/deployment-import/research-projects/update", json={"acronym": "DONA", "keywords": "lynx"}).json()["keywords"] == "lynx"
+    typo = client.post("/api/deployment-import/research-projects/update", json={"acronym": "DONA", "keyword": "boar"})
+    assert typo.status_code == 422 and "keyword" in str(typo.json())   # a partial update refuses a key it does not know, not "saved"
     assert client.post("/api/deployment-import/research-projects/delete", json={"research_project_id": "DONA"}).json() == {"deleted": "DONA"}
     assert client.post("/api/deployment-import/research-projects/delete", json={"research_project_id": "DONA"}).status_code == 404
 

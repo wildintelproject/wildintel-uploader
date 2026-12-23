@@ -22,9 +22,10 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
+from fastapi.utils import is_body_allowed_for_status_code
 from pydantic import BaseModel, ConfigDict
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 
 from wildintel_uploader.modules.backup.domain.ports import BackupError, BackupGone
 from wildintel_uploader.modules.catalog.application.migration import TargetNotEmpty
@@ -159,8 +160,25 @@ KINDS: dict[type[BaseException], Kind] = {
 INVALID_REQUEST = Kind("invalid-request", "The request is not valid")
 WRONG_HOST = Kind("wrong-host", "The request is not for this computer")
 NOT_OPENED_BY_THE_APP = Kind("not-opened-by-the-app", "The page was not opened by the app")
+NOT_SAME_ORIGIN = Kind("not-same-origin", "The request is not of this page")
 SERVER_ERROR = Kind("server-error", "The app failed")
-OWN_KINDS = (INVALID_REQUEST, WRONG_HOST, NOT_OPENED_BY_THE_APP, SERVER_ERROR)
+OWN_KINDS = (INVALID_REQUEST, WRONG_HOST, NOT_OPENED_BY_THE_APP, NOT_SAME_ORIGIN, SERVER_ERROR)
+
+
+class FieldProblem(BaseModel):
+    """A field of a request that does not match its schema, as a problem says it: where it is and what is wrong. The value that was sent is
+    never said: it may be a password. (``msg`` is Pydantic's own words, which don't hold the value; a validator that puts it in its message
+    would.)
+
+    Attributes:
+        type: What kind of mistake (Pydantic's): ``missing``, ``string_type``…
+        loc: Where in the request it is: ``["body", "name"]``.
+        msg: What is wrong, in words.
+    """
+
+    type: str
+    loc: list[str | int]
+    msg: str
 
 
 class Problem(BaseModel):
@@ -172,6 +190,7 @@ class Problem(BaseModel):
         status: The HTTP status; none in the error at the end of a stream, whose answer was a 200.
         detail: What happened, for the person.
         instance: The address that was asked.
+        errors: The fields that are wrong, of a request that does not match its schema.
     """
 
     model_config = ConfigDict(extra="allow")
@@ -181,6 +200,7 @@ class Problem(BaseModel):
     status: int | None = None
     detail: str | None = None
     instance: str | None = None
+    errors: list[FieldProblem] | None = None
 
 
 def kind_of(exc: BaseException | None) -> Kind | None:
@@ -205,6 +225,25 @@ def kind_of(exc: BaseException | None) -> Kind | None:
     return next((KINDS[cls] for cls in type(exc).__mro__ if cls in KINDS), None)
 
 
+def _phrase(status: int | None) -> str:
+    """The name of a status, as HTTP says it: ``Error`` for none, or for one that HTTP has no name for.
+
+    Args:
+        status: The HTTP status.
+
+    Returns:
+        Its name.
+
+    Examples:
+        >>> _phrase(404), _phrase(499), _phrase(None)
+        ('Not Found', 'Error', 'Error')
+    """
+    try:
+        return HTTPStatus(status).phrase if status else "Error"
+    except ValueError:
+        return "Error"
+
+
 def problem(status: int | None, *, kind: Kind | None = None, detail: str | None = None, instance: str | None = None,
             **extra: Any) -> dict[str, Any]:
     """A problem detail.
@@ -225,7 +264,7 @@ def problem(status: int | None, *, kind: Kind | None = None, detail: str | None 
         >>> problem(None, kind=Kind("x", "X"))["type"]
         'https://wildintelproject.github.io/wildintel-uploader/latest/errors/#x'
     """
-    title = kind.title if kind else (HTTPStatus(status).phrase if status else "Error")
+    title = kind.title if kind else _phrase(status)
     out: dict[str, Any] = {"type": kind.type if kind else "about:blank", "title": title, "status": status, "detail": detail,
                            "instance": instance, **extra}
     return {k: v for k, v in out.items() if v is not None}
@@ -281,13 +320,15 @@ def _detail_and_extra(detail: Any) -> tuple[str | None, dict[str, Any]]:
     """
     if isinstance(detail, dict):
         rest = {k: v for k, v in detail.items() if k != "message"}
+        if "errors" in rest:                              # the fields that are wrong, as a request that is not valid says them
+            rest["errors"] = _fields(rest["errors"])
         return (str(detail["message"]) if "message" in detail else None), jsonable_encoder(rest)
     if detail is None or isinstance(detail, str):
         return detail, {}
     return str(detail), {}
 
 
-async def _http_exception(request: Request, exc: Exception) -> JSONResponse:
+async def _http_exception(request: Request, exc: Exception) -> Response:
     """An ``HTTPException`` as a problem: the kind of the error it was raised from, its status, its words.
 
     Args:
@@ -298,8 +339,11 @@ async def _http_exception(request: Request, exc: Exception) -> JSONResponse:
         The answer.
     """
     assert isinstance(exc, StarletteHTTPException)
+    if not is_body_allowed_for_status_code(exc.status_code):         # a 204 or a 304 has no body
+        return Response(status_code=exc.status_code, headers=getattr(exc, "headers", None))
     words, extra = _detail_and_extra(exc.detail)
-    content = problem(exc.status_code, kind=kind_of(exc.__cause__), detail=words, instance=request.url.path, **extra)
+    kind = kind_of(exc.__cause__) or (SERVER_ERROR if exc.status_code >= 500 else None)
+    content = problem(exc.status_code, kind=kind, detail=words, instance=request.url.path, **extra)
     return answer(content, headers=getattr(exc, "headers", None))
 
 
@@ -322,6 +366,56 @@ def _where(loc: tuple | list) -> str:
     return ".".join(parts)
 
 
+def _fields(errors: Any) -> list[dict[str, Any]]:
+    """The fields that are wrong, as a problem says them: where and what, never the value that was sent (Pydantic's ``input``, which may be a
+    password, and which, if it were a ``NaN``, would make the answer itself fail).
+
+    Args:
+        errors: Those of Pydantic (``exc.errors()``).
+
+    Returns:
+        One ``{"type", "loc", "msg"}`` for each.
+
+    Examples:
+        >>> _fields([{"type": "missing", "loc": ("body", "name"), "msg": "Field required", "input": {"password": "x"}}])
+        [{'type': 'missing', 'loc': ['body', 'name'], 'msg': 'Field required'}]
+        >>> _fields([{"loc": ("a.toml",), "msg": "bad"}])
+        [{'type': '', 'loc': ['a.toml'], 'msg': 'bad'}]
+    """
+    return [{"type": str(e.get("type", "")), "loc": jsonable_encoder(list(e.get("loc", ()))), "msg": str(e.get("msg", ""))} for e in errors]
+
+
+def _deployment_dates(body: Any, errors: list[dict[str, Any]]) -> str:
+    """The deployment and the dates a request was refused for, to be logged (#402). Only those: the rest of what was sent may hold passwords (#370).
+
+    Args:
+        body: The body of the request.
+        errors: Its errors, as ``_fields`` gives them.
+
+    Returns:
+        ``deployment 'R0001-HAER_0710', start_date='…', end_date=None``, each value written with ``repr`` so that a line break in it can't split the log record, with the dates that are wrong, or nothing when none is.
+
+    Examples:
+        >>> body = {"deployment": {"deployment_id": "R0001-A", "end_date": None}, "password": "secret"}
+        >>> _deployment_dates(body, [{"loc": ["body", "deployment", "end_date"]}])
+        "deployment 'R0001-A', end_date=None"
+        >>> _deployment_dates({"deployment": {"deployment_id": "A\\nB", "end_date": "x\\ny"}}, [{"loc": ["body", "deployment", "end_date"]}])
+        "deployment 'A\\\\nB', end_date='x\\\\ny'"
+        >>> _deployment_dates(body, [{"loc": ["body", "password"]}])
+        ''
+        >>> _deployment_dates(body, [{"loc": ["body", "deployment", "other", "end_date"]}])
+        ''
+    """
+    deployment = body.get("deployment") if isinstance(body, dict) else None
+    if not isinstance(deployment, dict):
+        return ""
+    wrong = [e["loc"][2] for e in errors if len(e["loc"]) == 3 and e["loc"][:2] == ["body", "deployment"] and e["loc"][2] in ("start_date", "end_date")]
+    if not wrong:
+        return ""
+    said = ", ".join(f"{field}={str(value)[:40]!r}" if (value := deployment.get(field)) is not None else f"{field}=None" for field in wrong)
+    return f"deployment {str(deployment.get('deployment_id'))[:80]!r}, {said}"
+
+
 async def _invalid_request(request: Request, exc: Exception) -> JSONResponse:
     """A request that does not match the schema of its route, as a problem: each field that is wrong in ``errors``.
 
@@ -333,8 +427,10 @@ async def _invalid_request(request: Request, exc: Exception) -> JSONResponse:
         The answer, a 422.
     """
     assert isinstance(exc, RequestValidationError)
-    errors = jsonable_encoder(exc.errors())
-    detail = "; ".join(f"{_where(e.get('loc', ()))}: {e.get('msg', '')}" for e in errors) or None
+    errors = _fields(exc.errors())
+    detail = "; ".join(f"{_where(e['loc'])}: {e['msg']}" for e in errors) or None
+    if dates := _deployment_dates(exc.body, errors):
+        logger.warning("%s %s refused: %r (%s)", request.method, request.url.path, detail, dates)   # %r: a line break in a field name can't split the record
     return answer(problem(422, kind=INVALID_REQUEST, detail=detail, instance=request.url.path, errors=errors))
 
 
@@ -352,8 +448,32 @@ async def _unforeseen(request: Request, exc: Exception) -> JSONResponse:
     return answer(problem(500, kind=SERVER_ERROR, detail="Something went wrong. The log of the app says what.", instance=request.url.path))
 
 
+def _as_problem_media(schema: dict[str, Any]) -> dict[str, Any]:
+    """Says in an OpenAPI that the errors of every route are ``application/problem+json``: FastAPI puts the schema of what ``RESPONSES`` says
+    under the media type of the route (``application/json``) and leaves the problem one empty.
+
+    Args:
+        schema: The OpenAPI of the app.
+
+    Returns:
+        The same, with the schema of ``Problem`` under ``application/problem+json`` and nowhere else. Doing it again changes nothing.
+    """
+    for methods in schema.get("paths", {}).values():
+        for operation in methods.values():
+            if not isinstance(operation, dict):           # a path item may also hold ``parameters``, ``summary``…
+                continue
+            for response in operation.get("responses", {}).values():
+                content = (response.get("content") if isinstance(response, dict) else None) or {}
+                said = content.get("application/json", {}).get("schema", {})
+                if str(said.get("$ref", "")).rsplit("/", 1)[-1] in ("Problem", "Problem-Output"):
+                    moved = content.pop("application/json")
+                    if not content.get(MEDIA_TYPE):       # what a route says of its own problems is kept
+                        content[MEDIA_TYPE] = moved
+    return schema
+
+
 def install(app: FastAPI) -> None:
-    """Answers every error of the app as a problem.
+    """Answers every error of the app as a problem, and says so in its OpenAPI.
 
     Args:
         app: The app.
@@ -361,11 +481,18 @@ def install(app: FastAPI) -> None:
     app.add_exception_handler(StarletteHTTPException, _http_exception)
     app.add_exception_handler(RequestValidationError, _invalid_request)
     app.add_exception_handler(Exception, _unforeseen)
+    openapi = app.openapi
+
+    def problem_openapi() -> dict[str, Any]:
+        # FastAPI keeps the schema and makes it again when the routes change: this does not keep another one
+        return _as_problem_media(openapi())
+
+    app.openapi = problem_openapi  # type: ignore[method-assign]
 
 
 # What the OpenAPI says of the errors of every route.
 RESPONSES: dict[int | str, dict[str, Any]] = {
-    "4XX": {"model": Problem, "description": "A problem (RFC 9457): the request was refused.", "content": {MEDIA_TYPE: {}}},
-    422: {"model": Problem, "description": "A problem (RFC 9457): the request is not valid, or a record can't be.", "content": {MEDIA_TYPE: {}}},
-    "5XX": {"model": Problem, "description": "A problem (RFC 9457): the app failed.", "content": {MEDIA_TYPE: {}}},
+    "4XX": {"model": Problem, "description": "A problem (RFC 9457): the request was refused."},
+    422: {"model": Problem, "description": "A problem (RFC 9457): the request is not valid, or a record can't be."},
+    "5XX": {"model": Problem, "description": "A problem (RFC 9457): the app failed."},
 }

@@ -60,7 +60,7 @@ def test_a_validator_is_tried_on_its_own(tmp_path: Path):
 
 
 def test_a_folder_that_is_not_one_is_refused(tmp_path: Path):
-    with pytest.raises(PrevalidationError):
+    with pytest.raises(PrevalidationError, match="The folder of this deployment is not there any more: untick it, or put the folder back"):
         _prevalidation(Info()).validate(tmp_path / "none")
 
 

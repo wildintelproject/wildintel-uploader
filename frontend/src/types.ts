@@ -1,3 +1,4 @@
+import type { components } from './api.generated'
 export interface ResearchProject {
   pk: number
   name: string
@@ -1254,8 +1255,12 @@ export interface TimeSegment {
   inside: number
   /** Why no shift is suggested for a segment out of its period (#316). */
   note: string | null
-  state: 'ok' | 'outside' | 'partly'
+  state: components['schemas']['Segment']['state']
   suggestion: { offset_seconds: number; why: string } | null
+  /** Not in a period, and starting at a camera's factory date (#398). */
+  default_date: boolean
+  /** One of many short ones of those: a clock that reset at every trigger. */
+  every_trigger: boolean
 }
 export interface TimeCorrection {
   at: string

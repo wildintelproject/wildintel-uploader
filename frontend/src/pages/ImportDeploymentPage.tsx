@@ -42,7 +42,7 @@ import AvailableFixes, { FixesBadge, type Fix } from '../components/AvailableFix
 import type { DateSource, Period } from '../components/DateSourcePicker'
 import type { EpicollectEntry } from '../epicollectImport'
 import { RESEARCH_PROJECT_LIMITS, shownProjectErrors, validateResearchProject } from '../researchProjectValidation'
-import { isUtcZone, shownErrors, stampTimezone, validateDeployment } from '../deploymentValidation'
+import { isUtcZone, refusedDates, shownErrors, stampTimezone, validateDeployment } from '../deploymentValidation'
 import type {
   Report, AppSettings, CameraGroup, CollectionPath, CheckLevel, PreprocessingOptions, PreprocessingSettings, ResizeSummary, SimilarityMethod, StatisticCheck, StatisticsParams, DeploymentCheck, DeploymentCheckResult, DeploymentFields,
   FeatureType, GuessedDetails, ImageCheck, ImportEvent, LocalLocation, LocalResearchProject, PreviousDeployment, ResearchProject, ScanResult,
@@ -2480,7 +2480,7 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
         onCheck: (e) => setDeploymentCheckStates((now) => ({ ...now, [e.check]: e.state })),
       }))
     } catch (e) {
-      setDeploymentCheckError(e instanceof Error ? e.message : 'Could not check the deployment.')
+      setDeploymentCheckError(refusedDates(e, deployment) ?? (e instanceof Error ? e.message : 'Could not check the deployment.'))
     } finally {
       setCheckingDeployment(false)
     }

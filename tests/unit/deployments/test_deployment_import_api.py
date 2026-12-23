@@ -1174,7 +1174,8 @@ def test_validate_deployment_stream_tells_each_check_and_ends_with_what_the_plai
 
 
 def test_validate_images_stream_of_a_missing_folder_is_a_400():
-    assert _client().post("/api/deployment-import/validate-images/stream", json={"path": "/no/such/folder"}).status_code == 400
+    response = _client().post("/api/deployment-import/validate-images/stream", json={"path": "/no/such/folder"})
+    assert response.status_code == 400 and "The folder of this deployment is not there any more: untick it, or put the folder back" in response.text
 
 
 def test_validate_images_progress_counts_every_image_once(tmp_path: Path):

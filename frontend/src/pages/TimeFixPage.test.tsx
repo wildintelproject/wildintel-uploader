@@ -23,8 +23,8 @@ const BROKEN: Timeline = {
     { name: 'IMG_0001.JPG', time: '2026-06-02T10:00:00' }, { name: 'IMG_0002.JPG', time: '2020-01-01T00:00:00' }, { name: 'IMG_0003.JPG', time: null },
   ],
   segments: [
-    { first_index: 0, last_index: 0, first: 'IMG_0001.JPG', last: 'IMG_0001.JPG', first_time: '2026-06-02T10:00:00', last_time: '2026-06-02T10:00:00', count: 1, inside: 1, state: 'ok', suggestion: null, note: null },
-    { first_index: 1, last_index: 1, first: 'IMG_0002.JPG', last: 'IMG_0002.JPG', first_time: '2020-01-01T00:00:00', last_time: '2020-01-01T00:00:00', count: 1, inside: 0, state: 'outside', suggestion: { offset_seconds: OFFSET, why: 'so that it goes on' }, note: null },
+    { first_index: 0, last_index: 0, first: 'IMG_0001.JPG', last: 'IMG_0001.JPG', first_time: '2026-06-02T10:00:00', last_time: '2026-06-02T10:00:00', count: 1, inside: 1, state: 'ok', suggestion: null, note: null, default_date: false, every_trigger: false },
+    { first_index: 1, last_index: 1, first: 'IMG_0002.JPG', last: 'IMG_0002.JPG', first_time: '2020-01-01T00:00:00', last_time: '2020-01-01T00:00:00', count: 1, inside: 0, state: 'outside', suggestion: { offset_seconds: OFFSET, why: 'so that it goes on' }, note: null, default_date: false, every_trigger: false },
   ],
   undated: ['IMG_0003.JPG'], outside: 1, problems: ['1 image(s) have no date.'], ok: false, corrections: [],
 }
@@ -61,6 +61,35 @@ describe('TimeFixPage', () => {
 
     expect(mockedApi.timefixShift).toHaveBeenCalledWith(TARGET, 'IMG_0002.JPG', 'IMG_0002.JPG', OFFSET, expect.stringContaining('IMG_0002.JPG'))
     expect(await screen.findByText(/shifted \+2 d 1 h 1 s/)).toBeInTheDocument()
+  })
+
+  it('says there is nothing to fix when every segment is in the period of the visit', async () => {
+    mockedApi.timefixTimeline.mockResolvedValue({ ...BROKEN, segments: [BROKEN.segments[0]], undated: [], outside: 0, problems: [], ok: true })
+    await openFolder()
+    expect(screen.getByText(/there is nothing to fix here/)).toBeInTheDocument()
+  })
+
+  it('marks a segment that starts at a camera factory date (#398)', async () => {
+    mockedApi.timefixTimeline.mockResolvedValue({ ...BROKEN, segments: [BROKEN.segments[0], { ...BROKEN.segments[1], default_date: true }] })
+    await openFolder()
+    expect(screen.getAllByText('Camera default date: the clock was probably reset')).toHaveLength(2)   // listed, and in the step that fixes it
+  })
+
+  it('says once that a clock reset at every trigger, and removes all those images together (#398)', async () => {
+    const reset = { ...BROKEN.segments[1], suggestion: null, default_date: true, every_trigger: true }
+    // IMG_0003 has no date: it lies inside the second run, and is in neither
+    mockedApi.timefixTimeline.mockResolvedValue({
+      ...BROKEN, images: [...BROKEN.images, { name: 'IMG_0004.JPG', time: '2020-01-01T00:00:01' }, { name: 'IMG_0005.JPG', time: '2020-01-01T00:00:00' }],
+      segments: [BROKEN.segments[0], reset, { ...reset, first: 'IMG_0004.JPG', last: 'IMG_0004.JPG', first_index: 3, last_index: 3 },
+        { ...reset, first: 'IMG_0005.JPG', last: 'IMG_0005.JPG', first_index: 4, last_index: 4 }],
+    })
+    await openFolder()
+
+    expect(screen.getAllByText(/3 segments, 3 image\(s\)\. Their real times can’t be recovered/)).toHaveLength(2)
+    expect(screen.queryByText('Outside its period')).not.toBeInTheDocument()
+    await userEvent.click(screen.getAllByRole('button', { name: 'Remove these images' })[0])
+    await userEvent.click(screen.getByRole('button', { name: 'Remove 3 image(s)' }))
+    expect(mockedApi.timefixRemove).toHaveBeenCalledWith(TARGET, ['IMG_0002.JPG', 'IMG_0004.JPG', 'IMG_0005.JPG'], '')
   })
 
   it('says why no shift is suggested for a segment (#316)', async () => {
@@ -130,6 +159,22 @@ describe('without a visit', () => {
 
     await screen.findByRole('heading', { name: 'Segments' })
     expect(mockedApi.timefixTimeline).toHaveBeenCalledWith({ folder: FOLDER })
+  })
+
+  it('says the segments were not checked, never that they are in their period (#397)', async () => {
+    mockedApi.timefixTimeline.mockResolvedValue({
+      ...BROKEN, period: null, undated: [], outside: 0, problems: ["No visit was chosen: the dates can't be checked against the deployment's period."],
+      segments: BROKEN.segments.map((s) => ({ ...s, state: 'unchecked' as const, inside: s.count, suggestion: null })),
+    })
+    render(<TimeFixPage />)
+    await userEvent.type(await screen.findByLabelText('Folder'), FOLDER)
+    await userEvent.click(screen.getByRole('button', { name: 'Check the dates' }))
+
+    expect(await screen.findAllByText('Not checked')).toHaveLength(2)
+    expect(screen.getByText(/the segments were not checked against a period/)).toBeInTheDocument()
+    expect(screen.queryByText('In its period')).not.toBeInTheDocument()
+    expect(screen.queryByText(/there is nothing to fix here/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/What do you want to do with/)).not.toBeInTheDocument()
   })
 })
 

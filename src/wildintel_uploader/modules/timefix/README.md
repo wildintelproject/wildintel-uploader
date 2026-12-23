@@ -33,10 +33,14 @@ settings are lost halfway. So the images, in the order the camera numbered them,
 | `ok` | All its images are in the deployment's period, widened by `POSTVALIDATION.tolerance_hours` |
 | `partly` | Some are |
 | `outside` | None is |
+| `unchecked` | No visit was chosen: there is no period to compare with |
 
-For a segment that is not `ok`, an offset is suggested: the first segment to start when the deployment started, a later one to go on from a
+For a segment that is `partly` or `outside`, an offset is suggested: the first segment to start when the deployment started, a later one to go on from a
 second after the one before ended. The period is the visits' — from the visit that left the camera to the next one at the same location that
 collected the card —, as the cameras' clock shows it.
+
+A segment that is not in a period and starts at a camera's factory date (`is_factory_date`) has `default_date`. Five or more of those shorter than a
+minute are a clock that reset at every trigger (`every_trigger`): their times can't be recovered, and no offset is suggested (#398).
 
 No offset is suggested when moving the whole segment would not put all of it in the period: the segment before it is still out of its own, there
 is not enough room after it, or only part of the segment seems wrong. `note` says which, and what to do (#316).

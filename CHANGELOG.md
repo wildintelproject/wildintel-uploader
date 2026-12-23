@@ -9,6 +9,37 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Releases
 
+### [0.3.0](https://github.com/wildintelproject/wildintel-uploader/releases/tag/v0.3.0) - 2026-12-23
+
+### Added
+- **Fix dates and times marks the dates a camera goes back to when its clock resets** (#398): *Camera default date: the clock was probably reset*; a clock that reset at almost every trigger is said in one message, with no shift suggested.
+- **`.deb` and `.rpm` packages for Linux** (#369), besides the AppImage: the app is installed in `/opt/wildintel-uploader`, with the `wildintel-uploader` command and an entry in the applications menu.
+
+### Security
+- **The local access of the app is the one of camtrap-verify** (#384): a token or a cookie with a character that is not ASCII is refused (it answered a 500); `/openapi.json`, `/docs` and `/redoc` ask for the cookie like `/api/…`; what changes something is answered only when `Sec-Fetch-Site` says it is of this origin (a 403, the new problem kind `not-same-origin`), because a browser sends the cookie to every port of `127.0.0.1`; a WebSocket asks for the host and the cookie; `allowed_hosts` may have a port; the redirect of the first load keeps the path as it was asked; and the log hides the token whatever its arguments are made of. Every answer says `Cross-Origin-Resource-Policy: same-origin`, as in wildintel-zooniverse.
+
+### Changed
+- `ExactAnswer` is an `Answer` (#392), as in the other WildINTEL apps; it behaves the same.
+- The check for updates is a module (`modules/updates`), as in the other WildINTEL apps; `GET /api/version/check` answers the same.
+- **The partial updates of a research project and of a location refuse a key they do not know** (#388): `POST /api/deployment-import/research-projects/update` and `/api/deployment-import/locations/update` answer 422 instead of ignoring it and answering as if they had saved. The app sends only keys they know.
+- **Every route of the API is a plain `def`, and a test fails if one is `async`** (#386), as in wildintel-zooniverse and camtrap-verify: `GET /api/version/check` was the only coroutine, and it asks GitHub with `httpx.Client` now, in the thread of the server as the other routes.
+- **`web/main.py` makes the app with `create_app(container)`** (#382), as wildintel-zooniverse and camtrap-verify do: `web.main:app` is the same app, and a test can make one with a container of its own. Dishka is set up after the routers, as in the other two.
+- **The developer manual says when a model of what a route receives refuses what it does not know** (#380): only a body that changes only what it sends.
+- **`web/openapi.py` and its test are the same as in wildintel-zooniverse and camtrap-verify** (#378): `frontend/openapi.json` is written with the same line endings on every system (no CRLF on Windows), `python -m wildintel_uploader.web.openapi` makes it, and its tests are in `tests/unit/app/test_openapi.py`.
+- **The web stack is the same as in wildintel-zooniverse and camtrap-verify** (#376): `uv.lock` has the same versions of FastAPI, Starlette, Uvicorn, httpx and Pydantic. The login of the uploader of TRAPPER passes `verify` to httpx as the SDK does (`ssl_verify`): the path of a CA, which httpx 0.29 does not take as the type it was passed, is an SSL context.
+- **Every JSON route answers with `response_model_exclude_unset`, and a test holds it** (#372), as in wildintel-zooniverse and camtrap-verify: the 8 routes of the settings that did not (`/configs`, `/general`, `DELETE /log`, `/sections/{section}`) do now, and a route that does not, or a route of the app that the tests of the contract do not reach, is a failure.
+- **`problems.py` does the same as in wildintel-zooniverse and camtrap-verify** (#374): a status HTTP has no name for is titled `Error` and no longer fails the handler that answers it, an `HTTPException` of a 204 or a 304 is answered with no body, one of a 500 or more with no kind of its own is `server-error`, and the fields that are wrong in a `detail` are said without the value sent.
+
+### Fixed
+- **Import the images: the checks get the visit's dates again** after the visit of a folder, or the visits ticked, are changed. They got the dates of the images, or none at all, which failed with a validation error (#402).
+- **Import the images: a missing or badly written date the checks refuse is said in plain words**, with the deployment and the value, and are written to the log (#402).
+- **Import the images: a deployment whose folder is not there any more says so** — *The folder of this deployment is not there any more: untick it, or put the folder back* — instead of *Not a folder*, in the checks of the deployment and in those of its images (#402).
+- **Downloading the log no longer fails with *Response content longer than Content-Length*** while the app is writing to it: the file is read once and sent as it was (#402).
+- **Fix dates and times with no visit chosen no longer says the segments are in their period** (#397): they say *Not checked*, and *Fix the segments* says so instead of "there is nothing to fix here".
+- **The packaged app reads the `.env` beside its executable** (#394), as camtrap-verify.
+- **The errors of a request that is not valid no longer say what was sent, and the OpenAPI says the media type the API answers** (#370): `errors` of a 422 had Pydantic's `input`, so a password sent in a request that failed came back in the answer, and a body with `NaN` made the handler fail with a 500; it says now where each field is and what is wrong, nothing else. The OpenAPI (and the generated types) said the errors were `application/json`; they are `application/problem+json`, and `Problem` describes `errors`.
+- **The type check of the CI passes again** (#366): the lists of the TRAPPER SDK may give a row it did not read, which is now said as an error instead of failing on it.
+
 ### [0.2.0](https://github.com/wildintelproject/wildintel-uploader/releases/tag/v0.2.0) - 2026-12-17
 
 ### Added
@@ -22,11 +53,41 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`wucli dump-source`** writes the app's source code — what hangs from `src/wildintel_uploader` — to a text file, or, with `--split`, to files of at most 500 KB (`--max-kb`).
 - **A visit can be added to a past revision, from a file or by hand** (#309): one of a location that has nothing in that revision — closed, or with revisions after it. The
   app says which they are and asks; it is checked as any other visit, and the later revisions with no visit of that location are marked as not visited.
+- **The WildINTEL project is more present in the app** (#294): the ring of its logo, in green, on the left of the icon of the app in the header; *A tool of the WildINTEL
+  project*, with its ring and name, on the welcome screen and in the About card of the settings (which has the icon of the app now, and not a blue arrow). The
+  ring and the name are a drawing made for the try, not the logo files of the project.
+- **The footer links to the GitHub, Bluesky and Facebook of the WildINTEL project** (#293), with their icons beside the one of the website, and its copyright is a link to the website.
+- **A deployment whose images were lost or never existed can be closed with no images and a reason** (#287): the images were lost or deleted, the card failed,
+  the camera broke. The visit dashboard has the button; the deployment stays in the records with its
+  reason (and a note), is no longer offered to import, is not uploaded, and its visit is told as *No images*. It can be opened again while its images are not
+  imported. `POST /api/visits/close-without-images`; before, only a stolen camera could close a deployment with no images.
+- **The check of a file of visits shows how far it is** (#103): the bar of the step *Check the visits of the file* is no longer one that moves with no end;
+  it says *Reading the rows… 1,270 of 2,116* and then *Checking the visits… 1,500 of 2,116*, and fills as it goes. The server tells it as the check runs
+  (`POST /api/visits/import-csv/stream`, the same answer as `/import-csv` at the end).
 
 ### Changed
 - **The ranges of the latitude, the longitude, the tilt and the heading are said once** (#351), in `shared.camtrap_ranges`: the records, the schemas, the deployment and the rule of the catalog take them from there, and a test keeps it so.
 - **The state of a metadata file in the inspection of a deployment is typed** (#336): `ok`, `missing` or `unreadable`.
 - **A timezone is read by its name in the shared kernel** (#322): `deployments` no longer asks `preprocessing` for it, nor catches its error.
+- **`uploaders` imports the errors it recognises at the top of its file** (#330), not inside a function.
+- **The camera of the catalog that the checks read is a typed dict** (#328), `CatalogCamera`, instead of a `dict` whose keys were in a docstring.
+- **The contract of the repair of the deployments is typed** (#326): the collections, the state of a deployment, its seal and the events of a repair are typed dicts (`deployments/domain/shapes.py`) instead of `dict`s told in the docstrings.
+- **The statistics of the times of a deployment are in the shared kernel** (#324): `deployments` no longer leans on the domain of `postvalidation` for them; `PostvalidationError` is a `StatisticsError` of the kernel.
+- **Backup and restore is the section *Backup* of the settings** (#312), and no longer one of the utilities. After a restoration the settings are read again, so
+  that *Save* does not write the old ones over what was restored.
+- **The frontend's view of the answers is made from the OpenAPI of the backend** (#252): `wucli frontend types` makes `frontend/openapi.json` and, from it,
+  `src/api.generated.ts`; a test and CI fail when they are out of date, and `src/api.contract.ts` fails the build when what a route answers can no longer be
+  used as the type the frontend has for it. It already found four differences, now fixed (a session of an old version with no folder, the kinds of a check…).
+- **The schemas of the answers of the API say exactly what the routes answer** (#251), for every module: the keys always answered are required, their kinds
+  are exact, nested objects are schemas of their own, and a key a schema does not say is refused. The OpenAPI says all of it.
+- **Every module is under the type checker in CI** (#250): deployments, settings and uploaders join the rest. `Settings`, made at start, has its
+  shape written out for mypy (`SettingsShape`), held to the real one by a test.
+- **The errors of the web API are problem details** (#273, [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)): every error is answered as
+  `application/problem+json`, with its kind (`type`, an entry of the new page *API errors* of the documentation), a `title`, the `status`,
+  the `detail` the app shows — the same words as before — and the address asked. The field of a record of the catalog that can't be is now
+  a member of its own (`field`) instead of a `detail` that was shown as JSON; a request that does not match its schema says which fields
+  (`errors`); what fails unforeseen is a 500 that says to look at the log; the error at the end of a stream carries its problem; and a
+  401 of TRAPPER in the middle of an upload keeps its kind.
 
 ### Fixed
 - **A location installed and removed for good in the same revision can be registered** (#361): the installation and, after it, a visit with *Desinstallation* and *Archive*; its deployment is of that revision.
@@ -49,29 +110,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Check and fix dates reads the images of the subfolders** (#314), as the import does, and names each by its path (`101MEDIA/DSCF0001.JPG`); a folder with no images says so instead of "every image has a date".
 - **A visit that was not made, in the middle of a deployment imported or with no images, can no longer be edited** (#309): made a real visit, it split the
   deployment in two, and the images imported were no longer those of the deployment the visits said.
-
-### Changed
-- **`uploaders` imports the errors it recognises at the top of its file** (#330), not inside a function.
-- **The camera of the catalog that the checks read is a typed dict** (#328), `CatalogCamera`, instead of a `dict` whose keys were in a docstring.
-- **The contract of the repair of the deployments is typed** (#326): the collections, the state of a deployment, its seal and the events of a repair are typed dicts (`deployments/domain/shapes.py`) instead of `dict`s told in the docstrings.
-- **The statistics of the times of a deployment are in the shared kernel** (#324): `deployments` no longer leans on the domain of `postvalidation` for them; `PostvalidationError` is a `StatisticsError` of the kernel.
-- **Backup and restore is the section *Backup* of the settings** (#312), and no longer one of the utilities. After a restoration the settings are read again, so
-  that *Save* does not write the old ones over what was restored.
-
-### Added
-- **The WildINTEL project is more present in the app** (#294): the ring of its logo, in green, on the left of the icon of the app in the header; *A tool of the WildINTEL
-  project*, with its ring and name, on the welcome screen and in the About card of the settings (which has the icon of the app now, and not a blue arrow). The
-  ring and the name are a drawing made for the try, not the logo files of the project.
-- **The footer links to the GitHub, Bluesky and Facebook of the WildINTEL project** (#293), with their icons beside the one of the website, and its copyright is a link to the website.
-- **A deployment whose images were lost or never existed can be closed with no images and a reason** (#287): the images were lost or deleted, the card failed,
-  the camera broke. The visit dashboard has the button; the deployment stays in the records with its
-  reason (and a note), is no longer offered to import, is not uploaded, and its visit is told as *No images*. It can be opened again while its images are not
-  imported. `POST /api/visits/close-without-images`; before, only a stolen camera could close a deployment with no images.
-- **The check of a file of visits shows how far it is** (#103): the bar of the step *Check the visits of the file* is no longer one that moves with no end;
-  it says *Reading the rows… 1,270 of 2,116* and then *Checking the visits… 1,500 of 2,116*, and fills as it goes. The server tells it as the check runs
-  (`POST /api/visits/import-csv/stream`, the same answer as `/import-csv` at the end).
-
-### Fixed
 - **The template of the Custom CSV has the columns to create locations** (#305): *location_latitude*, *location_longitude*, *timezone* and *daylight_saving*; and the
   notice of unknown locations says where to turn their creation on.
 - **The check of the camera says what it compares** (#300): the serial number the image says and the one the camera has, and where to write it.
@@ -91,21 +129,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   save changed in the people is undone. What could not be put back is now told to the person, not only written in the log.
 - **A repair of a deployment whose timestamp log row lacks a column** (#256) says that the row can't be read, instead of failing with a bare `KeyError`.
   The sources a repair rebuilds from, and their priority, are told in the README of the deployments module, with a test for each case.
-
-### Changed
-- **The frontend's view of the answers is made from the OpenAPI of the backend** (#252): `wucli frontend types` makes `frontend/openapi.json` and, from it,
-  `src/api.generated.ts`; a test and CI fail when they are out of date, and `src/api.contract.ts` fails the build when what a route answers can no longer be
-  used as the type the frontend has for it. It already found four differences, now fixed (a session of an old version with no folder, the kinds of a check…).
-- **The schemas of the answers of the API say exactly what the routes answer** (#251), for every module: the keys always answered are required, their kinds
-  are exact, nested objects are schemas of their own, and a key a schema does not say is refused. The OpenAPI says all of it.
-- **Every module is under the type checker in CI** (#250): deployments, settings and uploaders join the rest. `Settings`, made at start, has its
-  shape written out for mypy (`SettingsShape`), held to the real one by a test.
-- **The errors of the web API are problem details** (#273, [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)): every error is answered as
-  `application/problem+json`, with its kind (`type`, an entry of the new page *API errors* of the documentation), a `title`, the `status`,
-  the `detail` the app shows — the same words as before — and the address asked. The field of a record of the catalog that can't be is now
-  a member of its own (`field`) instead of a `detail` that was shown as JSON; a request that does not match its schema says which fields
-  (`errors`); what fails unforeseen is a 500 that says to look at the log; the error at the end of a stream carries its problem; and a
-  401 of TRAPPER in the middle of an upload keeps its kind.
 
 ### [0.1.0](https://github.com/wildintelproject/wildintel-uploader/releases/tag/v0.1.0) - 2026-12-01
 

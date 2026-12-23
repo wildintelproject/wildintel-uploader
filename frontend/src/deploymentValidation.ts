@@ -129,3 +129,19 @@ export function validateDeployment(d: DeploymentFields, timezone: string): Deplo
 export function shownErrors(errors: DeploymentErrors): DeploymentErrors {
   return Object.fromEntries(Object.entries(errors).filter(([, message]) => message !== REQUIRED)) as DeploymentErrors
 }
+
+/** Why the checks refused the dates of a deployment, in plain words and with what was sent (#402) — null when it was not for its dates. */
+export function refusedDates(error: unknown, sent: DeploymentFields): string | null {
+  const errors = (error as { problem?: { errors?: unknown } } | null)?.problem?.errors
+  const refused = Array.isArray(errors) ? (errors as { loc?: unknown[] }[]) : []
+  const said = (['start_date', 'end_date'] as const)
+    .filter((key) => refused.some((e) => e?.loc?.[1] === 'deployment' && e.loc[2] === key))
+    .map((key) => {
+      const name = key === 'start_date' ? 'start date' : 'end date'
+      const value = sent[key]
+      if (!value) return `${sent.deployment_id} has no ${name}.`
+      const zoned = /(Z|[+-]\d\d:?\d\d)$/.test(value)
+      return `The ${name} of ${sent.deployment_id} ${zoned ? 'is not written as the checks ask for it (2026-01-09T11:24:00+01:00)' : 'has no time zone'}: ${value}.`
+    })
+  return said.length ? `${said.join(' ')} Go back to the dates step, check them and run the checks again.` : null
+}

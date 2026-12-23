@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 from dishka.integrations.fastapi import DishkaSyncRoute, FromDishka
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 from wildintel_uploader.shared.desktop import file_manager
 from wildintel_uploader.modules.settings.domain.models import DataSettings, GeneralSettings, SettingsError
@@ -52,7 +52,7 @@ def _config_file(service: SettingsService, config_id: str) -> Path:
 
 # ── the configs ──
 
-@router.get("/configs", response_model=list[ConfigShown])
+@router.get("/configs", response_model=list[ConfigShown], response_model_exclude_unset=True)
 def get_configs(service: Service) -> list[ConfigShown]:
     """Every settings file the user can switch to, the one in use flagged.\f
 
@@ -62,7 +62,7 @@ def get_configs(service: Service) -> list[ConfigShown]:
     return [ConfigShown.of(c) for c in service.list_configs()]
 
 
-@router.post("/configs", response_model=list[ConfigShown])
+@router.post("/configs", response_model=list[ConfigShown], response_model_exclude_unset=True)
 def add_config(req: NewConfigRequest, service: Service) -> list[ConfigShown]:
     """A new settings file with the default values (it doesn't become the active one), and the list of them.\f
 
@@ -81,7 +81,7 @@ def add_config(req: NewConfigRequest, service: Service) -> list[ConfigShown]:
         raise HTTPException(400, str(exc)) from exc
 
 
-@router.post("/configs/{config_id}/activate", response_model=list[ConfigShown])
+@router.post("/configs/{config_id}/activate", response_model=list[ConfigShown], response_model_exclude_unset=True)
 def activate_config(config_id: str, service: Service) -> list[ConfigShown]:
     """Makes `config_id` the settings file the whole app reads and saves.\f
 
@@ -172,7 +172,7 @@ def set_data_dir(req: DataDirRequest, service: Service) -> dict:
 
 # ── the General section ──
 
-@router.get("/general", response_model=GeneralShown)
+@router.get("/general", response_model=GeneralShown, response_model_exclude_unset=True)
 def get_general(service: Service) -> GeneralShown:
     """The General section: {"general": its settings, "folders": the folders and the default of each, "system": the CPUs, the log file and a level
     the environment forces}.\f
@@ -183,7 +183,7 @@ def get_general(service: Service) -> GeneralShown:
     return GeneralShown.of(service.general())
 
 
-@router.put("/general", response_model=GeneralShown)
+@router.put("/general", response_model=GeneralShown, response_model_exclude_unset=True)
 def save_general(req: GeneralRequest, service: Service) -> GeneralShown:
     """Saves the General section, and the level of the log applies at once. A setting that cannot be is a 422 that names it.\f
 
@@ -206,8 +206,9 @@ def save_general(req: GeneralRequest, service: Service) -> GeneralShown:
 
 
 @router.get("/log", response_model=None)
-def download_log(service: Service) -> FileResponse:
-    """The current log file — to attach to a bug report.\f
+def download_log(service: Service) -> Response:
+    """The current log file — to attach to a bug report. It is read once and sent as it was then: the app writes to it while it is sent, and a file
+    that grows after its length was said made the answer fail (#402).\f
 
     Returns:
         The file.
@@ -219,10 +220,14 @@ def download_log(service: Service) -> FileResponse:
         path = service.log_file()
     except NoLogFile:
         raise HTTPException(404, "There's no log file yet.") from None
-    return FileResponse(path, media_type="text/plain", filename=path.name)
+    try:
+        content = path.read_bytes()
+    except FileNotFoundError:   # deleted between the two
+        raise HTTPException(404, "There's no log file yet.") from None
+    return Response(content, media_type="text/plain", headers={"Content-Disposition": f'attachment; filename="{path.name}"'})
 
 
-@router.delete("/log", response_model=LogDeleted)
+@router.delete("/log", response_model=LogDeleted, response_model_exclude_unset=True)
 def delete_log(service: Service) -> LogDeleted:
     """Deletes the log file and its rotated copies — logging goes on, into a new one.\f
 
@@ -234,7 +239,7 @@ def delete_log(service: Service) -> LogDeleted:
 
 # ── each section ──
 
-@router.get("/sections/{section}", response_model=SectionShown)
+@router.get("/sections/{section}", response_model=SectionShown, response_model_exclude_unset=True)
 def get_section(section: str, service: Service) -> SectionShown:
     """One section of the settings — TRAPPER, AGOUTI, EPICOLLECT5, VALIDATION… —: {"section", "values" (the secrets left out), "secrets" (whether each
     is saved)}.\f
@@ -254,7 +259,7 @@ def get_section(section: str, service: Service) -> SectionShown:
         raise HTTPException(404, f"There's no section {section!r}.") from None
 
 
-@router.put("/sections/{section}", response_model=SectionShown)
+@router.put("/sections/{section}", response_model=SectionShown, response_model_exclude_unset=True)
 def save_section(section: str, values: dict[str, Any], service: Service) -> SectionShown:
     """Changes the settings of one section that the body names — the rest stays. A secret left blank keeps the saved one. A setting that is not one
     is a 404; a value it does not take, a 422 that names it.\f
