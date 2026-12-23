@@ -74,7 +74,7 @@ jobs:
             os: windows-latest
           # Two macOS builds: Apple Silicon (M1 and later) and Intel.
           - name: macOS Apple Silicon (.dmg)
-            os: macos-latest
+            os: macos-15
             arch: arm64
           - name: macOS Intel (.dmg)
             os: macos-15-intel
