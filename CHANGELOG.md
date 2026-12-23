@@ -27,6 +27,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **`problems.py` does the same as in wildintel-zooniverse and camtrap-verify** (#374): a status HTTP has no name for is titled `Error` and no longer fails the handler that answers it, an `HTTPException` of a 204 or a 304 is answered with no body, one of a 500 or more with no kind of its own is `server-error`, and the fields that are wrong in a `detail` are said without the value sent.
 
 ### Fixed
+- **Import the images: the checks get the visit's dates again** after the visit of a folder, or the visits ticked, are changed. They got the dates of the images, or none at all, which failed with a validation error (#402).
+- **Import the images: a missing or badly written date the checks refuse is said in plain words**, with the deployment and the value, and are written to the log (#402).
+- **Import the images: a deployment whose folder is not there any more says so** — *The folder of this deployment is not there any more: untick it, or put the folder back* — instead of *Not a folder*, in the checks of the deployment and in those of its images (#402).
+- **Downloading the log no longer fails with *Response content longer than Content-Length*** while the app is writing to it: the file is read once and sent as it was (#402).
 - **Fix dates and times with no visit chosen no longer says the segments are in their period** (#397): they say *Not checked*, and *Fix the segments* says so instead of "there is nothing to fix here".
 - **The packaged app reads the `.env` beside its executable** (#394), as camtrap-verify.
 - **The errors of a request that is not valid no longer say what was sent, and the OpenAPI says the media type the API answers** (#370): `errors` of a 422 had Pydantic's `input`, so a password sent in a request that failed came back in the answer, and a body with `NaN` made the handler fail with a 500; it says now where each field is and what is wrong, nothing else. The OpenAPI (and the generated types) said the errors were `application/json`; they are `application/problem+json`, and `Problem` describes `errors`.

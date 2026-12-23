@@ -86,6 +86,6 @@ def validate_deployment_stream(req: ValidateDeploymentRequest, postvalidation: P
     """
     source = Path(req.path).expanduser()
     if not source.is_dir():
-        raise HTTPException(400, f"Not a folder: {source}")
+        raise HTTPException(400, f"The folder of this deployment is not there any more: untick it, or put the folder back ({source}).")
     return streaming.from_work(lambda tell: postvalidation.check_deployment(source, _context(req), _checks(req), on_check=streaming.checks_told(tell)),
                                "Checking the deployment failed")

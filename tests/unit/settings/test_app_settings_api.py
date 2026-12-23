@@ -2,6 +2,7 @@
 back, blank fields keep what was saved, the log can be downloaded and cleared."""
 import json
 import logging
+import os
 from pathlib import Path
 from unittest.mock import patch
 
@@ -9,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from wildintel_uploader.entrypoints import config
+from wildintel_uploader.entrypoints.api.settings import download_log
 from wildintel_uploader.modules.settings.infrastructure import activity_log as logging_setup
 from wildintel_uploader.web.main import app
 
@@ -374,6 +376,27 @@ def test_the_log_can_be_downloaded_once_there_is_one_and_cleared():
     # Logging goes on into a new file, so a fresh log may already be there — but not the old line.
     after = _client().get("/api/settings/log")
     assert after.status_code == 404 or "a log line" not in after.text
+
+
+def test_the_log_is_sent_with_the_length_of_what_was_read_not_of_what_the_disk_says_while_the_app_goes_on_writing_to_it():
+    class GrowingLog:
+        """A log that is longer on disk than what was read of it, as one the app is writing to."""
+        name = "wildintel-uploader.log"
+
+        def read_bytes(self) -> bytes:
+            return b"a log line\n"
+
+        def stat(self):
+            return os.stat_result((0o100644, 0, 0, 1, 0, 0, 999, 0, 0, 0))
+
+    class Service:
+        def log_file(self):
+            return GrowingLog()
+
+    answered = download_log(Service())
+
+    assert answered.body == b"a log line\n" and answered.headers["content-length"] == "11"
+    assert answered.headers["content-disposition"] == 'attachment; filename="wildintel-uploader.log"'
 
 
 def test_the_preprocessing_settings_are_saved_and_come_back():

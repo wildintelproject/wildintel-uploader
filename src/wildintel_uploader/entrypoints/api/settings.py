@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 from dishka.integrations.fastapi import DishkaSyncRoute, FromDishka
 from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 from wildintel_uploader.shared.desktop import file_manager
 from wildintel_uploader.modules.settings.domain.models import DataSettings, GeneralSettings, SettingsError
@@ -206,8 +206,9 @@ def save_general(req: GeneralRequest, service: Service) -> GeneralShown:
 
 
 @router.get("/log", response_model=None)
-def download_log(service: Service) -> FileResponse:
-    """The current log file — to attach to a bug report.\f
+def download_log(service: Service) -> Response:
+    """The current log file — to attach to a bug report. It is read once and sent as it was then: the app writes to it while it is sent, and a file
+    that grows after its length was said made the answer fail (#402).\f
 
     Returns:
         The file.
@@ -219,7 +220,11 @@ def download_log(service: Service) -> FileResponse:
         path = service.log_file()
     except NoLogFile:
         raise HTTPException(404, "There's no log file yet.") from None
-    return FileResponse(path, media_type="text/plain", filename=path.name)
+    try:
+        content = path.read_bytes()
+    except FileNotFoundError:   # deleted between the two
+        raise HTTPException(404, "There's no log file yet.") from None
+    return Response(content, media_type="text/plain", headers={"Content-Disposition": f'attachment; filename="{path.name}"'})
 
 
 @router.delete("/log", response_model=LogDeleted, response_model_exclude_unset=True)

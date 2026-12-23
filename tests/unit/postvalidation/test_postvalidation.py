@@ -46,7 +46,7 @@ def test_a_validator_is_tried_on_its_own(tmp_path: Path):
 
 
 def test_what_cannot_be_checked_is_refused(tmp_path: Path):
-    with pytest.raises(PostvalidationError):
+    with pytest.raises(PostvalidationError, match="The folder of this deployment is not there any more: untick it, or put the folder back"):
         _postvalidation(Info()).validate(tmp_path / "none", DeploymentContext(Deployment("R0001-DONA_01")))
     with pytest.raises(PostvalidationError):
         _postvalidation(Info()).validate(tmp_path, DeploymentContext(Deployment("R0001-DONA_01"), tolerance_hours=-1))
