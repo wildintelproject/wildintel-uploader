@@ -39,7 +39,7 @@ class PrevalidationUseCases(PrevalidationService):
                  camera_levels: list[list[str]] | None = None, on_check: OnCheck | None = None) -> dict:
         """See PrevalidationService.validate."""
         if not self._info.is_folder(folder):
-            raise PrevalidationError(f"Not a folder: {folder}")
+            raise PrevalidationError(f"The folder of this deployment is not there any more: untick it, or put the folder back ({folder}).")
         media = MediaFolder(folder, self._info, self._pmap, progress)
         options = ImageOptions(detail=detail, exif_fields=exif_fields, camera_levels=camera_levels, imported=imported)
         result: dict = {"checked_count": len(media.images)}

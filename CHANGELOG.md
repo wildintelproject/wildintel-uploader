@@ -29,7 +29,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Fixed
 - **Import the images: the checks get the visit's dates again** after the visit of a folder, or the visits ticked, are changed. They got the dates of the images, or none at all, which failed with a validation error (#402).
 - **Import the images: a missing or badly written date the checks refuse is said in plain words**, with the deployment and the value, and are written to the log (#402).
-- **Import the images: a deployment whose folder is not there any more says so** — *The folder of this deployment is not there any more: untick it, or put the folder back* — instead of *Not a folder* (#402).
+- **Import the images: a deployment whose folder is not there any more says so** — *The folder of this deployment is not there any more: untick it, or put the folder back* — instead of *Not a folder*, in the checks of the deployment and in those of its images (#402).
 - **Downloading the log no longer fails with *Response content longer than Content-Length*** while the app is writing to it: the file is read once and sent as it was (#402).
 - **Fix dates and times with no visit chosen no longer says the segments are in their period** (#397): they say *Not checked*, and *Fix the segments* says so instead of "there is nothing to fix here".
 - **The packaged app reads the `.env` beside its executable** (#394), as camtrap-verify.

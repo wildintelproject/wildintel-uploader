@@ -393,12 +393,14 @@ def _deployment_dates(body: Any, errors: list[dict[str, Any]]) -> str:
         errors: Its errors, as ``_fields`` gives them.
 
     Returns:
-        ``deployment R0001-HAER_0710, start_date='…', end_date=None``, with the dates that are wrong, or nothing when none is.
+        ``deployment 'R0001-HAER_0710', start_date='…', end_date=None``, each value written with ``repr`` so that a line break in it can't split the log record, with the dates that are wrong, or nothing when none is.
 
     Examples:
         >>> body = {"deployment": {"deployment_id": "R0001-A", "end_date": None}, "password": "secret"}
         >>> _deployment_dates(body, [{"loc": ["body", "deployment", "end_date"]}])
-        'deployment R0001-A, end_date=None'
+        "deployment 'R0001-A', end_date=None"
+        >>> _deployment_dates({"deployment": {"deployment_id": "A\\nB", "end_date": "x\\ny"}}, [{"loc": ["body", "deployment", "end_date"]}])
+        "deployment 'A\\\\nB', end_date='x\\\\ny'"
         >>> _deployment_dates(body, [{"loc": ["body", "password"]}])
         ''
         >>> _deployment_dates(body, [{"loc": ["body", "deployment", "other", "end_date"]}])
@@ -411,7 +413,7 @@ def _deployment_dates(body: Any, errors: list[dict[str, Any]]) -> str:
     if not wrong:
         return ""
     said = ", ".join(f"{field}={str(value)[:40]!r}" if (value := deployment.get(field)) is not None else f"{field}=None" for field in wrong)
-    return f"deployment {str(deployment.get('deployment_id'))[:80]}, {said}"
+    return f"deployment {str(deployment.get('deployment_id'))[:80]!r}, {said}"
 
 
 async def _invalid_request(request: Request, exc: Exception) -> JSONResponse:

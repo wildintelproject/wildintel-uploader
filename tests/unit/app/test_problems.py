@@ -258,5 +258,26 @@ def test_the_dates_a_deployment_is_refused_for_are_logged_and_nothing_else_of_it
     with caplog.at_level("WARNING"):
         sent = {"deployment": {"deployment_id": "R0001-A", "start_date": "2026-01-09T11:24:00", "notes": "secret"}}
         assert TestClient(app).post("/check", json=sent).status_code == 422
-    assert "deployment R0001-A, start_date='2026-01-09T11:24:00'" in caplog.text
+    assert "deployment 'R0001-A', start_date='2026-01-09T11:24:00'" in caplog.text
     assert "secret" not in caplog.text
+
+
+def test_a_line_break_in_what_is_logged_of_a_deployment_does_not_split_the_log_record(caplog):
+    app = FastAPI()
+    problems.install(app)
+
+    class Deployment(BaseModel):
+        deployment_id: str
+        start_date: int
+
+    class Body(BaseModel):
+        deployment: Deployment
+
+    @app.post("/check")
+    def check(body: Body) -> None:
+        pass
+
+    with caplog.at_level("WARNING"):
+        sent = {"deployment": {"deployment_id": "R0001-A\nFAKE 200 line", "start_date": "no\ndate"}}
+        assert TestClient(app).post("/check", json=sent).status_code == 422
+    assert "\nFAKE" not in caplog.text and "R0001-A\\nFAKE 200 line" in caplog.text
