@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+## Releases
+
+### [0.3.0](https://github.com/wildintelproject/wildintel-uploader/releases/tag/v0.3.0) - 2026-12-23
+
 ### Added
 - **Fix dates and times marks the dates a camera goes back to when its clock resets** (#398): *Camera default date: the clock was probably reset*; a clock that reset at almost every trigger is said in one message, with no shift suggested.
 - **`.deb` and `.rpm` packages for Linux** (#369), besides the AppImage: the app is installed in `/opt/wildintel-uploader`, with the `wildintel-uploader` command and an entry in the applications menu.
@@ -35,8 +39,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **The packaged app reads the `.env` beside its executable** (#394), as camtrap-verify.
 - **The errors of a request that is not valid no longer say what was sent, and the OpenAPI says the media type the API answers** (#370): `errors` of a 422 had Pydantic's `input`, so a password sent in a request that failed came back in the answer, and a body with `NaN` made the handler fail with a 500; it says now where each field is and what is wrong, nothing else. The OpenAPI (and the generated types) said the errors were `application/json`; they are `application/problem+json`, and `Problem` describes `errors`.
 - **The type check of the CI passes again** (#366): the lists of the TRAPPER SDK may give a row it did not read, which is now said as an error instead of failing on it.
-
-## Releases
 
 ### [0.2.0](https://github.com/wildintelproject/wildintel-uploader/releases/tag/v0.2.0) - 2026-12-17
 
