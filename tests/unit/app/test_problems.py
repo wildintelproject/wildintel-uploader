@@ -281,3 +281,25 @@ def test_a_line_break_in_what_is_logged_of_a_deployment_does_not_split_the_log_r
         sent = {"deployment": {"deployment_id": "R0001-A\nFAKE 200 line", "start_date": "no\ndate"}}
         assert TestClient(app).post("/check", json=sent).status_code == 422
     assert "\nFAKE" not in caplog.text and "R0001-A\\nFAKE 200 line" in caplog.text
+
+
+def test_a_line_break_in_a_field_name_does_not_split_the_log_record_either(caplog):
+    app = FastAPI()
+    problems.install(app)
+
+    class Deployment(BaseModel):
+        model_config = {"extra": "forbid"}
+        deployment_id: str
+        start_date: int
+
+    class Body(BaseModel):
+        deployment: Deployment
+
+    @app.post("/check")
+    def check(body: Body) -> None:
+        pass
+
+    with caplog.at_level("WARNING"):
+        sent = {"deployment": {"deployment_id": "R0001-A", "start_date": "bad", "note\nFAKE 200 line": 1}}
+        assert TestClient(app).post("/check", json=sent).status_code == 422
+    assert "\nFAKE" not in caplog.text and "note\\nFAKE 200 line" in caplog.text

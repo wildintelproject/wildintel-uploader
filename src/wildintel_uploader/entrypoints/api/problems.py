@@ -430,7 +430,7 @@ async def _invalid_request(request: Request, exc: Exception) -> JSONResponse:
     errors = _fields(exc.errors())
     detail = "; ".join(f"{_where(e['loc'])}: {e['msg']}" for e in errors) or None
     if dates := _deployment_dates(exc.body, errors):
-        logger.warning("%s %s refused: %s (%s)", request.method, request.url.path, detail, dates)
+        logger.warning("%s %s refused: %r (%s)", request.method, request.url.path, detail, dates)   # %r: a line break in a field name can't split the record
     return answer(problem(422, kind=INVALID_REQUEST, detail=detail, instance=request.url.path, errors=errors))
 
 
