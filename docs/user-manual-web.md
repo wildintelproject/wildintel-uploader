@@ -912,6 +912,8 @@ same for all; the location, dates and camera are asked for each deployment.
 
 The stages are those of [Import a deployment](#import-a-deployment), with the differences below.
 
+**If the page is reloaded or closed** while importing all at once, what you chose and typed, once the folder is scanned, is kept in the browser: coming back offers **Resume it** or **Discard it**. The images and the details are checked again, and the deployments already saved are left out.
+
 ![Import deployments — the folders and their visits](img/screenshots/session-folders.png)
 
 1. **Origin** — select the **visits** whose cards have been collected (see [Register the visits](#5-register-the-visits)): those of one revision. The list has a **search** (by location, card, date…). With no collected visits without deployments, register visits before importing.
