@@ -7,6 +7,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Added
+- **A Windows installer** (#368), besides the portable executable: it installs for the user without administrator rights, with a Start menu entry and an uninstaller.
+
 ### Changed
 - **A deployment counts as uploaded once TRAPPER has processed its images** (#411), not as soon as its revision is there; one it takes only part of is said, and its packages are kept.
 

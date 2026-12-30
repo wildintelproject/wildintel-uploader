@@ -48,8 +48,13 @@ Download the file for your system from the
 
 === "Windows"
 
-    Download `camtrap-flow-X.Y.Z-windows-x64.exe` and double-click it. If Windows SmartScreen
-    warns that the publisher is unknown, choose **More info → Run anyway**.
+    Download `camtrap-flow-installer-X.Y.Z-windows-x64.exe` and double-click it: it installs Camtrap Flow for your user, without
+    administrator rights, adds it to the Start menu and can be removed from **Settings › Apps**. Uninstalling leaves your data and
+    settings.
+
+    To run it without installing, download the portable `camtrap-flow-X.Y.Z-windows-x64.exe` and double-click it.
+
+    If Windows SmartScreen warns that the publisher is unknown, choose **More info → Run anyway**.
 
 === "macOS"
 
