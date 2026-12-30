@@ -2,6 +2,7 @@
 into one and its photos, at the addresses the pages have always used (/api/deployment-import/…). What can't be done is a 400, what is not there a 404."""
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from pathlib import Path
 from typing import TypeVar
@@ -261,6 +262,11 @@ def next_revision(req: NextRevisionRequest, deployments: FromDishka[DeploymentsC
 
 # ── importing one into a local collection ──
 
+def _written(collection_dir: str, deployment_id: str) -> tuple[str]:
+    """What a preparation writes, the same however the folder is spelled — a folder that can't be resolved is said by the import, not here."""
+    return (os.path.normcase(os.path.join(os.path.realpath(os.path.expanduser(collection_dir)), deployment_id)),)
+
+
 def _import_local(req: ImportLocalRequest, deployments: DeploymentsImporting, consolidate: bool) -> StreamingResponse:
     """The import of a folder into a local collection, as NDJSON events — what /import-local and /consolidate share.
 
@@ -276,8 +282,10 @@ def _import_local(req: ImportLocalRequest, deployments: DeploymentsImporting, co
         HTTPException: 400 what can't be imported.
     """
     preprocessing = req.preprocessing.model_dump() if req.preprocessing is not None else None
-    events = _http(lambda: deployments.import_local(req.source_dir, req.collection_dir, req.collection_name, req.deployment, preprocessing, consolidate))
-    return streaming.from_events(events, "Local import failed")
+    return streaming.resumable(
+        _written(req.collection_dir, req.deployment.deployment_id), f"{consolidate}{req.model_dump_json(exclude={'collection_name', 'collection_dir'})}",
+        lambda: _http(lambda: deployments.import_local(req.source_dir, req.collection_dir, req.collection_name, req.deployment, preprocessing, consolidate)),
+        "Local import failed", req.collection_name)
 
 
 @router.post("/import-local", response_model=None)
@@ -325,8 +333,9 @@ def consolidate(req: ImportLocalRequest, deployments: FromDishka[DeploymentsImpo
     Raises:
         HTTPException: 404 what is not there (a deployment, a photo, a session); 400 what can't be done.
     """
-    events = _http(lambda: deployments.consolidate(req.source_dir, req.collection_dir, req.deployment))
-    return streaming.from_events(events, "Consolidating failed")
+    return streaming.resumable(
+        _written(req.collection_dir, req.deployment.deployment_id), f"seal{req.model_dump_json(exclude={'collection_dir'})}",
+        lambda: _http(lambda: deployments.consolidate(req.source_dir, req.collection_dir, req.deployment)), "Consolidating failed")
 
 
 # ── its photos ──
