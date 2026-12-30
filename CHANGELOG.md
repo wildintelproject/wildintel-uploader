@@ -9,6 +9,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 - **Preparing a very large deployment** (#414): the work goes on when the browser loses the connection, trying again follows it instead of colliding with it, and the page no longer keeps an event for every image.
+- **An upload in several packages no longer makes duplicate revisions in TRAPPER** (#410): the next package is sent once the revision of the first one is there, also when an upload is tried again or two run at once on the same computer.
 
 ## Releases
 

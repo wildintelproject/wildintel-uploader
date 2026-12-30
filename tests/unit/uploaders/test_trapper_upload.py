@@ -21,7 +21,7 @@ from tests.support import built
 from wildintel_uploader.modules.catalog.infrastructure.records import LocalFolderError
 from wildintel_uploader.modules.uploaders.domain import trapper as rules
 from wildintel_uploader.modules.uploaders.domain.models import UploaderError
-from wildintel_uploader.modules.uploaders.infrastructure.packages import PackagesOnDisk
+from wildintel_uploader.modules.uploaders.infrastructure.packages import DeploymentFolder, PackagesOnDisk
 from wildintel_uploader.modules.uploaders.infrastructure.trapper import list_collections
 from wildintel_uploader.modules.uploaders.infrastructure.trapper_site import uploader_class
 from wildintel_uploader.modules.uploaders.application.upload import TrapperUploads
@@ -588,6 +588,140 @@ def test_a_deployment_that_was_uploaded_shows_so_in_the_list(tmp_path: Path, fak
     [dep] = list_collections(tmp_path / "collections", "DONA")[0]["deployments"]
 
     assert dep["uploaded_at"] is not None
+
+
+def test_no_other_package_is_sent_until_the_revision_of_the_first_is_in_trapper(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper()
+    looks: list[int] = []  # how many packages had been sent to process at each look for the revision
+
+    def where(**kw):
+        looks.append(len(fake.triggered))
+        return [SimpleNamespace(name=kw["search"], pk=26)] if len(looks) > 3 else []
+
+    fake.collections.where = where
+
+    _upload(tmp_path, collection, fake, max_zip_bytes=1)
+
+    assert looks[:4] == [0, 1, 1, 1]
+    assert len(fake.triggered) == 3
+
+
+def test_when_the_revision_of_the_first_package_never_appears_the_others_are_not_sent(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(collections_appear=False)
+
+    with pytest.raises(UploaderError, match="nothing else was sent"):
+        _upload(tmp_path, collection, fake, max_zip_bytes=1)
+
+    assert len(fake.triggered) == 1 and len(fake_uploader.uploads) == 2
+    assert not (collection / DEPLOYMENT_ID / "upload.json").exists()
+    assert len(list((tmp_path / "packages").rglob("*.zip"))) == 3  # kept for another try
+
+
+def test_a_retry_waits_for_the_package_already_sent_instead_of_sending_another(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 2)
+    fake = FakeTrapper(collections_appear=False)
+
+    for _ in range(2):
+        with pytest.raises(UploaderError, match="didn't appear in TRAPPER"):
+            _upload(tmp_path, collection, fake)
+
+    assert len(fake.triggered) == 1
+
+
+def test_a_refused_package_is_sent_again_by_the_next_upload(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 2)
+    fake = FakeTrapper()
+    fake.collections.where = lambda **kw: [SimpleNamespace(name=kw["search"], pk=26)] if fake.triggered else []
+
+    def refuse(payload, raise_on_error=True):
+        raise ValueError("bad yaml")
+
+    fake.collections.trigger_collection = refuse
+    with pytest.raises(UploaderError, match="refused to process"):
+        _upload(tmp_path, collection, fake)
+    fake.collections.trigger_collection = fake._trigger
+    _upload(tmp_path, collection, fake)
+
+    assert len(fake.triggered) == 1
+    assert not list(collection.glob("trapper_processing*"))
+
+
+def test_one_upload_at_a_time_has_the_turn_to_make_a_revision():
+    folder = DeploymentFolder()
+    release = folder.try_turn("https://t.org", "DONA-R0003")
+
+    assert release is not None and folder.try_turn("https://t.org", "DONA-R0003") is None
+    other = folder.try_turn("https://t.org", "DONA-R0004")
+    assert other is not None
+    other()
+    release()
+    again = folder.try_turn("https://t.org", "DONA-R0003")
+    assert again is not None
+    again()
+
+
+def test_a_package_trapper_did_not_answer_about_is_waited_for_by_the_next_upload(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 2)
+    fake = FakeTrapper(collections_appear=False)
+    asked: list[dict] = []
+
+    def no_answer(payload, raise_on_error=True):
+        asked.append(payload)
+        raise httpx.ReadTimeout("timed out")
+
+    fake.collections.trigger_collection = no_answer
+
+    with pytest.raises(UploaderError, match="didn't answer"):
+        _upload(tmp_path, collection, fake)
+    with pytest.raises(UploaderError, match="didn't appear in TRAPPER"):
+        _upload(tmp_path, collection, fake)
+
+    assert len(asked) == 1
+
+
+def test_a_task_that_fails_is_said_and_the_next_upload_sends_the_package_again(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 2)
+    fake = FakeTrapper(collections_appear=False)
+    fake.tasks = SimpleNamespace(find=lambda task_id: SimpleNamespace(status="FAILURE", error="boom"))
+    fake.collections.trigger_collection = lambda payload, raise_on_error=True: (
+        fake.triggered.append(payload), SimpleNamespace(json=lambda: {"task_id": "t1"}))[1]
+
+    for _ in range(2):
+        with pytest.raises(UploaderError, match="could not process the package: boom"):
+            _upload(tmp_path, collection, fake)
+
+    assert len(fake.triggered) == 2
+
+
+def test_the_package_sent_to_each_trapper_is_kept_apart(tmp_path: Path):
+    folder = DeploymentFolder()
+    folder.note_sent_to_make(tmp_path, "https://a.org", {"collection": "R0003", "task_id": "1"})
+    folder.note_sent_to_make(tmp_path, "https://b.org", {"collection": "R0003", "task_id": "2"})
+    folder.note_sent_to_make(tmp_path, "https://b.org", None)
+
+    assert folder.sent_to_make(tmp_path, "https://a.org") == {"collection": "R0003", "task_id": "1"}
+    assert folder.sent_to_make(tmp_path, "https://b.org") is None
+    folder.note_sent_to_make(tmp_path, "https://a.org", None)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_package_that_never_reached_trapper_is_sent_again(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 2)
+    fake = FakeTrapper()
+    fake.collections.where = lambda **kw: [SimpleNamespace(name=kw["search"], pk=26)] if fake.triggered else []
+
+    def unreachable(payload, raise_on_error=True):
+        raise httpx.ConnectError("no route")
+
+    fake.collections.trigger_collection = unreachable
+    with pytest.raises(UploaderError, match="couldn't be reached"):
+        _upload(tmp_path, collection, fake)
+    fake.collections.trigger_collection = fake._trigger
+    _upload(tmp_path, collection, fake)
+
+    assert len(fake.triggered) == 1
 
 
 def test_a_failure_while_uploading_keeps_the_packages_for_another_try_and_does_not_mark_it(tmp_path: Path, fake_uploader):
