@@ -1037,7 +1037,7 @@ statistics of the *next* revisions can compare with them, and the folder reflect
 holds.
 
 1. Pick a **research project**, then one of its **classification projects**.
-2. Pick a **collection** (those of the classification project whose name starts with `R`) and,
+2. Pick a **collection** (those of the classification project whose name starts with `R`, with or without the research project's acronym before it: `INOS_24-R0001` is shown as `R0001`) and,
    under it, the **deployments** to sync — with *Select all*.
 3. Tick **Also download the images from Trapper** if you want them too (see below).
 4. Press **Sync**.

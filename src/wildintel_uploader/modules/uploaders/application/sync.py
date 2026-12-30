@@ -38,17 +38,18 @@ class TrapperSync:
     def __init__(self, site: TrapperSite, records: Callable[[], SyncedCatalog], folder: SyncedFolder) -> None:
         self._site, self._records, self._folder = site, records, folder
 
-    def collection_names(self, credentials: Credentials, classification_project_pk: int) -> list[str]:
+    def collection_names(self, credentials: Credentials, classification_project_pk: int, acronym: str = "") -> list[str]:
         """The collections of a classification project that are revisions.
 
         Args:
             credentials: ``(url, username, password)``.
             classification_project_pk: The classification project.
+            acronym: The research project's acronym, taken off the names that start with it.
 
         Returns:
             Their names, sorted.
         """
-        return rules.revisions(self._site.collection_names(credentials, classification_project_pk))
+        return rules.revisions(self._site.collection_names(credentials, classification_project_pk), acronym)
 
     def collections_with_deployments(self, credentials: Credentials, research_project_pk: int, classification_project_pk: int) -> list[dict]:
         """The collections starting with R of a classification project, with the deployments of the research project that belong to each.
@@ -62,8 +63,9 @@ class TrapperSync:
             ``[{"name", "deployments"}, …]`` — the ids, in upper case.
         """
         deployments = self._site.deployments(credentials, research_project_pk)
+        acronym = next((p.get("acronym") or "" for p in self._site.research_projects(credentials) if p.get("pk") == research_project_pk), "")
         return [{"name": name, "deployments": sorted(i for i, _ in rules.deployments_of(deployments, name))}
-                for name in self.collection_names(credentials, classification_project_pk)]
+                for name in self.collection_names(credentials, classification_project_pk, acronym)]
 
     def sync(self, credentials: Credentials, research_project: dict, classification_project_pk: int, only: list[str] | None = None,
              only_deployments: list[str] | None = None, download_images: bool = False) -> Iterator[dict]:
@@ -111,7 +113,7 @@ class TrapperSync:
 
         yield _say("Reading the deployments and collections from TRAPPER…")
         deployments = self._site.deployments(credentials, research_project["pk"])
-        names = self.collection_names(credentials, classification_project_pk)
+        names = self.collection_names(credentials, classification_project_pk, research_project.get("acronym") or "")
         # a deployment is unassigned when no collection of the project claims it — also the ones left out of this sync
         claimed: set[str] = {i for n in names for i, _ in rules.deployments_of(deployments, n)}
         if only is not None:
