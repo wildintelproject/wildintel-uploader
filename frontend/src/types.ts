@@ -1060,11 +1060,7 @@ export interface UploadDeploymentInfo {
 }
 
 /** What TRAPPER has of a deployment: all its images, part of them, none, or it couldn't be counted. */
-export interface DeploymentInTrapper {
-  deployment_id: string
-  state: 'complete' | 'partial' | 'absent' | 'unknown'
-  images_in_trapper: number | null
-}
+export type DeploymentInTrapper = components['schemas']['DeploymentInTrapper']
 
 export interface UploadCollection {
   name: string

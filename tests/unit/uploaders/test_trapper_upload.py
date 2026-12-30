@@ -1356,3 +1356,10 @@ def test_the_state_in_trapper_of_one_it_has_not_is_absent_and_of_one_not_counted
         found = built.trapper_uploads().uploaded_state(CREDENTIALS, RECORD, [(DEPLOYMENT_ID, 3), ("R0003-DONA_9999", 3)])
 
     assert [(f["state"], f["images_in_trapper"]) for f in found] == [("unknown", None), ("absent", 0)]
+
+
+def test_with_no_deployments_to_see_in_trapper_none_is_said_to_be_absent():
+    with _with(FakeTrapper()):
+        [found] = built.trapper_uploads().uploaded_state(CREDENTIALS, RECORD, [(DEPLOYMENT_ID, 3)])
+
+    assert (found["state"], found["images_in_trapper"]) == ("unknown", None)

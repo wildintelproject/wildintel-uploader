@@ -331,7 +331,7 @@ def test_the_state_in_trapper_of_the_deployments_of_a_collection(tmp_path: Path)
         missing = _client().post("/api/upload/trapper-state", json={**payload, "collection": "R0099"})
 
     assert response.status_code == 200
-    assert {r["state"] for r in response.json()["results"]} == {"absent"}
+    assert {r["state"] for r in response.json()["results"]} == {"unknown"}   # no deployments, or none it may see
     assert missing.status_code == 404
 
 

@@ -197,6 +197,7 @@ export default function UploadDeploymentPage({ initial, onOpenSettings, onBack }
   }
 
   function selectCollection(name: string, from: UploadCollection[], ticked?: string[]) {
+    touched.current = new Set()
     setCollectionName(name)
     const found = from.find((c) => c.name === name)
     // What is left to send: preprocessed, and not sent before.
@@ -209,6 +210,14 @@ export default function UploadDeploymentPage({ initial, onOpenSettings, onBack }
   const connected = Boolean(trapper?.base_url && trapper.user_name && trapper.has_password)
   // What TRAPPER has of the deployments of the revision chosen — asked again when the revisions are read again, as after an upload.
   const [inTrapper, setInTrapper] = useState<Record<string, DeploymentInTrapper> | 'checking' | null>(null)
+  // What was ticked or unticked by hand, and whether the work on it has begun: the answer of TRAPPER, which may be late, changes neither.
+  const touched = useRef(new Set<string>())
+  const settled = useRef(false)
+  settled.current = order.length > 0
+  function tickByHand(next: Set<string>) {
+    for (const id of [...next, ...selected]) if (next.has(id) !== selected.has(id)) touched.current.add(id)
+    setSelected(next)
+  }
   useEffect(() => {
     setInTrapper(null)
     if (!connected || !projectId || !collectionName) return
@@ -220,7 +229,7 @@ export default function UploadDeploymentPage({ initial, onOpenSettings, onBack }
         setInTrapper(Object.fromEntries(results.map((r) => [r.deployment_id, r])))
         // what TRAPPER has whole already is not left ticked to be sent again
         const whole = new Set(results.filter((r) => r.state === 'complete').map((r) => r.deployment_id))
-        setSelected((now) => new Set([...now].filter((id) => !whole.has(id))))
+        if (!settled.current) setSelected((now) => new Set([...now].filter((id) => !whole.has(id) || touched.current.has(id))))
       })
       .catch(() => { if (!stale) setInTrapper(null) })
     return () => { stale = true }
@@ -479,7 +488,7 @@ export default function UploadDeploymentPage({ initial, onOpenSettings, onBack }
               <PickTable
                 items={collection.deployments} keyOf={(d) => d.deployment_id}
                 many={{
-                  selected, onChange: setSelected, selectable: canUpload, disabled: uploading, detail: () => images(imagesToSend),
+                  selected, onChange: tickByHand, selectable: canUpload, disabled: uploading, detail: () => images(imagesToSend),
                   choices: [
                     { label: 'All results', pick: (x) => x },
                     { label: 'Not uploaded', pick: (x) => x.filter((d) => !d.uploaded_at) },
@@ -603,7 +612,7 @@ export default function UploadDeploymentPage({ initial, onOpenSettings, onBack }
         )}
         <div className="flex items-center justify-between gap-3 mt-5">
           <button type="button" className={`${btnOutline} flex items-center gap-2`} onClick={() => setChosen(false)}><span aria-hidden="true">←</span>Back</button>
-          <button type="button" aria-label="Continue to step 3" className={btnPrimary} disabled={uploading} onClick={() => { setModeChosen(true); if (!blockedBy) void handleUpload() }}>Continue<span aria-hidden="true"> →</span></button>
+          <button type="button" aria-label="Continue to step 3" className={btnPrimary} disabled={uploading || toUpload.length === 0} onClick={() => { setModeChosen(true); if (!blockedBy) void handleUpload() }}>Continue<span aria-hidden="true"> →</span></button>
         </div>
       </WizardStep>
 

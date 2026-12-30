@@ -161,7 +161,8 @@ class TrapperUploads:
         def state_of(deployment: tuple[str, int]) -> dict:
             deployment_id, images = deployment
             row = rules.deployment_named(rows, deployment_id)
-            held = 0 if row is None else self._images_held(credentials, row["pk"])
+            # no rows at all is also how TRAPPER answers an account that may not see them: it can't be said they aren't there
+            held = (0 if rows else None) if row is None else self._images_held(credentials, row["pk"])
             state = "unknown" if held is None else "absent" if not held else "complete" if held >= images else "partial"
             return {"deployment_id": deployment_id, "state": state, "images_in_trapper": held}
 

@@ -193,6 +193,30 @@ describe('UploadDeploymentPage', () => {
     expect(mockedApi.uploadTrapperState).toHaveBeenCalledWith('DONA', 'R0003')
   })
 
+  it('leaves ticked what was ticked by hand while TRAPPER was answering', async () => {
+    let answer: (v: { results: { deployment_id: string; state: 'complete'; images_in_trapper: number }[] }) => void = () => {}
+    mockedApi.uploadTrapperState.mockImplementation(() => new Promise((resolve) => { answer = resolve }))
+    await pickCollection('R0003', false)   // still choosing what to upload
+    await waitFor(() => expect(mockedApi.uploadTrapperState).toHaveBeenCalledWith('DONA', 'R0003'))
+    await userEvent.click(screen.getByRole('checkbox', { name: /R0003-DONA_04/ }))
+
+    answer({ results: ['R0003-DONA_01', 'R0003-DONA_04'].map((deployment_id) => ({ deployment_id, state: 'complete' as const, images_in_trapper: 120 })) })
+
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /R0003-DONA_01/ })).not.toBeChecked())
+    expect(screen.getByRole('checkbox', { name: /R0003-DONA_04/ })).toBeChecked()
+  })
+
+  it('unticks what TRAPPER has whole also when it answers after going on', async () => {
+    let answer: (v: { results: { deployment_id: string; state: 'complete'; images_in_trapper: number }[] }) => void = () => {}
+    mockedApi.uploadTrapperState.mockImplementation(() => new Promise((resolve) => { answer = resolve }))
+    await pickCollection()
+
+    answer({ results: [{ deployment_id: 'R0003-DONA_01', state: 'complete', images_in_trapper: 120 }] })
+
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /R0003-DONA_01/ })).not.toBeChecked())
+    expect(screen.getByRole('checkbox', { name: /R0003-DONA_02/ })).toBeChecked()
+  })
+
   it('says it has not checked when TRAPPER can not be asked', async () => {
     mockedApi.uploadTrapperState.mockRejectedValue(new Error('down'))
     await pickCollection()
