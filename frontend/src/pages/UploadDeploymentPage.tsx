@@ -19,7 +19,7 @@ import IconButton, { ICON_PATHS } from '../components/IconButton'
 import { readDeployment } from '../deploymentDetails'
 import { Glyph } from '../components/ViewSwitch'
 import { RevisionSelection } from '../components/DashboardParts'
-import type { AccessCheck, ClassificationProject, DeploymentFields, FieldDeployment, LocalResearchProject, UploadCollection, UploadTarget, UploadDeploymentInfo, UploadEvent, UploadMode, UploadStep } from '../types'
+import type { AccessCheck, ClassificationProject, DeploymentFields, FieldDeployment, LocalResearchProject, UploadCollection, UploadTarget, DeploymentInTrapper, UploadDeploymentInfo, UploadEvent, UploadMode, UploadStep } from '../types'
 import { PAGE_CLASS } from '../components/PageBar'
 
 const btnPrimary = 'px-4 py-2 text-sm rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors'
@@ -207,6 +207,41 @@ export default function UploadDeploymentPage({ initial, onOpenSettings, onBack }
 
   const collection = collections.find((c) => c.name === collectionName)
   const connected = Boolean(trapper?.base_url && trapper.user_name && trapper.has_password)
+  // What TRAPPER has of the deployments of the revision chosen — asked again when the revisions are read again, as after an upload.
+  const [inTrapper, setInTrapper] = useState<Record<string, DeploymentInTrapper> | 'checking' | null>(null)
+  useEffect(() => {
+    setInTrapper(null)
+    if (!connected || !projectId || !collectionName) return
+    let stale = false
+    setInTrapper('checking')
+    api.uploadTrapperState(projectId, collectionName)
+      .then(({ results }) => {
+        if (stale) return
+        setInTrapper(Object.fromEntries(results.map((r) => [r.deployment_id, r])))
+        // what TRAPPER has whole already is not left ticked to be sent again
+        const whole = new Set(results.filter((r) => r.state === 'complete').map((r) => r.deployment_id))
+        setSelected((now) => new Set([...now].filter((id) => !whole.has(id))))
+      })
+      .catch(() => { if (!stale) setInTrapper(null) })
+    return () => { stale = true }
+  }, [connected, projectId, collectionName, collections])
+
+  /** What a deployment's label says of it in TRAPPER; without an answer, only what was noted here when it was sent. */
+  function trapperBadge(d: UploadDeploymentInfo) {
+    const found = inTrapper && inTrapper !== 'checking' ? inTrapper[d.deployment_id] : undefined
+    const amber = 'bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300'
+    const blue = 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
+    const red = 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300'
+    const held = found?.images_in_trapper ?? 0
+    const [text, colour] =
+      inTrapper === 'checking' ? ['Checking TRAPPER…', blue]
+        : found?.state === 'complete' ? ['Already in TRAPPER', amber]
+          : found?.state === 'partial' ? [`Incomplete in TRAPPER: ${held} of ${d.images}`, red]
+            : found?.state === 'absent' ? (d.uploaded_at ? ['Sent, but no images in TRAPPER', red] : ['New in TRAPPER', blue])
+              : found?.state === 'unknown' && !d.uploaded_at ? ['Could not check TRAPPER', blue]
+                : d.uploaded_at ? ['Sent from here, not checked', amber] : ['Not sent from here', blue]
+    return <span className={`rounded-full px-3 py-0.5 text-xs font-semibold ${colour}`}>{text}</span>
+  }
   // Generating the files needs no account — the others look at Trapper.
   const accountOk = mode === 'generate' || connected
   const modeInfo = MODES.find((m) => m.value === mode)!
@@ -460,9 +495,7 @@ export default function UploadDeploymentPage({ initial, onOpenSettings, onBack }
                     </>) },
                   { label: 'Period', className: 'px-4 py-3 font-mono text-xs', cell: (d) => (d.start_date ? `${formatLocal(d.start_date)} → ${d.end_date ? formatLocal(d.end_date) : '…'}` : '—') },
                   { label: 'Images', className: 'px-4 py-3 whitespace-nowrap', cell: (d) => images(d.images) },
-                  { label: 'In TRAPPER', cell: (d) => canUpload(d) && (d.uploaded_at
-                    ? <span className="rounded-full px-3 py-0.5 text-xs font-semibold bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300">Already in TRAPPER</span>
-                    : <span className="rounded-full px-3 py-0.5 text-xs font-semibold bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300">New in TRAPPER</span>) },
+                  { label: 'In TRAPPER', cell: (d) => canUpload(d) && trapperBadge(d) },
                   { label: 'Details', className: 'px-4 py-3 text-right', cell: (d) => (
                     <span onClick={(e) => e.stopPropagation()}>
                       <IconButton compact label={`View the deployment ${d.deployment_id}`} title="View the deployment" onClick={() => void showDeployment(d)} path={ICON_PATHS.view} />
@@ -480,9 +513,7 @@ export default function UploadDeploymentPage({ initial, onOpenSettings, onBack }
                       <span className="mt-1 block text-xs text-zinc-500 dark:text-zinc-400">{d.location_id}</span>
                       <span className="mt-2 block font-mono text-xs text-zinc-700 dark:text-zinc-300">{d.start_date ? `${formatLocal(d.start_date)} → ${d.end_date ? formatLocal(d.end_date) : '…'}` : '—'}</span>
                       <span className="mt-2 flex items-center justify-between gap-2 text-sm text-zinc-800 dark:text-zinc-200"><span>{images(d.images)}</span>
-                        {canUpload(d) && (d.uploaded_at
-                          ? <span className="rounded-full px-3 py-0.5 text-xs font-semibold bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300">Already in TRAPPER</span>
-                          : <span className="rounded-full px-3 py-0.5 text-xs font-semibold bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300">New in TRAPPER</span>)}
+                        {canUpload(d) && trapperBadge(d)}
                       </span>
                       {!d.preprocessed && <span className="mt-2 block text-xs text-red-600 dark:text-red-400">Not preprocessed — import it again through the wizard before uploading it.</span>}
                     </button>

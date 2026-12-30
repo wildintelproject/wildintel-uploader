@@ -122,6 +122,21 @@ class AccessCheckRequest(TrapperCredentials):
     classification_project_pk: Optional[int] = None
 
 
+class TrapperStateRequest(TrapperCredentials):
+    """What TRAPPER has of the deployments of a collection kept locally.
+
+    Attributes:
+        url: The address of TRAPPER; none for the one of the settings.
+        username: Its user; none for the one of the settings.
+        password: Its password; none for the one of the settings.
+        research_project_id: The research project here.
+        collection: The collection.
+    """
+
+    research_project_id: str = Field(min_length=1)
+    collection: str = Field(pattern=COLLECTION_PATTERN)
+
+
 class UploadClassificationProjectsRequest(TrapperCredentials):
     """The classification projects of a research project kept locally, as Trapper has them.
 
@@ -300,6 +315,28 @@ class UploadClassificationProjectsAnswer(ExactAnswer):
         results: The classification projects of the research project, by name.
     """
     results: list[ClassificationProject]
+
+
+class DeploymentInTrapper(ExactAnswer):
+    """What TRAPPER has of a deployment.
+
+    Attributes:
+        deployment_id: Its id.
+        state: ``complete``, ``partial``, ``absent`` or ``unknown``.
+        images_in_trapper: How many images of it TRAPPER has; None when they couldn't be counted.
+    """
+    deployment_id: str
+    state: Literal["complete", "partial", "absent", "unknown"]
+    images_in_trapper: int | None
+
+
+class TrapperStateAnswer(ExactAnswer):
+    """What POST /api/upload/trapper-state answers.
+
+    Attributes:
+        results: One per preprocessed deployment of the collection.
+    """
+    results: list[DeploymentInTrapper]
 
 
 class DeploymentToUpload(ExactAnswer):

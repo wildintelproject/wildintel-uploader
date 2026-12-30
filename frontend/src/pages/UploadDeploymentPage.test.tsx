@@ -8,7 +8,7 @@ import { EMPTY_RESEARCH_PROJECT } from '../types'
 import type { LocalResearchProject, UploadCollection, UploadDeploymentInfo, UploadEvent } from '../types'
 
 vi.mock('../api', () => ({
-  api: { collectionPath: vi.fn(), listLocalDeployments: vi.fn(), getSettings: vi.fn(), listResearchProjects: vi.fn(), uploadCollections: vi.fn(), uploadDeployment: vi.fn(), openFolder: vi.fn(), trapperGetConfig: vi.fn(), checkUploadSelection: vi.fn(), uploadClassificationProjects: vi.fn(), saveUploadReport: vi.fn(), reportUrl: vi.fn() },
+  api: { collectionPath: vi.fn(), listLocalDeployments: vi.fn(), getSettings: vi.fn(), listResearchProjects: vi.fn(), uploadCollections: vi.fn(), uploadDeployment: vi.fn(), openFolder: vi.fn(), trapperGetConfig: vi.fn(), checkUploadSelection: vi.fn(), uploadClassificationProjects: vi.fn(), saveUploadReport: vi.fn(), reportUrl: vi.fn(), uploadTrapperState: vi.fn() },
 }))
 
 const mockedApi = vi.mocked(api)
@@ -48,6 +48,8 @@ const STEP_EVENTS = (id: string): UploadEvent[] => [
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mockedApi.uploadTrapperState.mockImplementation(async (_rp, name) => ({ results: (((await mockedApi.uploadCollections.mock.results.at(-1)?.value)?.results ?? COLLECTIONS) as UploadCollection[])
+    .find((c) => c.name === name)!.deployments.map((d) => ({ deployment_id: d.deployment_id, state: d.uploaded_at ? 'complete' as const : 'absent' as const, images_in_trapper: d.uploaded_at ? d.images : 0 })) }))
   mockedApi.saveUploadReport.mockResolvedValue({ report_id: '20261006-101500_upload_R0003' })
   mockedApi.reportUrl.mockImplementation((id, format) => `/api/reports/${id}/download?format=${format}`)
   mockedApi.getSettings.mockResolvedValue({ GENERAL: { default_research_project: 'DONA' } } as never)   // the research project is the default one: it is not picked in a step
@@ -174,6 +176,28 @@ describe('UploadDeploymentPage', () => {
     expect(box).toBeEnabled()
     await userEvent.click(box)
     expect(screen.getByRole('button', { name: 'Continue to step 2' })).toBeEnabled()
+  })
+
+  it('says what TRAPPER really has, not only what was noted when it was sent', async () => {
+    mockedApi.uploadTrapperState.mockResolvedValue({ results: [
+      { deployment_id: 'R0003-DONA_01', state: 'partial', images_in_trapper: 40 },
+      { deployment_id: 'R0003-DONA_02', state: 'complete', images_in_trapper: 120 },
+      { deployment_id: 'R0003-DONA_04', state: 'absent', images_in_trapper: 0 },
+    ] })
+    await pickCollection()
+    expect(await screen.findByText('Incomplete in TRAPPER: 40 of 120')).toBeInTheDocument()
+    expect(screen.getByText('Sent, but no images in TRAPPER')).toBeInTheDocument()
+    expect(screen.getByText('Already in TRAPPER')).toBeInTheDocument()   // 02, sent from somewhere else
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /R0003-DONA_02/ })).not.toBeChecked())
+    expect(screen.getByRole('checkbox', { name: /R0003-DONA_01/ })).toBeChecked()
+    expect(mockedApi.uploadTrapperState).toHaveBeenCalledWith('DONA', 'R0003')
+  })
+
+  it('says it has not checked when TRAPPER can not be asked', async () => {
+    mockedApi.uploadTrapperState.mockRejectedValue(new Error('down'))
+    await pickCollection()
+    expect(await screen.findByText('Sent from here, not checked')).toBeInTheDocument()
+    expect(screen.getAllByText('Not sent from here')).toHaveLength(2)
   })
 
   it('says how many deployments and images will be sent as they are ticked, and cannot upload none', async () => {

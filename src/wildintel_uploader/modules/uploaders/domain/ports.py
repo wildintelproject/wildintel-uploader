@@ -159,6 +159,23 @@ class UploadersUpload(ABC):
     """Uploading the deployments kept: the collections to choose from, what TRAPPER says of the choice, the upload and its report."""
 
     @abstractmethod
+    def uploaded_state(self, account: Account, project: str, collection: str) -> list[dict]:
+        """How many images TRAPPER has of each deployment of a collection kept here, changing nothing.
+
+        Args:
+            account: The account of TRAPPER; what it lacks is taken from the settings.
+            project: The research project.
+            collection: The collection.
+
+        Returns:
+            ``[{"deployment_id", "state", "images_in_trapper"}, …]`` of its preprocessed deployments; see TrapperUploads.uploaded_state.
+
+        Raises:
+            UploaderError: What TRAPPER refuses.
+            NotThere: The collection isn't kept here.
+        """
+
+    @abstractmethod
     def collections(self, project: str) -> list[dict]:
         """The collections of a research project kept here, with their deployments, to choose what to upload.
 

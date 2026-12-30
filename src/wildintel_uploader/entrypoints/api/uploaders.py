@@ -18,7 +18,7 @@ from wildintel_uploader.modules.uploaders.infrastructure.api_schemas import (
     SyncCollectionsRequest, TrapperCredentials, UploadClassificationProjectsRequest, UploadCollectionsRequest, UploadDeploymentRequest, UploadReportRequest,
 )
 from wildintel_uploader.modules.uploaders.infrastructure.api_schemas import (  # what its routes answer
-    CheckAccessAnswer, CheckSelectionAnswer, CollectionNamesAnswer, CollectionsAnswer, SaveUploadReportAnswer, TrapperConnection, TrapperDefaults, TrapperResults, UploadClassificationProjectsAnswer,
+    CheckAccessAnswer, CheckSelectionAnswer, CollectionNamesAnswer, CollectionsAnswer, SaveUploadReportAnswer, TrapperConnection, TrapperDefaults, TrapperResults, TrapperStateAnswer, TrapperStateRequest, UploadClassificationProjectsAnswer,
 )
 
 trapper_router = APIRouter(prefix="/api/trapper", tags=["uploaders"], route_class=DishkaSyncRoute)
@@ -203,6 +203,22 @@ def upload_classification_projects(req: UploadClassificationProjectsRequest, upl
         HTTPException: the status of what TRAPPER or the uploaders refuse — 400, 401 (the account), 403, 404, 502 (unreachable), 504 (timed out).
     """
     return {"results": _http(lambda: uploaders.project_classification_projects(_account(req), req.research_project_id))}
+
+
+@upload_router.post("/trapper-state", response_model=TrapperStateAnswer, response_model_exclude_unset=True)
+def trapper_state(req: TrapperStateRequest, uploaders: FromDishka[UploadersUpload]) -> dict:
+    """How many images TRAPPER has of each deployment of a collection — {"results": [...]}, changing nothing.\f
+
+    Args:
+        req: The request: see ``TrapperStateRequest``.
+
+    Returns:
+        What ``TrapperStateAnswer`` says.
+
+    Raises:
+        HTTPException: the status of what TRAPPER or the uploaders refuse — 400, 401 (the account), 403, 404, 502 (unreachable), 504 (timed out).
+    """
+    return {"results": _http(lambda: uploaders.uploaded_state(_account(req), req.research_project_id, req.collection))}
 
 
 @upload_router.post("/check-selection", response_model=CheckSelectionAnswer, response_model_exclude_unset=True)

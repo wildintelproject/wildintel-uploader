@@ -1335,3 +1335,24 @@ def test_the_owner_a_manager_or_an_unknown_location_is_not_a_problem():
     assert rules.location_access_problem({"location_id": "a", "owner": "bob", "can_manage": True}, "alice") is None
     assert rules.location_access_problem({"location_id": "a", "owner": "bob", "can_manage": None}, "alice") is None
     assert rules.location_access_problem(None, "alice") is None
+
+
+@pytest.mark.parametrize("held, images, state", [(3, 3, "complete"), (5, 3, "complete"), (1, 3, "partial"), (0, 3, "absent")])
+def test_the_state_in_trapper_says_how_many_of_a_deployment_are_there(held: int, images: int, state: str):
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+    fake.held_before = held
+
+    with _with(fake):
+        [found] = built.trapper_uploads().uploaded_state(CREDENTIALS, RECORD, [(DEPLOYMENT_ID, images)])
+
+    assert found == {"deployment_id": DEPLOYMENT_ID, "state": state, "images_in_trapper": held}
+
+
+def test_the_state_in_trapper_of_one_it_has_not_is_absent_and_of_one_not_counted_unknown():
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+    fake.resources = SimpleNamespace(get=lambda **kw: (_ for _ in ()).throw(RuntimeError("down")))
+
+    with _with(fake):
+        found = built.trapper_uploads().uploaded_state(CREDENTIALS, RECORD, [(DEPLOYMENT_ID, 3), ("R0003-DONA_9999", 3)])
+
+    assert [(f["state"], f["images_in_trapper"]) for f in found] == [("unknown", None), ("absent", 0)]
