@@ -1244,6 +1244,50 @@ describe('ImportSessionPage, taken up after the page is reloaded (#413)', () => 
     expect(readImportDraft()).toBeNull()
   })
 
+  it('leaves unlinked the folder whose visit was cleared', async () => {
+    await toDetails()
+    const draft = readImportDraft()!
+    cleanup()
+    const { DONA_01: _cleared, ...folderVisit } = draft.folderVisit
+    writeImportDraft({ ...draft, folderVisit })
+    render(<ImportSessionPage {...pageProps} />, { wrapper: Header })
+    await pickProject()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Resume it' }))
+
+    await screen.findByDisplayValue('/s')
+    await waitFor(() => expect(Object.keys(readImportDraft()!.folderVisit)).toEqual(['DONA_02']))
+  })
+
+  it('takes up a session left with no visit ticked', async () => {
+    await toDetails()
+    const draft = readImportDraft()!
+    cleanup()
+    writeImportDraft({ ...draft, pickedVisits: [], folderVisit: {} })
+    render(<ImportSessionPage {...pageProps} />, { wrapper: Header })
+    await pickProject()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Resume it' }))
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Resume it' })).not.toBeInTheDocument())
+    expect(screen.queryByText(/nothing to take up/)).not.toBeInTheDocument()
+    expect(readImportDraft()?.pickedVisits).toEqual([])
+    // ticked again, each folder is given its visit by itself
+    await userEvent.click(screen.getByRole('checkbox', { name: /select all/i }))
+    await waitFor(() => expect(Object.keys(readImportDraft()!.folderVisit)).toEqual(['DONA_01', 'DONA_02']))
+  })
+
+  it('does not carry what another import of the same folder saved', async () => {
+    await toDetails()
+    const draft = readImportDraft()!
+    cleanup()
+    writeImportDraft({ ...draft, saved: ['DONA_01'] })
+
+    await toDetails()   // a new import of /s, without taking up the one left
+
+    expect(readImportDraft()?.saved).toEqual([])
+  })
+
   it('keeps nothing once every deployment is saved', async () => {
     await toDetails()
     await next() // more details → check details

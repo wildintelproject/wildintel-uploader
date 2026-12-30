@@ -10,6 +10,7 @@ import PreparationResults from '../components/PreparationResults'
 import { withEvent } from '../importEvents'
 import type { OpenCheck } from '../components/ResultCard'
 import { clearImportDraft, readImportDraft, writeImportDraft, type ImportDraft } from '../importDraft'
+import { formatInstant } from '../dateFormat'
 import { Fragment, memo, useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import WizardStep from '../components/WizardStep'
@@ -335,6 +336,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   useEffect(() => {
     setClosedVisits(null); setVisitsError(null); setPickedVisits(new Set()); setFolderVisit({}); setFolderSd({}); setRevisionFromVisits(false)
     closedFor.current = ''
+    leftUnlinked.current = new Set()
     if (!projectId) return
     let cancelled = false
     Promise.resolve().then(() => api.closedVisits(projectId))
@@ -342,6 +344,9 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
       .catch((e) => { if (!cancelled) { setClosedVisits([]); setVisitsError(e instanceof Error ? e.message : 'The visits could not be read.') } })
     return () => { cancelled = true }
   }, [projectId, visitsTry])
+
+  // folders of a session taken up that had their visit cleared by hand: it is not given to them again
+  const leftUnlinked = useRef(new Set<string>())
 
   // Each folder takes the visit to the location its name says, while there is one left — it can be changed.
   useEffect(() => {
@@ -353,7 +358,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
         if (pickedVisits.has(key) && !used.has(key) && scan.deployments.some((d) => d.name === name)) { next[name] = key; used.add(key) }
       }
       for (const d of scan.deployments) {
-        if (next[d.name]) continue
+        if (next[d.name] || leftUnlinked.current.has(d.name)) continue
         const free = pickedList.filter((c) => !used.has(visitKey(c)))
         const location = matchLocation(d.name, free.map((c) => ({ location_id: c.visit.location_id }) as LocalLocation))
         const found = location && free.find((c) => c.visit.location_id === location.location_id)
@@ -439,7 +444,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
     const there = new Set(closedVisits.map(visitKey))
     const picked = new Set(resuming.pickedVisits.filter((k) => there.has(k)))
     const saved = new Set(resuming.saved)
-    if (picked.size === 0) {
+    if (picked.size === 0 && resuming.pickedVisits.length > 0) {
       clearImportDraft(); setResuming(null)
       setOriginError('None of the visits of that import is left without a deployment: there is nothing to take up.')
       return
@@ -456,11 +461,16 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
       folder = own?.path ?? ''
     }
     wasSingle.current = picked.size === 1
+    const free = closedVisits.filter((c) => picked.has(visitKey(c)) && !Object.values(resuming.folderVisit).includes(visitKey(c)))
+      .map((c) => ({ location_id: c.visit.location_id }) as LocalLocation)
+    leftUnlinked.current = new Set((folders?.deployments ?? []).map((d) => d.name).filter((n) => !resuming.folderVisit[n] && matchLocation(n, free)))
     revisionTouched.current = true; preprocessTouched.current = true; checksStarted.current = true
     sourcePicked.current = new Set(resuming.datesPicked)
     guessRequested.current = new Set(Object.keys(resuming.guessed))
     setRevisionPick(resuming.revisionPick); setPickedVisits(picked)
     setFolderVisit(resuming.folderVisit); setFolderSd(resuming.folderSd)
+    keeping.current = true
+    savedHere.current = { dir: folder || resuming.sessionDir, names: new Set(saved) }
     setSessionDir(folder); setScan(folders)
     setIncluded(new Set(resuming.included.filter((n) => !saved.has(n))))
     setRevision(resuming.revision); setRevisionFromLog(resuming.revisionFromLog); setRevisionFromVisits(resuming.revisionFromVisits)
@@ -468,7 +478,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
     setImageChecks(new Set(resuming.imageChecks)); setRequiredImageChecks(new Set(resuming.requiredImageChecks))
     setDeploymentChecks(new Set(resuming.deploymentChecks)); setRequiredDeploymentChecks(new Set(resuming.requiredDeploymentChecks))
     setPreprocessSteps(new Set(resuming.preprocessSteps as PreprocessStep[]))
-    if (resuming.pastOrigin) { setStep(1); setImagesOpen(folders ? 2 : 1); setImagesReached(folders ? 2 : 1) }
+    if (resuming.pastOrigin && picked.size > 0) { setStep(1); setImagesOpen(folders ? 2 : 1); setImagesReached(folders ? 2 : 1) }
     setResuming(null)
   }, [resuming, closedVisits, projectId, visitsError])
 
@@ -608,6 +618,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   }
 
   async function handleScan() {
+    leftUnlinked.current = new Set()
     setScanning(true); setScanError(null); setScan(null)
     try {
       let result: SessionScan
@@ -1062,20 +1073,29 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
   }
 
   const allDone = chosen.length > 0 && pending.length === 0
+  // what this import saved, before and after a reload: another import of the same folder starts with none
+  const savedHere = useRef({ dir: '', names: new Set<string>() })
+
+  const keeping = useRef(false)
   const savedNames = Object.keys(runs).filter((n) => runs[n].done).join('\n')
   useEffect(() => {
     // nothing left to take up once every ticked folder is saved — one left out for failing a check is still to be done
     if (savedNames && candidates.every((d) => runs[d.name]?.done)) { clearImportDraft(); return }
-    if (!project || !scan || resuming || pickedVisits.size === 0) return
+    if (!project || !scan || resuming) return
+    // with no visit ticked it is only kept when this same session was kept already
+    const kept = readImportDraft()
+    if (pickedVisits.size === 0 && !(keeping.current && kept?.sessionDir === sessionDir && kept.project.acronym === projectId && closedFor.current === projectId)) return
     setLeftOver(null)   // another session is under way: it takes the place of the one left
-    const savedBefore = readImportDraft()
+    if (savedHere.current.dir !== sessionDir) savedHere.current = { dir: sessionDir, names: new Set() }
+    for (const n of savedNames ? savedNames.split('\n') : []) savedHere.current.names.add(n)
+    keeping.current = true
     writeImportDraft({
       version: 1, savedAt: new Date().toISOString(), project, pastOrigin: step > 0, revisionPick, pickedVisits: [...pickedVisits], folderVisit, folderSd,
       sessionDir, scan, included: [...included], revision, revisionFromLog, revisionFromVisits, drafts, guessed, dateSources, datesPicked: [...sourcePicked.current],
       detailsPick, imageChecks: [...imageChecks], requiredImageChecks: [...requiredImageChecks], deploymentChecks: [...deploymentChecks],
       requiredDeploymentChecks: [...requiredDeploymentChecks], preprocessSteps: [...preprocessSteps],
       // what was saved stays noted when the folder is scanned again: saving it twice would be refused
-      saved: [...new Set([...(savedBefore?.sessionDir === sessionDir ? savedBefore.saved : []), ...(savedNames ? savedNames.split('\n') : [])])],
+      saved: [...savedHere.current.names],
     })
   }, [project, scan, resuming, step, revisionPick, pickedVisits, folderVisit, folderSd, sessionDir, included, revision, revisionFromLog, revisionFromVisits,
       drafts, guessed, dateSources, detailsPick, imageChecks, requiredImageChecks, deploymentChecks, requiredDeploymentChecks, preprocessSteps, savedNames])
@@ -1205,7 +1225,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
             <button type="button" className={btnOutline} onClick={() => { clearImportDraft(); setLeftOver(null) }}>Discard it</button>
           </span>
         )}>
-          An import of <span className="font-mono">{offered.sessionDir}</span> was left unfinished on {new Date(offered.savedAt).toLocaleString()}. What you chose and
+          An import of <span className="font-mono">{offered.sessionDir}</span> was left unfinished on {formatInstant(offered.savedAt)}. What you chose and
           typed is kept; the images and the details are checked again, and what was saved already is left out.
         </Notice>
       )}
