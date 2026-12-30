@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import re
+import stat
 import tempfile
 from pathlib import Path
 
@@ -66,6 +67,22 @@ def _read_file(config_file: Path) -> Settings:
 _files: CachedReading[Settings] = CachedReading(_read_file, _version, lambda settings: settings.model_copy(deep=True))
 
 
+def _keep_private(config_file: Path) -> None:
+    """Leaves a settings file to its owner alone: it holds credentials, and one written before may be open to every user of the computer.
+
+    Args:
+        config_file: The file. On Windows nothing is done: its permissions are not these; nor to what is not a file.
+    """
+    if os.name != "posix":
+        return
+    try:
+        mode = config_file.stat().st_mode
+        if stat.S_ISREG(mode) and mode & 0o077:   # a folder would be shut to its owner too
+            config_file.chmod(stat.S_IMODE(mode) & ~0o077)   # the owner's stay as they are: one made read-only stays so
+    except OSError:   # another's file, or a disk that has no permissions: it is read all the same
+        pass
+
+
 def read_settings_file(config_file: Path) -> Settings:
     """The settings of a file — written with the defaults first if there is none —, read again only when the file or the environment changed.
 
@@ -80,6 +97,7 @@ def read_settings_file(config_file: Path) -> Settings:
     """
     if not config_file.exists():
         write_settings_file(Settings(), config_file)
+    _keep_private(config_file)
     return _files.read(config_file)
 
 
@@ -173,8 +191,7 @@ class TomlSettingsStore(SettingsStore):
         config_id, suffix = base, 2
         while config_id in existing:
             config_id, suffix = f"{base}-{suffix}", suffix + 1
-        self.configs_dir.mkdir(parents=True, exist_ok=True)
-        loaders.toml_loader.write(str(self._path(config_id)), Settings().model_dump(mode="json", exclude_none=True), merge=False)
+        write_settings_file(Settings(), self._path(config_id))   # as every save: of its owner alone
         return config_id
 
     def set_active(self, config_id: str) -> None:
@@ -199,7 +216,9 @@ class TomlSettingsStore(SettingsStore):
         return self._path(config_id)
 
     def load(self) -> models.Settings:
-        """See SettingsStore.load."""
+        """See SettingsStore.load: the files of the other configs are closed to others too, as they hold credentials and may never be read."""
+        for config_id in self._ids():
+            _keep_private(self._path(config_id))
         return to_domain(read_settings_file(self.active_path()))
 
     def save(self, settings: models.Settings) -> None:

@@ -7,6 +7,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Security
+- **The settings files are readable only by their owner** (#409): a new extra config is created so, and those open to others are closed when the settings are read (Linux and macOS).
+
 ### Added
 - **A Windows installer** (#368), besides the portable executable: it installs for the user without administrator rights, with a Start menu entry and an uninstaller.
 - **The import of a whole revision can be taken up after the page is reloaded** (#413): the folder, the visits and what was typed are offered again; the checks are run again, and what was saved is left out.
