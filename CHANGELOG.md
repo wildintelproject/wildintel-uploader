@@ -7,6 +7,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Fixed
+- **Sync local collection finds the revisions the app uploaded** (#412): the research project's acronym before their name in TRAPPER (`INOS_24-R0001`) is taken off.
+
 ## Releases
 
 ### [0.3.0](https://github.com/wildintelproject/wildintel-uploader/releases/tag/v0.3.0) - 2026-12-23

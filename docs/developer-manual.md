@@ -501,7 +501,7 @@ XMP identifier, hash). A deployment synced from TRAPPER is refused. The events a
 ### Sync
 
 `UploadersSync.sync` (modules.uploaders: `application/sync.py`, `TrapperSync.sync`; the rules in `domain/sync.py`) reads TRAPPER only. Collections are those of the classification project
-whose name starts with `R`; a deployment goes to the one its id starts with
+whose name starts with `R`, once `<acronym>-` is taken off (an upload names them `INOS_24-R0001`); a deployment goes to the one its id starts with
 (`R0003-DONA_01` → `R0003`); what the folder already has is kept; and `images.json` is built from the resources TRAPPER lists, in the location's
 timezone. The images are downloaded only with `download_images`: `TrapperSite.media` lists the files through the classification project's media — the
 URL that carries the access token (`?rt=`), without which TRAPPER answers 404 — and `TrapperSite.downloader` fetches them, `DOWNLOAD_WORKERS`
