@@ -724,7 +724,7 @@ uv run wucli package build -f appimage -v 0.1.0
 | Platform | Result |
 |---|---|
 | Linux | `camtrap-flow-X.Y.Z-linux-x86_64.AppImage`, `.deb` and `.rpm` (built on Ubuntu 22.04, an older glibc, so they run on more distributions). The `.deb` and `.rpm` are made with `fpm` by `packaging/linux/build-packages.sh` (`wucli package build -f deb`, `-f rpm`) |
-| Windows | `camtrap-flow-X.Y.Z-windows-x64.exe`, portable |
+| Windows | `camtrap-flow-X.Y.Z-windows-x64.exe`, portable, and `camtrap-flow-installer-X.Y.Z-windows-x64.exe`, which only the release workflow builds (by hand: Inno Setup's `iscc installer\windows.iss` after the PyInstaller build into `build\dist`) |
 | macOS | `camtrap-flow-X.Y.Z-macos-arm64.dmg`, Apple Silicon |
 
 The command builds the frontend first. The version defaults to the git tag, or `0.0.0-dev` —
@@ -798,7 +798,7 @@ from GitHub's **Actions** tab → the workflow → **Run workflow**, choosing th
 |---|---|---|---|
 | `ci.yml` | Pushes and pull requests to `main` | ✓ | Backend tests; frontend lint, tests, type check and build; docs build. |
 | `docs.yml` | Docs changes on `main`, `v*` tags | ✓ | Publishes this site to GitHub Pages with mike — see [Documentation versions](#documentation-versions). |
-| `release.yml` | `v*` tags | ✓ | Runs the tests, builds the packages — Linux AppImage, `.deb` and `.rpm`, Windows portable `.exe`, macOS `.dmg` — and publishes a GitHub release, or (by hand) the rolling **dev** pre-release. |
+| `release.yml` | `v*` tags | ✓ | Runs the tests, builds the packages — Linux AppImage, `.deb` and `.rpm`, Windows portable `.exe` and installer, macOS `.dmg` — and publishes a GitHub release, or (by hand) the rolling **dev** pre-release. |
 
 !!! warning "The Trapper SDK in CI"
     `pyproject.toml` takes the SDK from `../wildintel-trapper-sdk`. Every workflow clones it

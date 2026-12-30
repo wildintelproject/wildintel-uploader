@@ -2,7 +2,7 @@
 name: Release
 
 # A tag vX.Y.Z builds the packages — Linux AppImage, .deb and .rpm, Windows
-# portable .exe, macOS .dmg — and publishes the X.Y.Z release, its notes taken from
+# portable .exe and installer, macOS .dmg — and publishes the X.Y.Z release, its notes taken from
 # CHANGELOG.md. Running it by hand (Actions → Release → Run workflow) refreshes
 # the rolling "dev" pre-release instead — never on a push to a branch.
 on:
@@ -70,7 +70,7 @@ jobs:
           # 22.04: an older glibc, so the AppImage runs on more distributions.
           - name: Linux (.AppImage, .deb, .rpm)
             os: ubuntu-22.04
-          - name: Windows (portable .exe)
+          - name: Windows (portable .exe and installer)
             os: windows-latest
           # Two macOS builds: Apple Silicon (M1 and later) and Intel.
           - name: macOS Apple Silicon (.dmg)
@@ -179,6 +179,17 @@ jobs:
         run: |
           mkdir -p dist
           cp build/dist/wildintel-uploader.exe "dist/camtrap-flow-${VERSION}-windows-x64.exe"
+
+      # ── Windows: installer (Inno Setup, installer/windows.iss) ──────────────
+      - name: Build installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --yes --no-progress }
+          if (-not (Test-Path $iscc)) { Write-Host "::error::Inno Setup's compiler is not at $iscc"; exit 1 }
+          & $iscc "/DMyAppVersion=$env:VERSION" installer\windows.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       # ── macOS: DMG ──────────────────────────────────────────────────────────
       - name: Build DMG

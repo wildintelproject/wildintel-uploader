@@ -35,13 +35,14 @@ def platform_keyword(system: str) -> str:
     return {"Windows": "windows", "Darwin": "macos"}.get(system, "linux")
 
 
-def download_url(release: Release, system: str) -> str | None:
+def download_url(release: Release, system: str, *, installed: bool = False) -> str | None:
     """The release asset built for a system (…-linux-x86_64.AppImage, …-windows-x64.exe, …-macos-arm64.dmg), else the
-    release's own page.
+    release's own page. Windows has the installer (…-installer-…) and the portable executable (#368).
 
     Args:
         release: The release.
         system: The name of the system, as ``platform.system()`` says it.
+        installed: The app was put there by the Windows installer: the next one is offered, else the portable executable.
 
     Returns:
         The address to download it, or None.
@@ -49,7 +50,9 @@ def download_url(release: Release, system: str) -> str | None:
     keyword = platform_keyword(system)
     built = [a for a in release.get("assets") or [] if keyword in a.get("name", "").lower()]
     # Linux has the AppImage, the .deb and the .rpm (#369): the AppImage, which runs on any distribution, whatever their order.
-    for asset in sorted(built, key=lambda a: a.get("name", "").lower().endswith((".deb", ".rpm"))):
+    # Windows: the one of the way this one is run, whatever their order.
+    for asset in sorted(built, key=lambda a: (a.get("name", "").lower().endswith((".deb", ".rpm")),
+                                              ("-installer-" in a.get("name", "").lower()) != installed)):
         return asset.get("browser_download_url")
     return release.get("html_url")
 
