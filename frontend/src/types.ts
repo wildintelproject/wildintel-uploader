@@ -1095,6 +1095,8 @@ export type UploadEvent =
     location_created?: boolean; deployment_created?: boolean; bytes?: number
     /** upload: whether the package files were deleted once up; when they were kept, output_dir, files and file_sizes say where and which. */
     files_deleted?: boolean
+    /** Why it couldn't be told that TRAPPER processed the images. */
+    warning?: string
     /** dry run */
     would_create_location?: boolean; would_create_deployment?: boolean
     /** generate */

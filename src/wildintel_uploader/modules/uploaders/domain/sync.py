@@ -1,6 +1,7 @@
 """The rules of a sync with TRAPPER — plain Python. TRAPPER is read, never changed; the collections folder only gets what it is missing.
 
-The collections are those of the classification project whose name starts with R; a deployment of the research project goes to the one its id
+The collections are those of the classification project whose name starts with R, once the research project's acronym an upload puts before it
+is taken off — they are named without it here, and asked for so —; a deployment of the research project goes to the one its id
 starts with (R0003-DONA_01 → R0003). TRAPPER keeps its ids in lower case: they are written here in upper case, as the wizard does. The images
 are not downloaded unless asked, so there is no preprocessing: what TRAPPER holds of each image — its name, when it was taken, what it shows —
 is kept as it says it."""
@@ -17,22 +18,36 @@ DOWNLOAD_WORKERS = 4    # images downloaded at once
 PROGRESS_EVERY = 25     # a message each so many images
 
 
-def revisions(names: list[str]) -> list[str]:
-    """The collections of a classification project that are revisions: those whose name starts with R — each once.
+def revisions(names: list[str], acronym: str = "") -> list[str]:
+    """The collections of a classification project that are revisions — those whose name starts with R —, as they are kept here: without the
+    research project's acronym an upload puts before them in TRAPPER (``INOS_24-R0001``), and with the R in upper case, as the folders are
+    named. Each once.
 
     Args:
         names: The names of its collections.
+        acronym: The research project's acronym; empty when it has none.
 
     Returns:
         The names, sorted.
 
     Examples:
         >>> revisions(["R0002", "photos", "r0001", "R0002"])
-        ['r0001', 'R0002']
+        ['R0001', 'R0002']
+        >>> revisions(["INOS_24-R0001", "inos_24-r0002", "OTHER-R0003", "R0001"], "INOS_24")
+        ['R0001', 'R0002']
+        >>> revisions(["DONA-R0003", "r0003"], "DONA")
+        ['R0003']
         >>> revisions(["R0002", "R/../../x", "R"])   # a name that would leave the folder of the project is not one
         ['R', 'R0002']
     """
-    return sorted({n for n in names if n and n.upper().startswith("R") and plain_name(n)}, key=str.lower)
+    prefix = f"{acronym.strip()}-".lower() if acronym.strip() else ""
+    def local(name: str) -> str:
+        if prefix and name.lower().startswith(prefix):
+            name = name[len(prefix):]
+        return "R" + name[1:] if name.startswith("r") else name
+
+    kept = (local(n) for n in names if n)
+    return sorted({n for n in kept if n.startswith("R") and plain_name(n)}, key=str.lower)
 
 
 def deployments_of(deployments: list[dict], collection: str) -> list[tuple[str, dict]]:
