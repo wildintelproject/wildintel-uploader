@@ -230,7 +230,7 @@ class UploadersUpload(ABC):
             ``classification``, ``uploader``, ``location``, ``deployment``, ``check``, ``package``, ``csv``, ``upload``, ``process`` and ``wait``;
             ``{"type": "upload_progress", "file", "bytes", "total"}`` while a file goes up; ``{"type": "pack_progress", "index", "total"}`` while the
             images are packed; and, last, ``{"type": "done", "mode", "collection", "deployment_id", "location_created", "deployment_created", "parts",
-            "images", "bytes", "files_deleted", "output_dir"?, "files"?, "file_sizes"?}``.
+            "images", "bytes", "files_deleted", "warning"?, "output_dir"?, "files"?, "file_sizes"?}``.
 
         Raises:
             NotThere: The research project, the collection or the deployment isn't here.
@@ -745,6 +745,30 @@ class TrapperSite(ABC):
 
         Returns:
             The reason; None when it didn't fail or it can't be known.
+        """
+
+    @abstractmethod
+    def task_succeeded(self, credentials: Credentials, task_id: str) -> bool | None:
+        """Whether a task of TRAPPER ended well, where it can be asked (the new API only).
+
+        Args:
+            credentials: ``(url, username, password)``, all of them.
+            task_id: The task.
+
+        Returns:
+            True when it did; False when it hasn't; None when it can't be asked.
+        """
+
+    @abstractmethod
+    def images_held(self, credentials: Credentials, deployment_pk: int) -> int:
+        """How many images TRAPPER has of a deployment.
+
+        Args:
+            credentials: ``(url, username, password)``, all of them.
+            deployment_pk: The deployment.
+
+        Returns:
+            Their number.
         """
 
     @abstractmethod

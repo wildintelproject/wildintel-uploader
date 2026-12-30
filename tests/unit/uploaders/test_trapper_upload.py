@@ -186,6 +186,9 @@ class FakeTrapper:
         self.imported_locations: list[dict] = []
         self.imported_deployments: list[dict] = []
         self.triggered: list[dict] = []
+        self.held = 1000   # how many images of the deployment TRAPPER says it has once something was processed
+        self.held_before = 0
+        self.resources = SimpleNamespace(get=lambda **kw: SimpleNamespace(pagination=SimpleNamespace(count=self.held if self.triggered else self.held_before)))
         self.research_projects = SimpleNamespace(where=lambda **kw: list(self.projects))
         self.classification_rows = classification_projects if classification_projects is not None else [SimpleNamespace(pk=7, name="Doñana classification", is_active=True)]
         self.classification_projects = SimpleNamespace(where=lambda **kw: list(self.classification_rows))
@@ -211,6 +214,7 @@ class FakeTrapper:
     def _import_deployments(self, **kw):
         kw["rows"] = Path(kw["file"]).read_text(encoding="utf-8").splitlines()
         self.imported_deployments.append(kw)
+        self.deployment_rows.append(DEPLOYMENT_ID)   # TRAPPER has it from then on
         return True
 
     def _trigger(self, payload, raise_on_error=True):
@@ -346,7 +350,7 @@ def test_a_deployment_trapper_already_has_is_left_alone(tmp_path: Path):
 
 def _upload(tmp_path: Path, collection: Path, fake: FakeTrapper, **kw) -> list[dict]:
     with _with(fake):
-        return list(built.trapper_uploads().upload(CREDENTIALS, RECORD, collection, DEPLOYMENT_ID, tmp_path / "packages" / "DONA", wait_seconds=0.2, poll_seconds=0.05, **kw))
+        return list(built.trapper_uploads().upload(CREDENTIALS, RECORD, collection, DEPLOYMENT_ID, tmp_path / "packages" / "DONA", **{"wait_seconds": 0.2, "poll_seconds": 0.05, **kw}))
 
 
 def test_the_upload_creates_the_location_and_the_deployment_then_packs_uploads_and_processes(tmp_path: Path, fake_uploader):
@@ -722,6 +726,130 @@ def test_a_package_that_never_reached_trapper_is_sent_again(tmp_path: Path, fake
     _upload(tmp_path, collection, fake)
 
     assert len(fake.triggered) == 1
+
+
+def test_a_deployment_trapper_did_not_take_all_the_images_of_is_not_marked_as_uploaded(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+    fake.held = 1
+
+    with pytest.raises(UploaderError, match="has 1 of the 3 images"):
+        _upload(tmp_path, collection, fake)
+
+    assert not (collection / DEPLOYMENT_ID / "upload.json").exists()
+    assert list((tmp_path / "packages").rglob("*.zip"))
+
+
+def test_a_later_package_whose_task_fails_is_not_taken_as_uploaded(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+    fake.held = 1
+    fake.tasks = SimpleNamespace(find=lambda task_id: SimpleNamespace(status="FAILURE" if task_id == "t3" else "SUCCESS", error="boom"))
+    fake.collections.trigger_collection = lambda payload, raise_on_error=True: (
+        fake.triggered.append(payload), SimpleNamespace(json=lambda: {"task_id": f"t{len(fake.triggered)}"}))[1]
+
+    with pytest.raises(UploaderError, match="could not process a package: boom"):
+        _upload(tmp_path, collection, fake, max_zip_bytes=1)
+
+    assert not (collection / DEPLOYMENT_ID / "upload.json").exists()
+
+
+def test_images_trapper_had_already_are_not_taken_for_the_ones_sent(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+    fake.held = fake.held_before = 3
+
+    events = _upload(tmp_path, collection, fake)
+
+    assert "had 3 images in TRAPPER already" in events[-1]["warning"]
+    assert events[-1]["files_deleted"] is False and list((tmp_path / "packages").rglob("*.zip"))
+
+
+def test_a_failed_task_is_said_even_when_the_number_of_images_is_reached(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+    fake.held = 3
+    fake.tasks = SimpleNamespace(find=lambda task_id: SimpleNamespace(status="FAILURE" if task_id == "t3" else "SUCCESS", error="boom"))
+    fake.collections.trigger_collection = lambda payload, raise_on_error=True: (
+        fake.triggered.append(payload), SimpleNamespace(json=lambda: {"task_id": f"t{len(fake.triggered)}"}))[1]
+
+    with pytest.raises(UploaderError, match="could not process a package: boom"):
+        _upload(tmp_path, collection, fake, max_zip_bytes=1)
+
+
+def test_tasks_still_running_are_waited_for_when_the_images_cant_be_counted(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+    fake.resources = SimpleNamespace(get=lambda **kw: (_ for _ in ()).throw(RuntimeError("down")))
+    asked: list[str] = []
+
+    def find(task_id):
+        asked.append(task_id)
+        return SimpleNamespace(status="PENDING" if len(asked) < 4 else "SUCCESS", error=None)
+
+    fake.tasks = SimpleNamespace(find=find)
+    fake.collections.trigger_collection = lambda payload, raise_on_error=True: (
+        fake.triggered.append(payload), SimpleNamespace(json=lambda: {"task_id": "t1"}))[1]
+
+    events = _upload(tmp_path, collection, fake, wait_seconds=30, poll_seconds=0.01)
+
+    assert "warning" not in events[-1] and len(asked) >= 4
+
+
+def test_images_that_cant_be_counted_after_sending_are_not_said_to_be_none(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+
+    def get(**kw):
+        if fake.triggered:
+            raise RuntimeError("down")
+        return SimpleNamespace(pagination=SimpleNamespace(count=0))
+
+    fake.resources = SimpleNamespace(get=get)
+
+    events = _upload(tmp_path, collection, fake)
+
+    assert "can't be asked" in events[-1]["warning"] and events[-1]["files_deleted"] is False
+
+
+def test_fewer_images_than_were_sent_are_an_error_also_when_the_deployment_had_some(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+    fake.held = fake.held_before = 1
+
+    with pytest.raises(UploaderError, match="has 1 of the 3 images"):
+        _upload(tmp_path, collection, fake)
+
+
+def test_a_short_count_is_an_error_also_when_the_images_before_couldnt_be_read(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+
+    def get(**kw):
+        if not fake.triggered:
+            raise RuntimeError("down")
+        return SimpleNamespace(pagination=SimpleNamespace(count=1))
+
+    fake.resources = SimpleNamespace(get=get)
+
+    with pytest.raises(UploaderError, match="has 1 of the 3 images"):
+        _upload(tmp_path, collection, fake)
+
+    assert not (collection / DEPLOYMENT_ID / "upload.json").exists()
+
+
+def test_the_latest_count_is_the_one_compared_not_the_highest(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+    counts = iter([3, 3])   # what it had, then what is first read after sending; images are deleted afterwards
+
+    def get(**kw):
+        return SimpleNamespace(pagination=SimpleNamespace(count=next(counts, 1)))
+
+    fake.resources = SimpleNamespace(get=get)
+
+    with pytest.raises(UploaderError, match="has 1 of the 3 images"):
+        _upload(tmp_path, collection, fake)
 
 
 def test_a_failure_while_uploading_keeps_the_packages_for_another_try_and_does_not_mark_it(tmp_path: Path, fake_uploader):

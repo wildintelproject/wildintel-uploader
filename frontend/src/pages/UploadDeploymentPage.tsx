@@ -312,12 +312,20 @@ export default function UploadDeploymentPage({ initial, onOpenSettings, onBack }
   // What became of the package files: deleted, or kept in the folder the upload wrote them to.
   const uploadResults = order.map((id) => runs[id]?.result).filter((r): r is Extract<UploadEvent, { type: 'done' }> => r?.type === 'done' && r.mode === 'upload')
   const keptDir = uploadResults.find((r) => r.files_deleted === false)?.output_dir
-  const filesNote: ReactNode = uploadResults.length === 0 ? null : keptDir ? (
+  // what couldn't be confirmed of a deployment uploaded
+  const warnings = order.map((id) => ({ id, warning: runs[id]?.result?.mode === 'upload' ? (runs[id]?.result as { warning?: string }).warning : undefined })).filter((w) => w.warning)
+  const keptNote: ReactNode = uploadResults.length === 0 ? null : keptDir ? (
     <span className="flex items-center gap-3 flex-wrap">
       <span className="flex-1 min-w-0"><strong className="font-semibold">The package files were kept</strong> in <span className="font-mono break-all">{keptDir}</span>.</span>
       <button type="button" className={btnOutline} onClick={() => void api.openFolder(keptDir).catch(() => {})}>Open folder</button>
     </span>
   ) : <><strong className="font-semibold">The package files were deleted</strong> once they were uploaded.</>
+  const filesNote: ReactNode = warnings.length === 0 ? keptNote : (
+    <>
+      {warnings.map((w) => <span key={w.id} className="block mb-1"><strong className="font-semibold font-mono">{w.id}</strong>: {w.warning}</span>)}
+      {keptNote}
+    </>
+  )
 
   const uploadItems: UploadItem[] = order.map((id, index) => {
     const run = runs[id] ?? EMPTY_RUN

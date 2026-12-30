@@ -7,6 +7,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Changed
+- **A deployment counts as uploaded once TRAPPER has processed its images** (#411), not as soon as its revision is there; one it takes only part of is said, and its packages are kept.
+
 ### Fixed
 - **Sync local collection finds the revisions the app uploaded** (#412): the research project's acronym before their name in TRAPPER (`INOS_24-R0001`) is taken off.
 - **An upload in several packages no longer makes duplicate revisions in TRAPPER** (#410): the next package is sent once the revision of the first one is there, also when an upload is tried again or two run at once on the same computer.
