@@ -123,12 +123,12 @@ def test_collection_names_keeps_those_starting_with_r_of_the_classification_proj
     client = MagicMock()
     client.classification_projects.where_project_collections.return_value = [SimpleNamespace(name=n) for n in ("R0002", "Pilot", "r0001", "R0002")]
     with patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.client", return_value=client):
-        assert built.trapper_sync().collection_names(CREDS, 10) == ["r0001", "R0002"]
+        assert built.trapper_sync().collection_names(CREDS, 10) == ["R0001", "R0002"]
 
 
 def test_the_revisions_uploaded_with_the_acronym_before_their_name_are_found_without_it():
     client = MagicMock()
-    client.classification_projects.where_project_collections.return_value = [SimpleNamespace(name=n) for n in ("DONA-R0003", "OTHER-R0009", "R0001")]
+    client.classification_projects.where_project_collections.return_value = [SimpleNamespace(name=n) for n in ("DONA-R0003", "r0003", "OTHER-R0009", "r0001")]
     with patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.client", return_value=client):
         assert built.trapper_sync().collection_names(CREDS, 10, "DONA") == ["R0001", "R0003"]
 

@@ -20,7 +20,8 @@ PROGRESS_EVERY = 25     # a message each so many images
 
 def revisions(names: list[str], acronym: str = "") -> list[str]:
     """The collections of a classification project that are revisions — those whose name starts with R —, as they are kept here: without the
-    research project's acronym an upload puts before them in TRAPPER (``INOS_24-R0001``). Each once.
+    research project's acronym an upload puts before them in TRAPPER (``INOS_24-R0001``), and with the R in upper case, as the folders are
+    named. Each once.
 
     Args:
         names: The names of its collections.
@@ -31,21 +32,22 @@ def revisions(names: list[str], acronym: str = "") -> list[str]:
 
     Examples:
         >>> revisions(["R0002", "photos", "r0001", "R0002"])
-        ['r0001', 'R0002']
+        ['R0001', 'R0002']
         >>> revisions(["INOS_24-R0001", "inos_24-r0002", "OTHER-R0003", "R0001"], "INOS_24")
         ['R0001', 'R0002']
+        >>> revisions(["DONA-R0003", "r0003"], "DONA")
+        ['R0003']
         >>> revisions(["R0002", "R/../../x", "R"])   # a name that would leave the folder of the project is not one
         ['R', 'R0002']
     """
     prefix = f"{acronym.strip()}-".lower() if acronym.strip() else ""
     def local(name: str) -> str:
-        if not (prefix and name.lower().startswith(prefix)):
-            return name
-        rest = name[len(prefix):]
-        return "R" + rest[1:] if rest.startswith("r") else rest   # as the folders are named
+        if prefix and name.lower().startswith(prefix):
+            name = name[len(prefix):]
+        return "R" + name[1:] if name.startswith("r") else name
 
     kept = (local(n) for n in names if n)
-    return sorted({n for n in kept if n and n.upper().startswith("R") and plain_name(n)}, key=str.lower)
+    return sorted({n for n in kept if n.startswith("R") and plain_name(n)}, key=str.lower)
 
 
 def deployments_of(deployments: list[dict], collection: str) -> list[tuple[str, dict]]:
