@@ -748,7 +748,7 @@ class TrapperSite(ABC):
         """
 
     @abstractmethod
-    def task_succeeded(self, credentials: Credentials, task_id: str) -> bool:
+    def task_succeeded(self, credentials: Credentials, task_id: str) -> bool | None:
         """Whether a task of TRAPPER ended well, where it can be asked (the new API only).
 
         Args:
@@ -756,7 +756,7 @@ class TrapperSite(ABC):
             task_id: The task.
 
         Returns:
-            True when it did; False when it hasn't, or it can't be known.
+            True when it did; False when it hasn't; None when it can't be asked.
         """
 
     @abstractmethod

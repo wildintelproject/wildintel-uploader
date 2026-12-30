@@ -735,30 +735,38 @@ class TrapperUploads:
             to be kept.
 
         Raises:
-            UploaderError: A task failed, or TRAPPER had none of the deployment and the images stopped short.
+            UploaderError: A task failed, or TRAPPER ended with fewer images of the deployment than were sent.
         """
         deadline, held = self._monotonic() + wait_seconds, -1
         while True:
-            if tasks and all(task_id and self._site.task_succeeded(credentials, task_id) for task_id in tasks):
+            states = [self._site.task_succeeded(credentials, task_id) if task_id else None for task_id in tasks]
+            if states and all(states):
                 return None
-            found = self._images_held(credentials, deployment_pk)
-            if found is not None and before is not None and found >= before + images:
-                return None
-            for task_id in tasks:
+            for task_id in tasks:   # before the images are counted: what a failed package didn't bring may be made up by what was there
                 reason = self._site.task_failed(credentials, task_id) if task_id else None
                 if reason is not None:
                     raise UploaderError(f"TRAPPER could not process a package: {reason}. The deployment is not marked as uploaded.")
-            if deployment_pk is None or before is None:
-                return "TRAPPER can't be asked whether it has processed the images: check the deployment there. The packages are kept."
+            found = self._images_held(credentials, deployment_pk)
+            if found is not None and before is not None and found >= before + images:
+                return None
+            followed = bool(states) and None not in states   # every package has a task that can be asked: they say when it ends
+            unknown = "TRAPPER can't be asked whether it has processed the images: check the deployment there. The packages are kept."
+            if (deployment_pk is None or before is None) and not followed:
+                return unknown
             if found is not None and found > held:
                 held, deadline = found, self._monotonic() + wait_seconds
             elif self._monotonic() >= deadline:
-                if before:   # images of the same names may replace those it had, and then the number doesn't grow
-                    return (f"The deployment had {before} images in TRAPPER already, so it can't be told whether these {images} were processed: "
-                            "check the deployment there. The packages are kept.")
-                raise UploaderError(f"TRAPPER has {max(held, 0)} of the {images} images of the deployment and no more arrive: the deployment is "
-                                    "not marked as uploaded, and the packages are kept. Look in TRAPPER whether a package failed.")
-            yield _step("wait", "running", f"TRAPPER is processing the images: {max(held, 0)} of {images}…", url)
+                if held < 0:   # no count was read since they were sent
+                    return unknown
+                if held < images:   # not even as many as were sent, whatever it had before
+                    raise UploaderError(f"TRAPPER has {held} of the {images} images of the deployment and no more arrive: the deployment is "
+                                        "not marked as uploaded, and the packages are kept. Look in TRAPPER whether a package failed.")
+                if before is None:
+                    return unknown
+                return (f"The deployment had {before} images in TRAPPER already, so it can't be told whether these {images} were processed: "
+                        "check the deployment there. The packages are kept.")
+            more = f": {max(held - before, 0)} of {images}" if before is not None and held >= 0 else ""   # not those it had
+            yield _step("wait", "running", f"TRAPPER is processing the images{more}…", url)
             self._sleep(poll_seconds * 6)
 
     def _wait_for_collection(self, credentials: Credentials, research_project_pk: int, name: str, timeout: float, poll: float) -> dict | None:
