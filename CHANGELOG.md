@@ -7,6 +7,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Fixed
+- **Preparing a very large deployment** (#414): the work goes on when the browser loses the connection, trying again follows it instead of colliding with it, and the page no longer keeps an event for every image.
+
 ## Releases
 
 ### [0.3.0](https://github.com/wildintelproject/wildintel-uploader/releases/tag/v0.3.0) - 2026-12-23

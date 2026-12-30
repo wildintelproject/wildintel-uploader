@@ -7,6 +7,7 @@ import TimezoneCombobox from '../components/TimezoneCombobox'
 import DeploymentResults from '../components/DeploymentResults'
 import SessionResults from '../components/SessionResults'
 import PreparationResults from '../components/PreparationResults'
+import { withEvent } from '../importEvents'
 import type { OpenCheck } from '../components/ResultCard'
 import { Fragment, memo, useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -948,7 +949,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
       const name = d.name
       setPrepared((r) => ({ ...r, [name]: { events: [], done: false } }))
       const onEvent = (event: ImportEvent) => setPrepared((r) => ({
-        ...r, [name]: { ...r[name], events: [...r[name].events, event],
+        ...r, [name]: { ...r[name], events: withEvent(r[name].events, event),
           ...(event.type === 'done' ? { done: true, processed: event.processed, skipped: event.skipped, reportId: event.report_id ?? null } : {}) },
       }))
       try {
@@ -978,7 +979,7 @@ export default function ImportSessionPage({ onUpload, onOpenSettings, settingsOp
       const name = d.name
       setRuns((r) => ({ ...r, [name]: { events: [], done: false } }))
       const onEvent = (event: ImportEvent) => setRuns((r) => ({
-        ...r, [name]: { ...r[name], events: [...r[name].events, event], ...(event.type === 'done' ? { done: true, destDir: event.dest_dir } : {}) },
+        ...r, [name]: { ...r[name], events: withEvent(r[name].events, event), ...(event.type === 'done' ? { done: true, destDir: event.dest_dir } : {}) },
       }))
       try {
         const deployment = deploymentToSave(d)

@@ -1,4 +1,5 @@
 import { captureMethodLabel, CAPTURE_METHOD_OPTIONS, asksCaptureMethod, withCaptureMethod, type CaptureMethod } from '../captureMethod'
+import { withEvent } from '../importEvents'
 import { inTheApp, listWorking } from '../researchProjects'
 import AcceptFailedChecks, { isAccepted, withAccepted, withoutAccepted } from '../components/AcceptFailedChecks'
 import type { Acceptances, Failure } from '../components/AcceptFailedChecks'
@@ -2746,7 +2747,7 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
       await api.preprocess(
         sourceDir, plannedCollection!.path, plannedCollection!.exists ? null : plannedCollection!.collection, deploymentToSave(), preprocessOptions(),
         (event) => {
-          setPreprocessEvents((prev) => [...prev, event])
+          setPreprocessEvents((prev) => withEvent(prev, event))
           if (event.type === 'done') setPreprocessed(event)
           if (event.type === 'metadata') {
             const now = Date.now(), done = event.index ?? 0
@@ -2765,7 +2766,7 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
     setImporting(true); setEvents([]); setImportError(null); setDestDir(null); setCopied(false)
     try {
       await api.consolidate(sourceDir, plannedCollection!.path, deploymentToSave(), (event) => {
-        setEvents((prev) => [...prev, event])
+        setEvents((prev) => withEvent(prev, event))
         if (event.type === 'done') {
           setDestDir(event.dest_dir)
           // The visit that closed it now has its deployment.

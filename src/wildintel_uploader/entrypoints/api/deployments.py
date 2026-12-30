@@ -276,8 +276,10 @@ def _import_local(req: ImportLocalRequest, deployments: DeploymentsImporting, co
         HTTPException: 400 what can't be imported.
     """
     preprocessing = req.preprocessing.model_dump() if req.preprocessing is not None else None
-    events = _http(lambda: deployments.import_local(req.source_dir, req.collection_dir, req.collection_name, req.deployment, preprocessing, consolidate))
-    return streaming.from_events(events, "Local import failed")
+    return streaming.resumable(
+        (str(req.collection_dir), req.deployment.deployment_id), f"{consolidate}{req.model_dump_json(exclude={'collection_name'})}",
+        lambda: _http(lambda: deployments.import_local(req.source_dir, req.collection_dir, req.collection_name, req.deployment, preprocessing, consolidate)),
+        "Local import failed")
 
 
 @router.post("/import-local", response_model=None)
@@ -325,8 +327,9 @@ def consolidate(req: ImportLocalRequest, deployments: FromDishka[DeploymentsImpo
     Raises:
         HTTPException: 404 what is not there (a deployment, a photo, a session); 400 what can't be done.
     """
-    events = _http(lambda: deployments.consolidate(req.source_dir, req.collection_dir, req.deployment))
-    return streaming.from_events(events, "Consolidating failed")
+    return streaming.resumable(
+        (str(req.collection_dir), req.deployment.deployment_id), f"seal{req.model_dump_json()}",
+        lambda: _http(lambda: deployments.consolidate(req.source_dir, req.collection_dir, req.deployment)), "Consolidating failed")
 
 
 # ── its photos ──

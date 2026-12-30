@@ -10,6 +10,7 @@ import time
 from collections.abc import Callable, Iterator, Mapping
 from typing import Any
 
+from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 
 from wildintel_uploader.entrypoints.api import problems
@@ -102,3 +103,95 @@ def from_events(events: Iterator[Mapping[str, Any]], failure: str, detail: Calla
             words = detail(exc)
             yield json.dumps({"type": "error", "detail": words, "problem": problems.of_error(exc, words)}) + "\n"
     return StreamingResponse(lines(), media_type="application/x-ndjson")
+
+
+class _Job:
+    """A work that goes on whether or not it is being listened to: what it has told so far, and whether it ended."""
+
+    def __init__(self, request: str) -> None:
+        self.request, self.ended = request, False
+        self.lines: list[tuple[int, str, str]] = []   # (number, type, line); of the progress only the last is kept
+        self.told = 0
+        self.changed = threading.Condition()
+
+    def tell(self, event: Mapping[str, Any], last: bool = False) -> None:
+        with self.changed:
+            self.told += 1
+            item = (self.told, str(event.get("type")), json.dumps(event) + "\n")
+            if self.lines and item[1] in ("copy", "metadata") and self.lines[-1][1] == item[1]:
+                self.lines[-1] = item
+            else:
+                self.lines.append(item)
+            self.ended = self.ended or last
+            self.changed.notify_all()
+
+    def follow(self) -> Iterator[str]:
+        """Every line from the first one, as they come — of the progress told meanwhile, only the last."""
+        seen = 0
+        while True:
+            with self.changed:
+                self.changed.wait_for(lambda: self.ended or self.told > seen)
+                new, ended = [line for number, _, line in self.lines if number > seen], self.ended
+                seen = self.told
+            yield from new
+            if ended:
+                return
+
+
+_jobs: dict[tuple, _Job] = {}
+_jobs_lock = threading.Lock()
+
+
+def resumable(key: tuple, request: str, start: Callable[[], Iterator[Mapping[str, Any]]], failure: str) -> StreamingResponse:
+    """The events of a work that is not stopped by the connection being lost: it runs in a thread of its own, and the same request made again while
+    it runs follows it, from its first event, instead of starting it a second time over what it is writing.
+
+    Args:
+        key: What the work writes; one work at a time has it.
+        request: What was asked, to tell the same request from another.
+        start: Starts it, giving its events; what it raises is raised here.
+        failure: What the log says when it fails.
+
+    Returns:
+        The events, as NDJSON; a work that fails ends with ``{"type": "error", "detail", "problem"}``.
+
+    Raises:
+        HTTPException: 409 another request is writing there.
+    """
+    with _jobs_lock:
+        job = _jobs.get(key)
+        if job is not None:
+            if job.request != request:
+                raise HTTPException(409, "This deployment is still being prepared or saved: wait until that ends.")
+            return StreamingResponse(job.follow(), media_type="application/x-ndjson")
+        job = _jobs[key] = _Job(request)
+
+    def end() -> None:
+        with _jobs_lock:
+            _jobs.pop(key, None)
+        with job.changed:
+            job.ended = True
+            job.changed.notify_all()
+
+    def told(exc: Exception) -> dict:
+        logger.warning("%s: %s", failure, exc, exc_info=debugging())
+        return {"type": "error", "detail": str(exc), "problem": problems.of_error(exc, str(exc))}
+
+    try:
+        events = start()
+    except BaseException as exc:
+        job.tell({"type": "error", "detail": str(exc), "problem": problems.of_error(exc, str(exc))}, last=True)   # for whoever follows it already
+        end()
+        raise
+
+    def run() -> None:
+        try:
+            for event in events:
+                job.tell(event)
+        except Exception as exc:  # noqa: BLE001 — told to the page
+            job.tell(told(exc))
+        finally:
+            end()
+
+    threading.Thread(target=run, daemon=True).start()
+    return StreamingResponse(job.follow(), media_type="application/x-ndjson")
