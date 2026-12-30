@@ -7,6 +7,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+### Added
+- **The import of a whole revision can be taken up after the page is reloaded** (#413): the folder, the visits and what was typed are offered again; the checks are run again, and what was saved is left out.
+
 ### Changed
 - **A deployment counts as uploaded once TRAPPER has processed its images** (#411), not as soon as its revision is there; one it takes only part of is said, and its packages are kept.
 
