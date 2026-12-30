@@ -202,6 +202,15 @@ class KeptHere:
     def mark_uploaded(self, d, record):
         self.marked = record
 
+    def try_turn(self, url, name):
+        return lambda: None
+
+    def sent_to_make(self, d, url):
+        return None
+
+    def note_sent_to_make(self, d, url, record):
+        pass
+
 
 class PackagesHere:
     def __init__(self) -> None:
