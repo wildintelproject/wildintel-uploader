@@ -2219,6 +2219,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/upload/trapper-state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trapper State
+         * @description How many images TRAPPER has of each deployment of a collection — {"results": [...]}, changing nothing.
+         */
+        post: operations["trapper_state_api_upload_trapper_state_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/version": {
         parameters: {
             query?: never;
@@ -4106,6 +4126,26 @@ export interface components {
             tags?: string[];
             /** Timestamp Issues */
             timestamp_issues?: boolean | null;
+        };
+        /**
+         * DeploymentInTrapper
+         * @description What TRAPPER has of a deployment.
+         *
+         *     Attributes:
+         *         deployment_id: Its id.
+         *         state: ``complete``, ``partial``, ``absent`` or ``unknown``.
+         *         images_in_trapper: How many images of it TRAPPER has; None when they couldn't be counted.
+         */
+        DeploymentInTrapper: {
+            /** Deployment Id */
+            deployment_id: string;
+            /** Images In Trapper */
+            images_in_trapper: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "complete" | "partial" | "absent" | "unknown";
         };
         /**
          * DeploymentInfo
@@ -9117,6 +9157,40 @@ export interface components {
              * @description TRAPPER password. (TRAPPER.user_password)
              */
             user_password?: string | null;
+        };
+        /**
+         * TrapperStateAnswer
+         * @description What POST /api/upload/trapper-state answers.
+         *
+         *     Attributes:
+         *         results: One per preprocessed deployment of the collection.
+         */
+        TrapperStateAnswer: {
+            /** Results */
+            results: components["schemas"]["DeploymentInTrapper"][];
+        };
+        /**
+         * TrapperStateRequest
+         * @description What TRAPPER has of the deployments of a collection kept locally.
+         *
+         *     Attributes:
+         *         url: The address of TRAPPER; none for the one of the settings.
+         *         username: Its user; none for the one of the settings.
+         *         password: Its password; none for the one of the settings.
+         *         research_project_id: The research project here.
+         *         collection: The collection.
+         */
+        TrapperStateRequest: {
+            /** Collection */
+            collection: string;
+            /** Password */
+            password?: string | null;
+            /** Research Project Id */
+            research_project_id: string;
+            /** Url */
+            url?: string | null;
+            /** Username */
+            username?: string | null;
         };
         /**
          * UpdateLocationAnswer
@@ -16522,6 +16596,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SaveUploadReportAnswer"];
+                };
+            };
+            /** @description A problem (RFC 9457): the request is not valid, or a record can't be. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A problem (RFC 9457): the request was refused. */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A problem (RFC 9457): the app failed. */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    trapper_state_api_upload_trapper_state_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrapperStateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrapperStateAnswer"];
                 };
             };
             /** @description A problem (RFC 9457): the request is not valid, or a record can't be. */

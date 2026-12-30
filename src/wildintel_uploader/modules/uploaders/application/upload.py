@@ -7,6 +7,7 @@ import logging
 import queue
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from collections.abc import Callable, Generator, Iterator
 from typing import Any
 from datetime import datetime, timezone
@@ -18,6 +19,9 @@ from wildintel_uploader.modules.uploaders.domain.ports import KeptDeployment, Pa
 
 
 logger = logging.getLogger(__name__)
+
+
+STATE_READS = 4   # deployments counted in TRAPPER at once
 
 
 def with_progress(work: Callable[[Callable[[dict], None]], None]) -> Iterator[dict]:
@@ -135,6 +139,35 @@ class TrapperUploads:
             UploaderError: The deployment has no location.
         """
         return rules.location_named(self._site.locations(credentials, research_project_pk), rules.needs_location(deployment.location_id))
+
+    def uploaded_state(self, credentials: Credentials, research_project: dict, deployments: list[tuple[str, int]]) -> list[dict]:
+        """How many images TRAPPER has of each deployment, to tell what is really there from what was noted here when it was sent.
+
+        Args:
+            credentials: ``(url, username, password)``.
+            research_project: The research project kept.
+            deployments: ``[(deployment id, how many images it has here), …]``.
+
+        Returns:
+            ``[{"deployment_id", "state", "images_in_trapper"}, …]``, in the order given. ``state`` is ``complete`` (all of them or more),
+            ``partial``, ``absent`` (none) or ``unknown`` (they couldn't be counted).
+
+        Raises:
+            UploaderError: TRAPPER has no such research project.
+        """
+        project_pk = self.research_project_pk(credentials, research_project)
+        rows = self._site.deployments(credentials, project_pk)
+
+        def state_of(deployment: tuple[str, int]) -> dict:
+            deployment_id, images = deployment
+            row = rules.deployment_named(rows, deployment_id)
+            # no rows at all is also how TRAPPER answers an account that may not see them: it can't be said they aren't there
+            held = (0 if rows else None) if row is None else self._images_held(credentials, row["pk"])
+            state = "unknown" if held is None else "absent" if not held else "complete" if held >= images else "partial"
+            return {"deployment_id": deployment_id, "state": state, "images_in_trapper": held}
+
+        with ThreadPoolExecutor(max_workers=STATE_READS) as pool:
+            return list(pool.map(state_of, deployments))
 
     def deployment(self, credentials: Credentials, research_project_pk: int, deployment) -> dict | None:
         """A deployment, as TRAPPER has it.
