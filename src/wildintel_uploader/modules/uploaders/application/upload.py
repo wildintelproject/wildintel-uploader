@@ -590,7 +590,7 @@ class TrapperUploads:
         """
         try:
             return self._site.process(credentials, package.yaml.name, package.zip.name, remove_zip)
-        except UnansweredError:
+        except UploaderError:
             raise
         except Exception as exc:
             raise UploaderError(f"TRAPPER refused to process the package: {rules.trapper_message(exc)}") from exc
@@ -625,12 +625,12 @@ class TrapperUploads:
             yield _step("process", "running", f"Another upload is creating the revision {name}: waiting for it…")
             self._sleep(poll_seconds)
         try:
-            sent = self._kept.sent_to_make(collection_dir) or {}
-            ours = (sent.get("url"), sent.get("collection")) == (url, name)
+            sent = self._kept.sent_to_make(collection_dir, url) or {}
+            ours = sent.get("collection") == name
             if self._site.collection(credentials, project_pk, name) is not None:
                 self._process(credentials, package, remove_zip)
                 if ours:
-                    self._kept.note_sent_to_make(collection_dir, None)
+                    self._kept.note_sent_to_make(collection_dir, url, None)
                 return
             if ours:
                 yield _step("process", "running", f"A package was already sent to create the revision {name}: waiting for it…")
@@ -640,16 +640,16 @@ class TrapperUploads:
                     self._wait_to_be_made(credentials, project_pk, name, collection_dir, task_id, wait_seconds, poll_seconds)
                     self._process(credentials, package, remove_zip)
                     return
-            record = {"url": url, "collection": name, "task_id": None}
-            self._kept.note_sent_to_make(collection_dir, record)   # before asking: an answer that never comes doesn't lose it
+            record = {"collection": name, "task_id": None}
+            self._kept.note_sent_to_make(collection_dir, url, record)   # before asking: an answer that never comes doesn't lose it
             try:
                 task_id = self._process(credentials, package, remove_zip)
             except UnansweredError:
                 raise
             except UploaderError:
-                self._kept.note_sent_to_make(collection_dir, None)
+                self._kept.note_sent_to_make(collection_dir, url, None)
                 raise
-            self._kept.note_sent_to_make(collection_dir, {**record, "task_id": task_id})
+            self._kept.note_sent_to_make(collection_dir, url, {**record, "task_id": task_id})
             yield _step("process", "running", f"Waiting for the revision {name} to appear in TRAPPER…")
             self._wait_to_be_made(credentials, project_pk, name, collection_dir, task_id, wait_seconds, poll_seconds)
         finally:
@@ -675,14 +675,14 @@ class TrapperUploads:
         while self._site.collection(credentials, project_pk, name) is None:
             reason = self._site.task_failed(credentials, task_id) if task_id else None
             if reason is not None:
-                self._kept.note_sent_to_make(collection_dir, None)
+                self._kept.note_sent_to_make(collection_dir, credentials[0].rstrip("/"), None)
                 raise UploaderError(f"TRAPPER could not process the package: {reason}")
             if self._monotonic() >= deadline:
                 raise UploaderError(f"The revision {name} didn't appear in TRAPPER within {int(wait_seconds)} seconds, so nothing else was sent — "
                                     "it may still be processing. If TRAPPER shows that the processing failed, delete "
-                                    f"{self._kept.sent_file(collection_dir)} and upload again.")
+                                    f"{self._kept.sent_file(collection_dir, credentials[0].rstrip("/"))} and upload again.")
             self._sleep(poll_seconds)
-        self._kept.note_sent_to_make(collection_dir, None)
+        self._kept.note_sent_to_make(collection_dir, credentials[0].rstrip("/"), None)
 
     def _wait_for_collection(self, credentials: Credentials, research_project_pk: int, name: str, timeout: float, poll: float) -> dict | None:
         """A collection, once TRAPPER has it — it processes a package in the background.

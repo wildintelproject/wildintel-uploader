@@ -3,9 +3,11 @@ collection, and a deployment kept in its collection's folder as an upload reads 
 from __future__ import annotations
 
 import csv
+import contextlib
 import hashlib
 import json
 import logging
+import os
 import sys
 import tempfile
 import zipfile
@@ -14,6 +16,7 @@ from pathlib import Path
 
 from wildintel_uploader.modules.deployments.domain.naming import DEPLOYMENT_METADATA_FILE
 from wildintel_uploader.modules.preprocessing.domain.models import PREPROCESSING_LOG_FILE
+from wildintel_uploader.modules.uploaders.domain.models import UploaderError
 from wildintel_uploader.modules.uploaders.domain import trapper as rules
 from wildintel_uploader.modules.uploaders.domain.ports import Deployment, KeptDeployment, Package, PackagePart, Packages
 
@@ -177,13 +180,21 @@ class DeploymentFolder(KeptDeployment):
 
     def try_turn(self, url: str, name: str) -> Callable[[], None] | None:
         """See KeptDeployment.try_turn: a lock of the system on a file of the temporary folder, so a process that ends leaves none behind. Where the
-        system can't lock, the turn is given: an upload is not stopped by it."""
+        system can't lock, the turn is given: an upload is not stopped by it — only by a lock file that can't be opened."""
         key = hashlib.sha256(f"{url}\n{name}".encode()).hexdigest()[:24]
+        path = Path(tempfile.gettempdir()) / f"wildintel-uploader-{key}.lock"
         try:
-            handle = (Path(tempfile.gettempdir()) / f"wildintel-uploader-{key}.lock").open("a+")
+            try:
+                # no link is followed: the name can be known, and the temporary folder is of everybody
+                number = os.open(path, os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o666)
+                handle = os.fdopen(number, "r+")
+                if sys.platform != "win32":
+                    with contextlib.suppress(OSError):
+                        os.fchmod(number, 0o666)   # for the uploads of the other users of the computer
+            except PermissionError:
+                handle = path.open("r")   # another user's: it locks all the same
         except OSError as exc:
-            logger.warning("The revision %s is made with no turn: %s", name, exc)
-            return lambda: None
+            raise UploaderError(f"The lock of the upload of {name} can't be opened: {path} ({exc}).") from exc
         try:
             if sys.platform == "win32":
                 import msvcrt
@@ -207,17 +218,20 @@ class DeploymentFolder(KeptDeployment):
             handle.close()   # gives the lock back everywhere else
         return release
 
-    def sent_to_make(self, collection_dir: Path) -> dict | None:
+    def sent_to_make(self, collection_dir: Path, url: str) -> dict | None:
         """See KeptDeployment.sent_to_make."""
-        record = read_json(self.sent_file(collection_dir))
+        record = read_json(self.sent_file(collection_dir, url))
         return record if isinstance(record, dict) else None
 
-    def note_sent_to_make(self, collection_dir: Path, record: dict | None) -> None:
-        """See KeptDeployment.note_sent_to_make."""
+    def note_sent_to_make(self, collection_dir: Path, url: str, record: dict | None) -> None:
+        """See KeptDeployment.note_sent_to_make: the file is written beside and put in place, never left half written."""
+        path = self.sent_file(collection_dir, url)
         if record is None:
-            self.sent_file(collection_dir).unlink(missing_ok=True)
-        else:
-            self.sent_file(collection_dir).write_text(json.dumps(record, indent=2), encoding="utf-8")
+            path.unlink(missing_ok=True)
+            return
+        beside = path.with_name(path.name + ".tmp")
+        beside.write_text(json.dumps(record, indent=2), encoding="utf-8")
+        beside.replace(path)
 
     def mark_uploaded(self, deployment_dir: Path, record: dict) -> None:
         """See KeptDeployment.mark_uploaded."""

@@ -286,6 +286,8 @@ class TrapperSdk(TrapperSite):
         try:
             response = client(credentials).collections.trigger_collection(
                 payload={"yaml_file": yaml_name, "zip_file": zip_name, "remove_zip": remove_zip}, raise_on_error=True)
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout, httpx.ProxyError) as exc:   # it never got there
+            raise UploaderError(f"TRAPPER couldn't be reached to process the package: {exc}") from exc
         except (httpx.TransportError, err.ServerError) as exc:
             raise UnansweredError(f"TRAPPER didn't answer whether it is processing the package: {exc}") from exc
         try:

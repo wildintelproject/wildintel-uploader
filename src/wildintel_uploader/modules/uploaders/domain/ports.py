@@ -2,6 +2,8 @@
 collections kept, where an upload that failed is written down, and the reports."""
 from __future__ import annotations
 
+import hashlib
+
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -877,38 +879,44 @@ class KeptDeployment(ABC):
 
         Returns:
             What gives the turn back; None while another upload has it.
+
+        Raises:
+            UploaderError: The turn can't be asked for.
         """
 
     @abstractmethod
-    def sent_to_make(self, collection_dir: Path) -> dict | None:
-        """The package sent to TRAPPER to make the revision of a collection, while the revision isn't known to be there.
+    def sent_to_make(self, collection_dir: Path, url: str) -> dict | None:
+        """The package sent to a TRAPPER to make the revision of a collection, while the revision isn't known to be there.
 
         Args:
             collection_dir: The folder of the collection.
+            url: The address of TRAPPER.
 
         Returns:
-            ``{"url", "collection", "task_id"}``; None when there is none.
+            ``{"collection", "task_id"}``; None when there is none.
         """
 
     @abstractmethod
-    def note_sent_to_make(self, collection_dir: Path, record: dict | None) -> None:
-        """Writes down the package sent to make a revision, or takes it away.
+    def note_sent_to_make(self, collection_dir: Path, url: str, record: dict | None) -> None:
+        """Writes down the package sent to a TRAPPER to make a revision, or takes it away; those sent to others are kept.
 
         Args:
             collection_dir: The folder of the collection.
+            url: The address of TRAPPER.
             record: As sent_to_make gives it; None to take it away.
         """
 
-    def sent_file(self, collection_dir: Path) -> Path:
-        """Where what sent_to_make gives is written, for the person to be told.
+    def sent_file(self, collection_dir: Path, url: str) -> Path:
+        """Where what sent_to_make gives is written: a file for each TRAPPER.
 
         Args:
             collection_dir: The folder of the collection.
+            url: The address of TRAPPER.
 
         Returns:
             The file.
         """
-        return collection_dir / "trapper_processing.json"
+        return collection_dir / f"trapper_processing_{hashlib.sha256(url.encode()).hexdigest()[:8]}.json"
 
     @abstractmethod
     def mark_uploaded(self, deployment_dir: Path, record: dict) -> None:

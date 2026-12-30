@@ -645,7 +645,7 @@ def test_a_refused_package_is_sent_again_by_the_next_upload(tmp_path: Path, fake
     _upload(tmp_path, collection, fake)
 
     assert len(fake.triggered) == 1
-    assert not (collection / "trapper_processing.json").exists()
+    assert not list(collection.glob("trapper_processing*"))
 
 
 def test_one_upload_at_a_time_has_the_turn_to_make_a_revision():
@@ -693,6 +693,35 @@ def test_a_task_that_fails_is_said_and_the_next_upload_sends_the_package_again(t
             _upload(tmp_path, collection, fake)
 
     assert len(fake.triggered) == 2
+
+
+def test_the_package_sent_to_each_trapper_is_kept_apart(tmp_path: Path):
+    folder = DeploymentFolder()
+    folder.note_sent_to_make(tmp_path, "https://a.org", {"collection": "R0003", "task_id": "1"})
+    folder.note_sent_to_make(tmp_path, "https://b.org", {"collection": "R0003", "task_id": "2"})
+    folder.note_sent_to_make(tmp_path, "https://b.org", None)
+
+    assert folder.sent_to_make(tmp_path, "https://a.org") == {"collection": "R0003", "task_id": "1"}
+    assert folder.sent_to_make(tmp_path, "https://b.org") is None
+    folder.note_sent_to_make(tmp_path, "https://a.org", None)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_package_that_never_reached_trapper_is_sent_again(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 2)
+    fake = FakeTrapper()
+    fake.collections.where = lambda **kw: [SimpleNamespace(name=kw["search"], pk=26)] if fake.triggered else []
+
+    def unreachable(payload, raise_on_error=True):
+        raise httpx.ConnectError("no route")
+
+    fake.collections.trigger_collection = unreachable
+    with pytest.raises(UploaderError, match="couldn't be reached"):
+        _upload(tmp_path, collection, fake)
+    fake.collections.trigger_collection = fake._trigger
+    _upload(tmp_path, collection, fake)
+
+    assert len(fake.triggered) == 1
 
 
 def test_a_failure_while_uploading_keeps_the_packages_for_another_try_and_does_not_mark_it(tmp_path: Path, fake_uploader):
