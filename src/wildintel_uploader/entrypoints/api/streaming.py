@@ -177,14 +177,7 @@ def resumable(key: tuple, request: str, start: Callable[[], Iterator[Mapping[str
         logger.warning("%s: %s", failure, exc, exc_info=debugging())
         return {"type": "error", "detail": str(exc), "problem": problems.of_error(exc, str(exc))}
 
-    try:
-        events = start()
-    except BaseException as exc:
-        job.tell({"type": "error", "detail": str(exc), "problem": problems.of_error(exc, str(exc))}, last=True)   # for whoever follows it already
-        end()
-        raise
-
-    def run() -> None:
+    def run(events: Iterator[Mapping[str, Any]]) -> None:
         try:
             for event in events:
                 job.tell(event)
@@ -193,5 +186,10 @@ def resumable(key: tuple, request: str, start: Callable[[], Iterator[Mapping[str
         finally:
             end()
 
-    threading.Thread(target=run, daemon=True).start()
+    try:
+        threading.Thread(target=run, args=(start(),), daemon=True).start()
+    except BaseException as exc:   # also a thread that can't be started: the job would stay for ever
+        job.tell({"type": "error", "detail": str(exc), "problem": problems.of_error(exc, str(exc))}, last=True)   # for whoever follows it already
+        end()
+        raise
     return StreamingResponse(job.follow(), media_type="application/x-ndjson")

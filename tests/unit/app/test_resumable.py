@@ -1,11 +1,14 @@
 """A preparation goes on when nobody listens, and the same request follows it (#414)."""
 import json
 import threading
+from pathlib import Path
 
 import pytest
 from fastapi import HTTPException
 
 from wildintel_uploader.entrypoints.api import streaming
+from wildintel_uploader.entrypoints.api.deployments import _import_local
+from wildintel_uploader.modules.deployments.infrastructure.api_schemas import ImportLocalRequest
 
 
 def _lines(response) -> list[dict]:
@@ -48,3 +51,43 @@ def test_a_work_that_ended_is_started_again_and_a_failure_is_told():
     for _ in range(2):
         [event] = _lines(streaming.resumable(("c", "e"), "same", work, "failed"))
         assert (event["type"], event["detail"]) == ("error", "no room")
+
+
+def test_a_work_whose_thread_cant_be_started_is_not_kept(monkeypatch: pytest.MonkeyPatch):
+    class NoThreads:
+        def __init__(self, **kw) -> None:
+            pass
+
+        def start(self) -> None:
+            raise RuntimeError("can't start new thread")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(streaming.threading, "Thread", NoThreads)
+        with pytest.raises(RuntimeError):
+            streaming.resumable(("c", "f"), "same", lambda: iter([]), "failed")
+
+    assert ("c", "f") not in streaming._jobs
+
+
+def test_a_request_with_the_folder_spelled_another_way_follows_the_work(tmp_path: Path):
+    go, starts = threading.Event(), []
+
+    class Importing:
+        def import_local(self, *args):
+            starts.append(1)
+
+            def work():
+                go.wait(5)
+                yield {"type": "done"}
+
+            return work()
+
+    def request(folder: str) -> ImportLocalRequest:
+        return ImportLocalRequest(source_dir="/card", collection_dir=folder, deployment={"deployment_id": "R0003-DONA_01", "location_id": "DONA_01", "latitude": 37.0, "longitude": -6.4,
+                                              "start_date": "2026-01-01T00:00:00Z", "end_date": "2026-01-02T00:00:00Z"})
+
+    _import_local(request(f"{tmp_path}/R0003"), Importing(), False)
+    again = _import_local(request(f"{tmp_path}/./R0003/"), Importing(), False)
+    go.set()
+
+    assert [e["type"] for e in _lines(again)] == ["done"] and starts == [1]
