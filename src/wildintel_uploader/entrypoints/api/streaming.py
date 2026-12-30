@@ -108,8 +108,8 @@ def from_events(events: Iterator[Mapping[str, Any]], failure: str, detail: Calla
 class _Job:
     """A work that goes on whether or not it is being listened to: what it has told so far, and whether it ended."""
 
-    def __init__(self, request: str) -> None:
-        self.request, self.ended = request, False
+    def __init__(self, request: str, name: str | None = None) -> None:
+        self.request, self.name, self.ended = request, name, False
         self.lines: list[tuple[int, str, str]] = []   # (number, type, line); of the progress only the last is kept
         self.told = 0
         self.changed = threading.Condition()
@@ -142,13 +142,14 @@ _jobs: dict[tuple, _Job] = {}
 _jobs_lock = threading.Lock()
 
 
-def resumable(key: tuple, request: str, start: Callable[[], Iterator[Mapping[str, Any]]], failure: str) -> StreamingResponse:
+def resumable(key: tuple, request: str, start: Callable[[], Iterator[Mapping[str, Any]]], failure: str, name: str | None = None) -> StreamingResponse:
     """The events of a work that is not stopped by the connection being lost: it runs in a thread of its own, and the same request made again while
     it runs follows it, from its first event, instead of starting it a second time over what it is writing.
 
     Args:
         key: What the work writes; one work at a time has it.
         request: What was asked, to tell the same request from another.
+        name: What it names what it writes, when it does: a request with none follows one that has it, another name is refused.
         start: Starts it, giving its events; what it raises is raised here.
         failure: What the log says when it fails.
 
@@ -161,10 +162,10 @@ def resumable(key: tuple, request: str, start: Callable[[], Iterator[Mapping[str
     with _jobs_lock:
         job = _jobs.get(key)
         if job is not None:
-            if job.request != request:
+            if job.request != request or (name and name != job.name):
                 raise HTTPException(409, "This deployment is still being prepared or saved: wait until that ends.")
             return StreamingResponse(job.follow(), media_type="application/x-ndjson")
-        job = _jobs[key] = _Job(request)
+        job = _jobs[key] = _Job(request, name)
 
     def end() -> None:
         with _jobs_lock:

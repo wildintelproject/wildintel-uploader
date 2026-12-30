@@ -262,9 +262,9 @@ def next_revision(req: NextRevisionRequest, deployments: FromDishka[DeploymentsC
 
 # ── importing one into a local collection ──
 
-def _written(collection_dir: str, deployment_id: str) -> tuple[str, str]:
+def _written(collection_dir: str, deployment_id: str) -> tuple[str]:
     """What a preparation writes, the same however the folder is spelled — a folder that can't be resolved is said by the import, not here."""
-    return os.path.normcase(os.path.realpath(os.path.expanduser(collection_dir))), deployment_id
+    return (os.path.normcase(os.path.join(os.path.realpath(os.path.expanduser(collection_dir)), deployment_id)),)
 
 
 def _import_local(req: ImportLocalRequest, deployments: DeploymentsImporting, consolidate: bool) -> StreamingResponse:
@@ -285,7 +285,7 @@ def _import_local(req: ImportLocalRequest, deployments: DeploymentsImporting, co
     return streaming.resumable(
         _written(req.collection_dir, req.deployment.deployment_id), f"{consolidate}{req.model_dump_json(exclude={'collection_name', 'collection_dir'})}",
         lambda: _http(lambda: deployments.import_local(req.source_dir, req.collection_dir, req.collection_name, req.deployment, preprocessing, consolidate)),
-        "Local import failed")
+        "Local import failed", req.collection_name)
 
 
 @router.post("/import-local", response_model=None)

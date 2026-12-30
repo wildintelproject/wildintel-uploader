@@ -53,6 +53,22 @@ def test_a_work_that_ended_is_started_again_and_a_failure_is_told():
         assert (event["type"], event["detail"]) == ("error", "no room")
 
 
+def test_a_request_naming_the_collection_otherwise_is_refused_and_one_naming_none_follows():
+    go = threading.Event()
+
+    def work():
+        go.wait(5)
+        yield {"type": "done"}
+
+    streaming.resumable(("n",), "same", work, "failed", "Autumn")
+    with pytest.raises(HTTPException) as refused:
+        streaming.resumable(("n",), "same", work, "failed", "Winter")
+    again = streaming.resumable(("n",), "same", work, "failed", None)
+    go.set()
+
+    assert refused.value.status_code == 409 and [e["type"] for e in _lines(again)] == ["done"]
+
+
 def test_a_work_whose_thread_cant_be_started_is_not_kept(monkeypatch: pytest.MonkeyPatch):
     class NoThreads:
         def __init__(self, **kw) -> None:
