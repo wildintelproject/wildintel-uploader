@@ -16,6 +16,7 @@ from typing import TypeVar, cast
 import logging
 
 import httpx
+from trapper_client import err
 from trapper_client import TrapperClient
 from trapper_client.api_client_base import ssl_verify
 from trapper_client.err import BadRequestError
@@ -26,7 +27,7 @@ from trapper_client.schemas.research_projects import ResearchProject
 from trapper_client.schemas.resources import Resource
 
 from wildintel_uploader.modules.uploaders.domain import trapper as rules
-from wildintel_uploader.modules.uploaders.domain.models import Credentials, UploaderError
+from wildintel_uploader.modules.uploaders.domain.models import Credentials, UnansweredError, UploaderError
 from wildintel_uploader.modules.uploaders.domain.ports import Deployment, TrapperSite
 
 logger = logging.getLogger(__name__)
@@ -280,10 +281,29 @@ class TrapperSdk(TrapperSite):
             raise UploaderError(refused(exc)) from exc
         Path(str(path) + ".uploadmeta.json").unlink(missing_ok=True)
 
-    def process(self, credentials: Credentials, yaml_name: str, zip_name: str, remove_zip: bool) -> None:
+    def process(self, credentials: Credentials, yaml_name: str, zip_name: str, remove_zip: bool) -> str | None:
         """See TrapperSite.process."""
-        client(credentials).collections.trigger_collection(payload={"yaml_file": yaml_name, "zip_file": zip_name, "remove_zip": remove_zip},
-                                                                          raise_on_error=True)
+        try:
+            response = client(credentials).collections.trigger_collection(
+                payload={"yaml_file": yaml_name, "zip_file": zip_name, "remove_zip": remove_zip}, raise_on_error=True)
+        except (httpx.TransportError, err.ServerError) as exc:
+            raise UnansweredError(f"TRAPPER didn't answer whether it is processing the package: {exc}") from exc
+        try:
+            answer = response.json()
+            return str(answer.get("task_id") or (answer.get("data") or {}).get("task_id") or "") or None
+        except (AttributeError, ValueError):   # an answer with no task in it: Trapper without Celery
+            return None
+
+    def task_failed(self, credentials: Credentials, task_id: str) -> str | None:
+        """See TrapperSite.task_failed."""
+        try:
+            task = client(credentials).tasks.find(task_id)
+            if task is None or task.status not in ("FAILURE", "REVOKED"):
+                return None
+            return str(task.error or task.status)
+        except Exception:  # noqa: BLE001 — the old API has no tasks to ask: the revision is looked for all the same
+            logger.debug("The task %s can't be asked", task_id, exc_info=True)
+            return None
 
     def collection(self, credentials: Credentials, research_project_pk: int, name: str) -> dict | None:
         """See TrapperSite.collection."""

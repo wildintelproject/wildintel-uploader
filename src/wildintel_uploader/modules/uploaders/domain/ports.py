@@ -717,7 +717,7 @@ class TrapperSite(ABC):
         """
 
     @abstractmethod
-    def process(self, credentials: Credentials, yaml_name: str, zip_name: str, remove_zip: bool) -> None:
+    def process(self, credentials: Credentials, yaml_name: str, zip_name: str, remove_zip: bool) -> str | None:
         """Asks TRAPPER to process a package uploaded into a collection.
 
         Args:
@@ -725,6 +725,24 @@ class TrapperSite(ABC):
             yaml_name: The yaml of the package.
             zip_name: Its zip.
             remove_zip: Whether TRAPPER removes the zip once it is processed.
+
+        Returns:
+            The id of the task TRAPPER started; None when it gives none.
+
+        Raises:
+            UnansweredError: TRAPPER didn't answer: it may be processing the package all the same.
+        """
+
+    @abstractmethod
+    def task_failed(self, credentials: Credentials, task_id: str) -> str | None:
+        """Why a task of TRAPPER failed, where it can be asked (the new API only).
+
+        Args:
+            credentials: ``(url, username, password)``, all of them.
+            task_id: The task.
+
+        Returns:
+            The reason; None when it didn't fail or it can't be known.
         """
 
     @abstractmethod
@@ -848,6 +866,49 @@ class KeptDeployment(ABC):
         Returns:
             Their sizes, in bytes, in that order.
         """
+
+    @abstractmethod
+    def try_turn(self, url: str, name: str) -> Callable[[], None] | None:
+        """The turn to make a revision in TRAPPER: one upload of this computer has it at a time.
+
+        Args:
+            url: The address of TRAPPER.
+            name: The revision, as TRAPPER names it.
+
+        Returns:
+            What gives the turn back; None while another upload has it.
+        """
+
+    @abstractmethod
+    def sent_to_make(self, collection_dir: Path) -> dict | None:
+        """The package sent to TRAPPER to make the revision of a collection, while the revision isn't known to be there.
+
+        Args:
+            collection_dir: The folder of the collection.
+
+        Returns:
+            ``{"url", "collection", "task_id"}``; None when there is none.
+        """
+
+    @abstractmethod
+    def note_sent_to_make(self, collection_dir: Path, record: dict | None) -> None:
+        """Writes down the package sent to make a revision, or takes it away.
+
+        Args:
+            collection_dir: The folder of the collection.
+            record: As sent_to_make gives it; None to take it away.
+        """
+
+    def sent_file(self, collection_dir: Path) -> Path:
+        """Where what sent_to_make gives is written, for the person to be told.
+
+        Args:
+            collection_dir: The folder of the collection.
+
+        Returns:
+            The file.
+        """
+        return collection_dir / "trapper_processing.json"
 
     @abstractmethod
     def mark_uploaded(self, deployment_dir: Path, record: dict) -> None:

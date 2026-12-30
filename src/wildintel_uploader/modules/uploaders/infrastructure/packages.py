@@ -3,7 +3,11 @@ collection, and a deployment kept in its collection's folder as an upload reads 
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
+import logging
+import sys
+import tempfile
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -64,6 +68,9 @@ def _resource(path: Path, name: str, date: str) -> dict:
     except Exception:
         width, height, mime = None, None, "application/octet-stream"
     return rules.resource(name, date, mime, width, height, path.stat().st_size)
+
+
+logger = logging.getLogger(__name__)
 
 
 class PackagesOnDisk(Packages):
@@ -167,6 +174,50 @@ class DeploymentFolder(KeptDeployment):
     def sizes(self, deployment_dir: Path, names: list[str]) -> list[int]:
         """See KeptDeployment.sizes."""
         return [(deployment_dir / n).stat().st_size for n in names]
+
+    def try_turn(self, url: str, name: str) -> Callable[[], None] | None:
+        """See KeptDeployment.try_turn: a lock of the system on a file of the temporary folder, so a process that ends leaves none behind. Where the
+        system can't lock, the turn is given: an upload is not stopped by it."""
+        key = hashlib.sha256(f"{url}\n{name}".encode()).hexdigest()[:24]
+        try:
+            handle = (Path(tempfile.gettempdir()) / f"wildintel-uploader-{key}.lock").open("a+")
+        except OSError as exc:
+            logger.warning("The revision %s is made with no turn: %s", name, exc)
+            return lambda: None
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            handle.close()
+            if isinstance(exc, (BlockingIOError, PermissionError)):   # another upload has it
+                return None
+            logger.warning("The revision %s is made with no turn: %s", name, exc)
+            return lambda: None
+
+        def release() -> None:
+            if sys.platform == "win32":
+                import msvcrt
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            handle.close()   # gives the lock back everywhere else
+        return release
+
+    def sent_to_make(self, collection_dir: Path) -> dict | None:
+        """See KeptDeployment.sent_to_make."""
+        record = read_json(self.sent_file(collection_dir))
+        return record if isinstance(record, dict) else None
+
+    def note_sent_to_make(self, collection_dir: Path, record: dict | None) -> None:
+        """See KeptDeployment.note_sent_to_make."""
+        if record is None:
+            self.sent_file(collection_dir).unlink(missing_ok=True)
+        else:
+            self.sent_file(collection_dir).write_text(json.dumps(record, indent=2), encoding="utf-8")
 
     def mark_uploaded(self, deployment_dir: Path, record: dict) -> None:
         """See KeptDeployment.mark_uploaded."""

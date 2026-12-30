@@ -66,3 +66,7 @@ class Unreachable(UploaderError):
 class TimedOut(UploaderError):
     """TRAPPER took too long to answer (504)."""
     status = 504
+
+
+class UnansweredError(UploaderError):
+    """What was asked of TRAPPER and not answered: it may have been done all the same."""
