@@ -307,6 +307,19 @@ class TrapperSdk(TrapperSite):
             logger.debug("The task %s can't be asked", task_id, exc_info=True)
             return None
 
+    def task_succeeded(self, credentials: Credentials, task_id: str) -> bool:
+        """See TrapperSite.task_succeeded."""
+        try:
+            task = client(credentials).tasks.find(task_id)
+            return task is not None and task.status == "SUCCESS"
+        except Exception:  # noqa: BLE001 — the old API has no tasks to ask: the images are counted all the same
+            logger.debug("The task %s can't be asked", task_id, exc_info=True)
+            return False
+
+    def images_held(self, credentials: Credentials, deployment_pk: int) -> int:
+        """See TrapperSite.images_held."""
+        return client(credentials).resources.get(page=1, page_size=1, validate=False, deployments=deployment_pk).pagination.count
+
     def collection(self, credentials: Credentials, research_project_pk: int, name: str) -> dict | None:
         """See TrapperSite.collection."""
         found = next((c for c in client(credentials).collections.where(research_projects=research_project_pk, search=name) if c.name == name), None)

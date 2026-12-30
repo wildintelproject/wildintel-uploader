@@ -186,6 +186,9 @@ class FakeTrapper:
         self.imported_locations: list[dict] = []
         self.imported_deployments: list[dict] = []
         self.triggered: list[dict] = []
+        self.held = 1000   # how many images of the deployment TRAPPER says it has once something was processed
+        self.held_before = 0
+        self.resources = SimpleNamespace(get=lambda **kw: SimpleNamespace(pagination=SimpleNamespace(count=self.held if self.triggered else self.held_before)))
         self.research_projects = SimpleNamespace(where=lambda **kw: list(self.projects))
         self.classification_rows = classification_projects if classification_projects is not None else [SimpleNamespace(pk=7, name="Doñana classification", is_active=True)]
         self.classification_projects = SimpleNamespace(where=lambda **kw: list(self.classification_rows))
@@ -211,6 +214,7 @@ class FakeTrapper:
     def _import_deployments(self, **kw):
         kw["rows"] = Path(kw["file"]).read_text(encoding="utf-8").splitlines()
         self.imported_deployments.append(kw)
+        self.deployment_rows.append(DEPLOYMENT_ID)   # TRAPPER has it from then on
         return True
 
     def _trigger(self, payload, raise_on_error=True):
@@ -722,6 +726,43 @@ def test_a_package_that_never_reached_trapper_is_sent_again(tmp_path: Path, fake
     _upload(tmp_path, collection, fake)
 
     assert len(fake.triggered) == 1
+
+
+def test_a_deployment_trapper_did_not_take_all_the_images_of_is_not_marked_as_uploaded(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+    fake.held = 1
+
+    with pytest.raises(UploaderError, match="has 1 of the 3 images"):
+        _upload(tmp_path, collection, fake)
+
+    assert not (collection / DEPLOYMENT_ID / "upload.json").exists()
+    assert list((tmp_path / "packages").rglob("*.zip"))
+
+
+def test_a_later_package_whose_task_fails_is_not_taken_as_uploaded(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+    fake.held = 1
+    fake.tasks = SimpleNamespace(find=lambda task_id: SimpleNamespace(status="FAILURE" if task_id == "t3" else "SUCCESS", error="boom"))
+    fake.collections.trigger_collection = lambda payload, raise_on_error=True: (
+        fake.triggered.append(payload), SimpleNamespace(json=lambda: {"task_id": f"t{len(fake.triggered)}"}))[1]
+
+    with pytest.raises(UploaderError, match="could not process a package: boom"):
+        _upload(tmp_path, collection, fake, max_zip_bytes=1)
+
+    assert not (collection / DEPLOYMENT_ID / "upload.json").exists()
+
+
+def test_images_trapper_had_already_are_not_taken_for_the_ones_sent(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+    fake.held = fake.held_before = 3
+
+    events = _upload(tmp_path, collection, fake)
+
+    assert "had 3 images in TRAPPER already" in events[-1]["warning"]
+    assert events[-1]["files_deleted"] is False and list((tmp_path / "packages").rglob("*.zip"))
 
 
 def test_a_failure_while_uploading_keeps_the_packages_for_another_try_and_does_not_mark_it(tmp_path: Path, fake_uploader):

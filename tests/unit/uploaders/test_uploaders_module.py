@@ -177,6 +177,12 @@ class Site:
     def collection(self, c, pk, name):
         return {"pk": 26, "name": name}
 
+    def images_held(self, c, deployment_pk):
+        return 1000 if self.processed else 0
+
+    def task_succeeded(self, c, task_id):
+        return False
+
 
 class KeptHere:
     def __init__(self) -> None:
