@@ -737,7 +737,7 @@ class TrapperUploads:
         Raises:
             UploaderError: A task failed, or TRAPPER ended with fewer images of the deployment than were sent.
         """
-        deadline, held = self._monotonic() + wait_seconds, -1
+        deadline, held, last = self._monotonic() + wait_seconds, -1, -1   # the most images read, and the latest number read
         while True:
             states = [self._site.task_succeeded(credentials, task_id) if task_id else None for task_id in tasks]
             if states and all(states):
@@ -747,19 +747,21 @@ class TrapperUploads:
                 if reason is not None:
                     raise UploaderError(f"TRAPPER could not process a package: {reason}. The deployment is not marked as uploaded.")
             found = self._images_held(credentials, deployment_pk)
-            if found is not None and before is not None and found >= before + images:
-                return None
+            if found is not None:
+                last = found
+                if before is not None and found >= before + images:
+                    return None
             followed = bool(states) and None not in states   # every package has a task that can be asked: they say when it ends
             unknown = "TRAPPER can't be asked whether it has processed the images: check the deployment there. The packages are kept."
-            if (deployment_pk is None or before is None) and not followed:
+            if (deployment_pk is None or before is None) and not followed and not 0 <= last < images:   # fewer than sent are waited for
                 return unknown
             if found is not None and found > held:
                 held, deadline = found, self._monotonic() + wait_seconds
             elif self._monotonic() >= deadline:
-                if held < 0:   # no count was read since they were sent
+                if last < 0:   # no count was read since they were sent
                     return unknown
-                if held < images:   # not even as many as were sent, whatever it had before
-                    raise UploaderError(f"TRAPPER has {held} of the {images} images of the deployment and no more arrive: the deployment is "
+                if last < images:   # not even as many as were sent, whatever it had before
+                    raise UploaderError(f"TRAPPER has {last} of the {images} images of the deployment and no more arrive: the deployment is "
                                         "not marked as uploaded, and the packages are kept. Look in TRAPPER whether a package failed.")
                 if before is None:
                     return unknown

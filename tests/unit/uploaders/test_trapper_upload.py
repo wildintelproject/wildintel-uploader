@@ -821,6 +821,37 @@ def test_fewer_images_than_were_sent_are_an_error_also_when_the_deployment_had_s
         _upload(tmp_path, collection, fake)
 
 
+def test_a_short_count_is_an_error_also_when_the_images_before_couldnt_be_read(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+
+    def get(**kw):
+        if not fake.triggered:
+            raise RuntimeError("down")
+        return SimpleNamespace(pagination=SimpleNamespace(count=1))
+
+    fake.resources = SimpleNamespace(get=get)
+
+    with pytest.raises(UploaderError, match="has 1 of the 3 images"):
+        _upload(tmp_path, collection, fake)
+
+    assert not (collection / DEPLOYMENT_ID / "upload.json").exists()
+
+
+def test_the_latest_count_is_the_one_compared_not_the_highest(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+    counts = iter([3, 3])   # what it had, then what is first read after sending; images are deleted afterwards
+
+    def get(**kw):
+        return SimpleNamespace(pagination=SimpleNamespace(count=next(counts, 1)))
+
+    fake.resources = SimpleNamespace(get=get)
+
+    with pytest.raises(UploaderError, match="has 1 of the 3 images"):
+        _upload(tmp_path, collection, fake)
+
+
 def test_a_failure_while_uploading_keeps_the_packages_for_another_try_and_does_not_mark_it(tmp_path: Path, fake_uploader):
     collection = _imported(tmp_path, 2)
     fake_uploader.fail_on = ".yaml"
