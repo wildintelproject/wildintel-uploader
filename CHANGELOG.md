@@ -12,6 +12,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 - **Upload says what TRAPPER really has of each deployment** (#411), not only what was noted when it was sent: all of its images, part of them (*Incomplete in TRAPPER: 2924 of 236559*) or none.
+- **Preparing a very large deployment** (#414): the work goes on when the browser loses the connection, trying again follows it instead of colliding with it, and the page no longer keeps an event for every image.
 - **Sync local collection finds the revisions the app uploaded** (#412): the research project's acronym before their name in TRAPPER (`INOS_24-R0001`) is taken off.
 - **An upload in several packages no longer makes duplicate revisions in TRAPPER** (#410): the next package is sent once the revision of the first one is there, also when an upload is tried again or two run at once on the same computer.
 
