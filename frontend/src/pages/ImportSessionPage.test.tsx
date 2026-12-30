@@ -2,10 +2,11 @@ import type { ReactNode } from 'react'
 import { TrailProvider, useCurrentTrail } from '../components/Trail'
 import type { ComponentProps } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { api } from '../api'
 import ImportSessionPage, { matchLocation } from './ImportSessionPage'
+import { readImportDraft, writeImportDraft } from '../importDraft'
 import { EMPTY_DEPLOYMENT_FIELDS, EMPTY_RESEARCH_PROJECT } from '../types'
 import type { LocalLocation, LocalResearchProject, SessionScan } from '../types'
 import { APP_SETTINGS } from '../test/fixtures'
@@ -80,6 +81,7 @@ const REVISION_3 = [
 ]
 
 beforeEach(() => {
+  window.localStorage.clear()
   vi.clearAllMocks()
   pageProps = {}
   mockedApi.getSettings.mockResolvedValue(APP_SETTINGS)
@@ -1141,4 +1143,113 @@ describe('an import session of visits', () => {
     expect(mockedApi.linkVisit).toHaveBeenCalledWith('DONA', CLOSED[1].visit, 'R0002-DONA_02')
   })
 
+})
+
+describe('ImportSessionPage, taken up after the page is reloaded (#413)', () => {
+  /** Fills in the session up to the details, and closes the page, as a reload does; then opens it again. */
+  async function reloadFromDetails() {
+    await toDetails()
+    const before = readImportDraft()!
+    cleanup()
+    render(<ImportSessionPage {...pageProps} />, { wrapper: Header })
+    await pickProject()
+    return before
+  }
+
+  it('offers the session left and takes it up with its folder, its visits and its details', async () => {
+    const before = await reloadFromDetails()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Resume it' }))
+
+    expect(await screen.findByDisplayValue('/s')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Resume it' })).not.toBeInTheDocument()
+    await waitFor(() => expect(readImportDraft()).toMatchObject({
+      sessionDir: '/s', revision: before.revision, pickedVisits: before.pickedVisits, folderVisit: before.folderVisit, included: before.included, drafts: before.drafts,
+    }))
+    expect(mockedApi.scanSession).toHaveBeenCalledTimes(1)   // the folder is not read again
+  })
+
+  it('forgets a session that is discarded', async () => {
+    await reloadFromDetails()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard it' }))
+
+    expect(screen.queryByRole('button', { name: 'Resume it' })).not.toBeInTheDocument()
+    expect(readImportDraft()).toBeNull()
+  })
+
+  it('leaves out what was saved already', async () => {
+    await toDetails()
+    const draft = readImportDraft()!
+    cleanup()
+    writeImportDraft({ ...draft, saved: ['DONA_01'] })
+    render(<ImportSessionPage {...pageProps} />, { wrapper: Header })
+    await pickProject()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Resume it' }))
+
+    await screen.findByDisplayValue('/s')
+    await waitFor(() => expect(readImportDraft()?.included).toEqual(['DONA_02']))
+  })
+
+  it('offers it again when the visits can not be read', async () => {
+    await toDetails()
+    cleanup()
+    mockedApi.closedVisits.mockRejectedValue(new Error('down'))
+    render(<ImportSessionPage {...pageProps} />, { wrapper: Header })
+    await pickProject()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Resume it' }))
+
+    expect(await screen.findByRole('button', { name: 'Resume it' })).toBeInTheDocument()
+    expect(readImportDraft()?.sessionDir).toBe('/s')
+  })
+
+  it('takes up the one visit left of several with its folder only', async () => {
+    await toDetails()
+    const draft = readImportDraft()!
+    cleanup()
+    writeImportDraft({ ...draft, saved: ['DONA_01'] })
+    mockedApi.closedVisits.mockResolvedValue({ results: REVISION_3.slice(1, 2) })   // the visit of DONA_01 is closed by what was saved
+    render(<ImportSessionPage {...pageProps} />, { wrapper: Header })
+    await pickProject()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Resume it' }))
+
+    expect(await screen.findByDisplayValue('/s/DONA_02')).toBeInTheDocument()
+    await waitFor(() => expect(readImportDraft()?.scan.deployments.map((d) => d.name)).toEqual(['DONA_02']))
+  })
+
+  it('takes it up once the visits can be read again', async () => {
+    await toDetails()
+    cleanup()
+    mockedApi.closedVisits.mockRejectedValueOnce(new Error('down'))
+    render(<ImportSessionPage {...pageProps} />, { wrapper: Header })
+    await pickProject()
+    await userEvent.click(await screen.findByRole('button', { name: 'Resume it' }))   // reads them again
+
+    expect(await screen.findByDisplayValue('/s')).toBeInTheDocument()
+  })
+
+  it('forgets a session none of whose visits is left', async () => {
+    await toDetails()
+    cleanup()
+    mockedApi.closedVisits.mockResolvedValue({ results: REVISION_3.slice(2) })
+    render(<ImportSessionPage {...pageProps} />, { wrapper: Header })
+    await pickProject()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Resume it' }))
+
+    expect(await screen.findByText(/there is nothing to take up/)).toBeInTheDocument()
+    expect(readImportDraft()).toBeNull()
+  })
+
+  it('keeps nothing once every deployment is saved', async () => {
+    await toDetails()
+    await next() // more details → check details
+    await nextFromChecks()
+    await prepareAndSave()
+
+    await waitFor(() => expect(readImportDraft()).toBeNull())
+  })
 })
