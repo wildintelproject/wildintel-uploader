@@ -8,10 +8,13 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import itertools
+import random
 import tempfile
 from collections.abc import Callable, Iterable, Iterator
+from datetime import date, timedelta
 from pathlib import Path
-from typing import TypeVar, cast
+from typing import Any, TypeVar, cast
 
 import logging
 
@@ -35,6 +38,24 @@ logger = logging.getLogger(__name__)
 LIST_PAGE_SIZE = 200
 
 Row = TypeVar("Row")
+
+_DAYS = 290_000   # from the year 1000 to before 1800: no camera dates an image then
+_asked = itertools.count(random.randrange(_DAYS))   # a start of each process, so that two don't ask alike
+
+
+def uncached() -> dict[str, Any]:
+    """A filter of resources that leaves none out and is different every time it is asked. TRAPPER keeps the number of results of a query for an
+    hour, so a number read while packages are processed, or the pages it makes, would be read again long after it changed.
+
+    Returns:
+        ``{"rdate_from": a day long before anything could be recorded}`` — every resource has that date, unlike the day it was uploaded.
+
+    Examples:
+        >>> first, second = uncached(), uncached()
+        >>> first != second and first["rdate_from"] < "1800-01-01"
+        True
+    """
+    return {"rdate_from": (date(1000, 1, 1) + timedelta(days=next(_asked) % _DAYS)).isoformat()}
 
 
 def parsed(rows: object, kind: type[Row]) -> Iterator[Row]:
@@ -318,7 +339,7 @@ class TrapperSdk(TrapperSite):
 
     def images_held(self, credentials: Credentials, deployment_pk: int) -> int:
         """See TrapperSite.images_held."""
-        return client(credentials).resources.get(page=1, page_size=1, validate=False, deployments=deployment_pk).pagination.count
+        return client(credentials).resources.get(page=1, page_size=1, validate=False, deployments=deployment_pk, **uncached()).pagination.count
 
     def collection(self, credentials: Credentials, research_project_pk: int, name: str) -> dict | None:
         """See TrapperSite.collection."""
@@ -332,7 +353,7 @@ class TrapperSdk(TrapperSite):
 
     def resources(self, credentials: Credentials, deployment_pk: int) -> list[dict]:
         """See TrapperSite.resources."""
-        resources = client(credentials).resources.where(deployments=deployment_pk, page_size=LIST_PAGE_SIZE)
+        resources = client(credentials).resources.where(deployments=deployment_pk, page_size=LIST_PAGE_SIZE, **uncached())
         return [{"pk": r.pk, "name": r.name, "date_recorded": r.date_recorded, "mime": r.mime, "date_recorded_correct": r.date_recorded_correct,
                  "observation_type": list(r.observation_type), "species": list(r.species), "tags": list(r.tags)} for r in parsed(resources, Resource)]
 

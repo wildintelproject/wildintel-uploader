@@ -18,6 +18,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A deployment counts as uploaded once TRAPPER has processed its images** (#411), not as soon as its revision is there; one it takes only part of is said, and its packages are kept.
 
 ### Fixed
+- **The images TRAPPER has of a deployment are asked afresh** (#411): TRAPPER keeps each number for an hour, so an upload could end saying images were missing when they had all arrived, and the upload page and the images of a deployment the sync reads could be old ones.
 - **Upload says what TRAPPER really has of each deployment** (#411), not only what was noted when it was sent: all of its images, part of them (*Incomplete in TRAPPER: 2924 of 236559*) or none.
 - **Preparing a very large deployment** (#414): the work goes on when the browser loses the connection, trying again follows it instead of colliding with it, and the page no longer keeps an event for every image.
 - **Sync local collection finds the revisions the app uploaded** (#412): the research project's acronym before their name in TRAPPER (`INOS_24-R0001`) is taken off.
