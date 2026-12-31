@@ -21,7 +21,7 @@ from tests.support import built
 from wildintel_uploader.modules.catalog.infrastructure.records import LocalFolderError
 from wildintel_uploader.modules.uploaders.domain import trapper as rules
 from wildintel_uploader.modules.uploaders.domain.models import UploaderError
-from wildintel_uploader.modules.uploaders.infrastructure.packages import PackagesOnDisk
+from wildintel_uploader.modules.uploaders.infrastructure.packages import DeploymentFolder, PackagesOnDisk
 from wildintel_uploader.modules.uploaders.infrastructure.trapper import list_collections
 from wildintel_uploader.modules.uploaders.infrastructure.trapper_site import uploader_class
 from wildintel_uploader.modules.uploaders.application.upload import TrapperUploads
@@ -186,6 +186,9 @@ class FakeTrapper:
         self.imported_locations: list[dict] = []
         self.imported_deployments: list[dict] = []
         self.triggered: list[dict] = []
+        self.held = 1000   # how many images of the deployment TRAPPER says it has once something was processed
+        self.held_before = 0
+        self.resources = SimpleNamespace(get=lambda **kw: SimpleNamespace(pagination=SimpleNamespace(count=self.held if self.triggered else self.held_before)))
         self.research_projects = SimpleNamespace(where=lambda **kw: list(self.projects))
         self.classification_rows = classification_projects if classification_projects is not None else [SimpleNamespace(pk=7, name="Doñana classification", is_active=True)]
         self.classification_projects = SimpleNamespace(where=lambda **kw: list(self.classification_rows))
@@ -211,6 +214,7 @@ class FakeTrapper:
     def _import_deployments(self, **kw):
         kw["rows"] = Path(kw["file"]).read_text(encoding="utf-8").splitlines()
         self.imported_deployments.append(kw)
+        self.deployment_rows.append(DEPLOYMENT_ID)   # TRAPPER has it from then on
         return True
 
     def _trigger(self, payload, raise_on_error=True):
@@ -346,7 +350,7 @@ def test_a_deployment_trapper_already_has_is_left_alone(tmp_path: Path):
 
 def _upload(tmp_path: Path, collection: Path, fake: FakeTrapper, **kw) -> list[dict]:
     with _with(fake):
-        return list(built.trapper_uploads().upload(CREDENTIALS, RECORD, collection, DEPLOYMENT_ID, tmp_path / "packages" / "DONA", wait_seconds=0.2, poll_seconds=0.05, **kw))
+        return list(built.trapper_uploads().upload(CREDENTIALS, RECORD, collection, DEPLOYMENT_ID, tmp_path / "packages" / "DONA", **{"wait_seconds": 0.2, "poll_seconds": 0.05, **kw}))
 
 
 def test_the_upload_creates_the_location_and_the_deployment_then_packs_uploads_and_processes(tmp_path: Path, fake_uploader):
@@ -588,6 +592,264 @@ def test_a_deployment_that_was_uploaded_shows_so_in_the_list(tmp_path: Path, fak
     [dep] = list_collections(tmp_path / "collections", "DONA")[0]["deployments"]
 
     assert dep["uploaded_at"] is not None
+
+
+def test_no_other_package_is_sent_until_the_revision_of_the_first_is_in_trapper(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper()
+    looks: list[int] = []  # how many packages had been sent to process at each look for the revision
+
+    def where(**kw):
+        looks.append(len(fake.triggered))
+        return [SimpleNamespace(name=kw["search"], pk=26)] if len(looks) > 3 else []
+
+    fake.collections.where = where
+
+    _upload(tmp_path, collection, fake, max_zip_bytes=1)
+
+    assert looks[:4] == [0, 1, 1, 1]
+    assert len(fake.triggered) == 3
+
+
+def test_when_the_revision_of_the_first_package_never_appears_the_others_are_not_sent(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(collections_appear=False)
+
+    with pytest.raises(UploaderError, match="nothing else was sent"):
+        _upload(tmp_path, collection, fake, max_zip_bytes=1)
+
+    assert len(fake.triggered) == 1 and len(fake_uploader.uploads) == 2
+    assert not (collection / DEPLOYMENT_ID / "upload.json").exists()
+    assert len(list((tmp_path / "packages").rglob("*.zip"))) == 3  # kept for another try
+
+
+def test_a_retry_waits_for_the_package_already_sent_instead_of_sending_another(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 2)
+    fake = FakeTrapper(collections_appear=False)
+
+    for _ in range(2):
+        with pytest.raises(UploaderError, match="didn't appear in TRAPPER"):
+            _upload(tmp_path, collection, fake)
+
+    assert len(fake.triggered) == 1
+
+
+def test_a_refused_package_is_sent_again_by_the_next_upload(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 2)
+    fake = FakeTrapper()
+    fake.collections.where = lambda **kw: [SimpleNamespace(name=kw["search"], pk=26)] if fake.triggered else []
+
+    def refuse(payload, raise_on_error=True):
+        raise ValueError("bad yaml")
+
+    fake.collections.trigger_collection = refuse
+    with pytest.raises(UploaderError, match="refused to process"):
+        _upload(tmp_path, collection, fake)
+    fake.collections.trigger_collection = fake._trigger
+    _upload(tmp_path, collection, fake)
+
+    assert len(fake.triggered) == 1
+    assert not list(collection.glob("trapper_processing*"))
+
+
+def test_one_upload_at_a_time_has_the_turn_to_make_a_revision():
+    folder = DeploymentFolder()
+    release = folder.try_turn("https://t.org", "DONA-R0003")
+
+    assert release is not None and folder.try_turn("https://t.org", "DONA-R0003") is None
+    other = folder.try_turn("https://t.org", "DONA-R0004")
+    assert other is not None
+    other()
+    release()
+    again = folder.try_turn("https://t.org", "DONA-R0003")
+    assert again is not None
+    again()
+
+
+def test_a_package_trapper_did_not_answer_about_is_waited_for_by_the_next_upload(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 2)
+    fake = FakeTrapper(collections_appear=False)
+    asked: list[dict] = []
+
+    def no_answer(payload, raise_on_error=True):
+        asked.append(payload)
+        raise httpx.ReadTimeout("timed out")
+
+    fake.collections.trigger_collection = no_answer
+
+    with pytest.raises(UploaderError, match="didn't answer"):
+        _upload(tmp_path, collection, fake)
+    with pytest.raises(UploaderError, match="didn't appear in TRAPPER"):
+        _upload(tmp_path, collection, fake)
+
+    assert len(asked) == 1
+
+
+def test_a_task_that_fails_is_said_and_the_next_upload_sends_the_package_again(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 2)
+    fake = FakeTrapper(collections_appear=False)
+    fake.tasks = SimpleNamespace(find=lambda task_id: SimpleNamespace(status="FAILURE", error="boom"))
+    fake.collections.trigger_collection = lambda payload, raise_on_error=True: (
+        fake.triggered.append(payload), SimpleNamespace(json=lambda: {"task_id": "t1"}))[1]
+
+    for _ in range(2):
+        with pytest.raises(UploaderError, match="could not process the package: boom"):
+            _upload(tmp_path, collection, fake)
+
+    assert len(fake.triggered) == 2
+
+
+def test_the_package_sent_to_each_trapper_is_kept_apart(tmp_path: Path):
+    folder = DeploymentFolder()
+    folder.note_sent_to_make(tmp_path, "https://a.org", {"collection": "R0003", "task_id": "1"})
+    folder.note_sent_to_make(tmp_path, "https://b.org", {"collection": "R0003", "task_id": "2"})
+    folder.note_sent_to_make(tmp_path, "https://b.org", None)
+
+    assert folder.sent_to_make(tmp_path, "https://a.org") == {"collection": "R0003", "task_id": "1"}
+    assert folder.sent_to_make(tmp_path, "https://b.org") is None
+    folder.note_sent_to_make(tmp_path, "https://a.org", None)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_package_that_never_reached_trapper_is_sent_again(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 2)
+    fake = FakeTrapper()
+    fake.collections.where = lambda **kw: [SimpleNamespace(name=kw["search"], pk=26)] if fake.triggered else []
+
+    def unreachable(payload, raise_on_error=True):
+        raise httpx.ConnectError("no route")
+
+    fake.collections.trigger_collection = unreachable
+    with pytest.raises(UploaderError, match="couldn't be reached"):
+        _upload(tmp_path, collection, fake)
+    fake.collections.trigger_collection = fake._trigger
+    _upload(tmp_path, collection, fake)
+
+    assert len(fake.triggered) == 1
+
+
+def test_a_deployment_trapper_did_not_take_all_the_images_of_is_not_marked_as_uploaded(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+    fake.held = 1
+
+    with pytest.raises(UploaderError, match="has 1 of the 3 images"):
+        _upload(tmp_path, collection, fake)
+
+    assert not (collection / DEPLOYMENT_ID / "upload.json").exists()
+    assert list((tmp_path / "packages").rglob("*.zip"))
+
+
+def test_a_later_package_whose_task_fails_is_not_taken_as_uploaded(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+    fake.held = 1
+    fake.tasks = SimpleNamespace(find=lambda task_id: SimpleNamespace(status="FAILURE" if task_id == "t3" else "SUCCESS", error="boom"))
+    fake.collections.trigger_collection = lambda payload, raise_on_error=True: (
+        fake.triggered.append(payload), SimpleNamespace(json=lambda: {"task_id": f"t{len(fake.triggered)}"}))[1]
+
+    with pytest.raises(UploaderError, match="could not process a package: boom"):
+        _upload(tmp_path, collection, fake, max_zip_bytes=1)
+
+    assert not (collection / DEPLOYMENT_ID / "upload.json").exists()
+
+
+def test_images_trapper_had_already_are_not_taken_for_the_ones_sent(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+    fake.held = fake.held_before = 3
+
+    events = _upload(tmp_path, collection, fake)
+
+    assert "had 3 images in TRAPPER already" in events[-1]["warning"]
+    assert events[-1]["files_deleted"] is False and list((tmp_path / "packages").rglob("*.zip"))
+
+
+def test_a_failed_task_is_said_even_when_the_number_of_images_is_reached(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+    fake.held = 3
+    fake.tasks = SimpleNamespace(find=lambda task_id: SimpleNamespace(status="FAILURE" if task_id == "t3" else "SUCCESS", error="boom"))
+    fake.collections.trigger_collection = lambda payload, raise_on_error=True: (
+        fake.triggered.append(payload), SimpleNamespace(json=lambda: {"task_id": f"t{len(fake.triggered)}"}))[1]
+
+    with pytest.raises(UploaderError, match="could not process a package: boom"):
+        _upload(tmp_path, collection, fake, max_zip_bytes=1)
+
+
+def test_tasks_still_running_are_waited_for_when_the_images_cant_be_counted(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+    fake.resources = SimpleNamespace(get=lambda **kw: (_ for _ in ()).throw(RuntimeError("down")))
+    asked: list[str] = []
+
+    def find(task_id):
+        asked.append(task_id)
+        return SimpleNamespace(status="PENDING" if len(asked) < 4 else "SUCCESS", error=None)
+
+    fake.tasks = SimpleNamespace(find=find)
+    fake.collections.trigger_collection = lambda payload, raise_on_error=True: (
+        fake.triggered.append(payload), SimpleNamespace(json=lambda: {"task_id": "t1"}))[1]
+
+    events = _upload(tmp_path, collection, fake, wait_seconds=30, poll_seconds=0.01)
+
+    assert "warning" not in events[-1] and len(asked) >= 4
+
+
+def test_images_that_cant_be_counted_after_sending_are_not_said_to_be_none(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+
+    def get(**kw):
+        if fake.triggered:
+            raise RuntimeError("down")
+        return SimpleNamespace(pagination=SimpleNamespace(count=0))
+
+    fake.resources = SimpleNamespace(get=get)
+
+    events = _upload(tmp_path, collection, fake)
+
+    assert "can't be asked" in events[-1]["warning"] and events[-1]["files_deleted"] is False
+
+
+def test_fewer_images_than_were_sent_are_an_error_also_when_the_deployment_had_some(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+    fake.held = fake.held_before = 1
+
+    with pytest.raises(UploaderError, match="has 1 of the 3 images"):
+        _upload(tmp_path, collection, fake)
+
+
+def test_a_short_count_is_an_error_also_when_the_images_before_couldnt_be_read(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+
+    def get(**kw):
+        if not fake.triggered:
+            raise RuntimeError("down")
+        return SimpleNamespace(pagination=SimpleNamespace(count=1))
+
+    fake.resources = SimpleNamespace(get=get)
+
+    with pytest.raises(UploaderError, match="has 1 of the 3 images"):
+        _upload(tmp_path, collection, fake)
+
+    assert not (collection / DEPLOYMENT_ID / "upload.json").exists()
+
+
+def test_the_latest_count_is_the_one_compared_not_the_highest(tmp_path: Path, fake_uploader):
+    collection = _imported(tmp_path, 3)
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+    counts = iter([3, 3])   # what it had, then what is first read after sending; images are deleted afterwards
+
+    def get(**kw):
+        return SimpleNamespace(pagination=SimpleNamespace(count=next(counts, 1)))
+
+    fake.resources = SimpleNamespace(get=get)
+
+    with pytest.raises(UploaderError, match="has 1 of the 3 images"):
+        _upload(tmp_path, collection, fake)
 
 
 def test_a_failure_while_uploading_keeps_the_packages_for_another_try_and_does_not_mark_it(tmp_path: Path, fake_uploader):
@@ -1073,3 +1335,97 @@ def test_the_owner_a_manager_or_an_unknown_location_is_not_a_problem():
     assert rules.location_access_problem({"location_id": "a", "owner": "bob", "can_manage": True}, "alice") is None
     assert rules.location_access_problem({"location_id": "a", "owner": "bob", "can_manage": None}, "alice") is None
     assert rules.location_access_problem(None, "alice") is None
+
+
+@pytest.mark.parametrize("held, images, state", [(3, 3, "complete"), (5, 3, "complete"), (1, 3, "partial"), (0, 3, "absent")])
+def test_the_state_in_trapper_says_how_many_of_a_deployment_are_there(held: int, images: int, state: str):
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+    fake.held_before = held
+
+    with _with(fake):
+        [found] = built.trapper_uploads().uploaded_state(CREDENTIALS, RECORD, [(DEPLOYMENT_ID, images)])
+
+    assert found == {"deployment_id": DEPLOYMENT_ID, "state": state, "images_in_trapper": held}
+
+
+def test_the_state_in_trapper_of_one_it_has_not_is_absent_and_of_one_not_counted_unknown():
+    fake = FakeTrapper(deployments=[DEPLOYMENT_ID])
+    fake.resources = SimpleNamespace(get=lambda **kw: (_ for _ in ()).throw(RuntimeError("down")))
+
+    with _with(fake):
+        found = built.trapper_uploads().uploaded_state(CREDENTIALS, RECORD, [(DEPLOYMENT_ID, 3), ("R0003-DONA_9999", 3)])
+
+    assert [(f["state"], f["images_in_trapper"]) for f in found] == [("unknown", None), ("absent", 0)]
+
+
+def test_with_no_deployments_to_see_in_trapper_none_is_said_to_be_absent():
+    with _with(FakeTrapper()):
+        [found] = built.trapper_uploads().uploaded_state(CREDENTIALS, RECORD, [(DEPLOYMENT_ID, 3)])
+
+    assert (found["state"], found["images_in_trapper"]) == ("unknown", None)
+
+
+def test_the_images_trapper_has_are_asked_with_a_different_query_each_time():
+    asked: list[dict] = []
+
+    def get(**kw):
+        asked.append(kw)
+        return SimpleNamespace(pagination=SimpleNamespace(count=4))
+
+    trapper = SimpleNamespace(resources=SimpleNamespace(get=get))
+    with patch.object(trapper_site, "client", lambda credentials: trapper):
+        assert [TrapperSdk().images_held(CREDENTIALS, 7) for _ in range(2)] == [4, 4]
+
+    assert asked[0]["rdate_from"] != asked[1]["rdate_from"] and all(kw["deployments"] == 7 and kw["rdate_from"] < "1800-01-01" for kw in asked)
+
+
+def test_the_images_of_a_deployment_are_listed_with_a_query_of_their_own():
+    asked: list[dict] = []
+    trapper = SimpleNamespace(resources=SimpleNamespace(where=lambda **kw: asked.append(kw) or []))
+    with patch.object(trapper_site, "client", lambda credentials: trapper):
+        TrapperSdk().resources(CREDENTIALS, 7)
+        TrapperSdk().resources(CREDENTIALS, 7)
+
+    assert asked[0]["rdate_from"] != asked[1]["rdate_from"] and all(kw["deployments"] == 7 for kw in asked)
+
+
+@pytest.mark.parametrize("made", [2, 1201])
+def test_a_location_made_after_trapper_counted_them_is_listed(made: int):
+    """TRAPPER keeps the count of a query for an hour and gives no more rows than that: here it counted one. A query by primary keys is another."""
+    rows = [SimpleNamespace(pk=i, location_id=f"loc_{i:05d}", name=None, timezone="UTC") for i in range(1, made + 1)]
+    asked: list[str | None] = []
+
+    def where(**kw):
+        asked.append(kw.get("pk"))
+        return [r for r in rows if str(r.pk) in kw["pk"].split(",")] if kw.get("pk") else rows[:1]
+
+    exports = [SimpleNamespace(pk=r.pk, latitude=None, longitude=None, ignore_dst=True) for r in rows]
+    trapper = SimpleNamespace(locations=SimpleNamespace(where=where, export=lambda query=None: exports))
+    with patch.object(trapper_site, "client", lambda credentials: trapper):
+        found = TrapperSdk().locations(CREDENTIALS, 2)
+
+    assert [loc["location_id"] for loc in found] == [r.location_id for r in rows]
+    assert [len(pks.split(",")) for pks in asked] == ([2] if made == 2 else [500, 500, 201])
+
+
+def _locations(where, export):
+    trapper = SimpleNamespace(locations=SimpleNamespace(where=where, export=export))
+    with patch.object(trapper_site, "client", lambda credentials: trapper):
+        return [loc["location_id"] for loc in TrapperSdk().locations(CREDENTIALS, 2)]
+
+
+_ROWS = [SimpleNamespace(pk=i, location_id=f"loc_{i:05d}", name=None, timezone="UTC") for i in range(1, 602)]
+
+
+def test_an_export_that_fails_half_way_does_not_cut_the_list():
+    def export(query=None):
+        yield SimpleNamespace(pk=1, latitude=None, longitude=None, ignore_dst=True)
+        raise RuntimeError("cut")
+
+    assert _locations(lambda **kw: _ROWS if "pk" not in kw else _ROWS[:1], export) == [r.location_id for r in _ROWS]
+
+
+def test_a_location_is_listed_once_when_trapper_does_not_heed_the_primary_keys():
+    exports = [SimpleNamespace(pk=r.pk, latitude=None, longitude=None, ignore_dst=True) for r in _ROWS]
+
+    assert _locations(lambda **kw: _ROWS, lambda query=None: exports) == [r.location_id for r in _ROWS]

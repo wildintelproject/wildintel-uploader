@@ -257,6 +257,10 @@ both.
 Exit codes: `0` on success — also if you answer **n** to *Continue?* or *Proceed?* —, `1` on any
 error, printed as `✘  …` on the standard error.
 
+!!! note "Taking up an import left unfinished"
+    Only the web app keeps an import of a whole revision to be [taken up after the page is reloaded](user-manual-web.md#7-import-deployments).
+    It is kept in the browser: the command line doesn't see it.
+
 ## 6. Command reference
 
 | Command | What it does |

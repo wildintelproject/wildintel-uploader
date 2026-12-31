@@ -912,6 +912,8 @@ same for all; the location, dates and camera are asked for each deployment.
 
 The stages are those of [Import a deployment](#import-a-deployment), with the differences below.
 
+**If the page is reloaded or closed** while importing all at once, what you chose and typed, once the folder is scanned, is kept in the browser: coming back offers **Resume it** or **Discard it**. The images and the details are checked again, and the deployments already saved are left out.
+
 ![Import deployments — the folders and their visits](img/screenshots/session-folders.png)
 
 1. **Origin** — select the **visits** whose cards have been collected (see [Register the visits](#5-register-the-visits)): those of one revision. The list has a **search** (by location, card, date…). With no collected visits without deployments, register visits before importing.
@@ -1025,7 +1027,7 @@ For the images of a card copied to a folder whose camera **clock went wrong** �
 4. **Fix the dates.** To shift by hand any run of images — even one — from an image to another, **by an offset** (forward or back, in days, hours, minutes and seconds) or **from an image whose real time you know** (its day, month by name, year and 24-hour time; the seconds can be left out). The reason is written down with the fix.
 5. **Fixes made.** What was done, in order, with the day, who and why.
 
-Every change is made on the images of the folder — a shift rewrites their dates with ExifTool, which is needed — and **no second copy is kept**: each fix is written down in `time_corrections.json`, in the folder, so a shift is undone by shifting back by the same amount. After each fix the folder is read again, so the segments, the problems and the suggestions are those of the images as they are now: two segments that were fixed so that they follow each other become one. **Removed images are deleted** and cannot be put back.
+Every change is made on the images of the folder — a shift rewrites their dates with ExifTool, which is needed — and **no second copy is kept**: each fix is written down in `time_corrections.json`, in the folder, so a shift is undone by shifting back by the same amount. If that file is damaged, the next fix keeps it as `time_corrections.damaged-<date>.json` and starts a new one: the fixes made before are in the old one. After each fix the folder is read again, so the segments, the problems and the suggestions are those of the images as they are now: two segments that were fixed so that they follow each other become one. **Removed images are deleted** and cannot be put back.
 
 ### Sync local collections
 
@@ -1037,7 +1039,7 @@ statistics of the *next* revisions can compare with them, and the folder reflect
 holds.
 
 1. Pick a **research project**, then one of its **classification projects**.
-2. Pick a **collection** (those of the classification project whose name starts with `R`) and,
+2. Pick a **collection** (those of the classification project whose name starts with `R`, with or without the research project's acronym before it: `INOS_24-R0001` is shown as `R0001`) and,
    under it, the **deployments** to sync — with *Select all*.
 3. Tick **Also download the images from Trapper** if you want them too (see below).
 4. Press **Sync**.

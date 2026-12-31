@@ -2,11 +2,15 @@
 they are kept is what it is given."""
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 from datetime import datetime, timezone
 
 from wildintel_uploader.modules.deployments.domain import sessions as rules
 from wildintel_uploader.modules.deployments.domain.ports import ImportSessions, SessionFolder
+
+# The wizard saves its steps without waiting for each other: a manifest is read and written again under this, so that neither loses the other's.
+_SAVING = threading.Lock()
 
 
 class WizardSessions(ImportSessions):
@@ -38,22 +42,26 @@ class WizardSessions(ImportSessions):
     def save_scan(self, task_id: str | None, source_dir: str, scan: dict) -> dict:
         """See ImportSessions.save_scan."""
         task_id = rules.check_task_id(task_id) if task_id else rules.new_task_id()
-        manifest = rules.scanned(self._read(task_id), task_id, source_dir, scan, self._now())
-        self._folder.write(task_id, manifest)
+        with _SAVING:
+            manifest = rules.scanned(self._read(task_id), task_id, source_dir, scan, self._now())
+            self._folder.write(task_id, manifest)
         return manifest
 
     def save_selection(self, task_id: str, selection: dict) -> dict:
         """See ImportSessions.save_selection."""
-        manifest = rules.selected(self._read(task_id), task_id, selection, self._now())
-        self._folder.write(task_id, manifest)
+        with _SAVING:
+            manifest = rules.selected(self._read(task_id), task_id, selection, self._now())
+            self._folder.write(task_id, manifest)
         return manifest
 
     def save_details(self, task_id: str, deployment: dict) -> dict:
         """See ImportSessions.save_details."""
-        manifest = rules.ready(self._read(task_id), task_id, deployment, self._now())
-        self._folder.write(task_id, manifest)
+        with _SAVING:
+            manifest = rules.ready(self._read(task_id), task_id, deployment, self._now())
+            self._folder.write(task_id, manifest)
         return manifest
 
     def discard(self, task_id: str) -> None:
         """See ImportSessions.discard."""
-        self._folder.remove(rules.check_task_id(task_id))
+        with _SAVING:   # a save under way would write it back
+            self._folder.remove(rules.check_task_id(task_id))

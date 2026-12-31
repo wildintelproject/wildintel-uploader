@@ -3,17 +3,25 @@
 deployment kept and the packages are its ports."""
 from __future__ import annotations
 
+import logging
 import queue
 import threading
 import time
-from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Callable, Generator, Iterator
 from typing import Any
 from datetime import datetime, timezone
 from pathlib import Path
 
 from wildintel_uploader.modules.uploaders.domain import trapper as rules
-from wildintel_uploader.modules.uploaders.domain.models import Credentials, UploaderError
+from wildintel_uploader.modules.uploaders.domain.models import Credentials, UnansweredError, UploaderError
 from wildintel_uploader.modules.uploaders.domain.ports import KeptDeployment, PackagePart, Packages, TrapperSite
+
+
+logger = logging.getLogger(__name__)
+
+
+STATE_READS = 4   # deployments counted in TRAPPER at once
 
 
 def with_progress(work: Callable[[Callable[[dict], None]], None]) -> Iterator[dict]:
@@ -131,6 +139,35 @@ class TrapperUploads:
             UploaderError: The deployment has no location.
         """
         return rules.location_named(self._site.locations(credentials, research_project_pk), rules.needs_location(deployment.location_id))
+
+    def uploaded_state(self, credentials: Credentials, research_project: dict, deployments: list[tuple[str, int]]) -> list[dict]:
+        """How many images TRAPPER has of each deployment, to tell what is really there from what was noted here when it was sent.
+
+        Args:
+            credentials: ``(url, username, password)``.
+            research_project: The research project kept.
+            deployments: ``[(deployment id, how many images it has here), …]``.
+
+        Returns:
+            ``[{"deployment_id", "state", "images_in_trapper"}, …]``, in the order given. ``state`` is ``complete`` (all of them or more),
+            ``partial``, ``absent`` (none) or ``unknown`` (they couldn't be counted).
+
+        Raises:
+            UploaderError: TRAPPER has no such research project.
+        """
+        project_pk = self.research_project_pk(credentials, research_project)
+        rows = self._site.deployments(credentials, project_pk)
+
+        def state_of(deployment: tuple[str, int]) -> dict:
+            deployment_id, images = deployment
+            row = rules.deployment_named(rows, deployment_id)
+            # no rows at all is also how TRAPPER answers an account that may not see them: it can't be said they aren't there
+            held = (0 if rows else None) if row is None else self._images_held(credentials, row["pk"])
+            state = "unknown" if held is None else "absent" if not held else "complete" if held >= images else "partial"
+            return {"deployment_id": deployment_id, "state": state, "images_in_trapper": held}
+
+        with ThreadPoolExecutor(max_workers=STATE_READS) as pool:
+            return list(pool.map(state_of, deployments))
 
     def deployment(self, credentials: Credentials, research_project_pk: int, deployment) -> dict | None:
         """A deployment, as TRAPPER has it.
@@ -531,6 +568,10 @@ class TrapperUploads:
             return
 
         assert credentials is not None
+        made = False   # whether the revision is known to be in TRAPPER
+        tasks: list[str | None] = []   # the task TRAPPER started for each package
+        deployment_pk = (record or self.deployment(credentials, project_pk, deployment) or {}).get("pk")
+        before = self._images_held(credentials, deployment_pk)   # what TRAPPER had of it already, to know what this upload adds
         for number, package in enumerate(packages, start=1):
             yield _step("upload", "running", f"Uploading package {number} of {len(packages)}…")
             def upload(report: Callable[[dict], None], p: Any = package) -> None:
@@ -539,10 +580,13 @@ class TrapperUploads:
             yield from with_progress(upload)
             yield _step("upload", "done", f"Package {number} of {len(packages)} uploaded.")
             yield _step("process", "running", "Asking TRAPPER to process the package…")
-            try:
-                self._site.process(credentials, package.yaml.name, package.zip.name, remove_zip)
-            except Exception as exc:
-                raise UploaderError(f"TRAPPER refused to process the package: {rules.trapper_message(exc)}") from exc
+            if made:
+                tasks.append(self._process(credentials, package, remove_zip))
+            else:
+                task_id = yield from self._make_revision(credentials, project_pk, trapper_collection, collection_dir, package, remove_zip,
+                                               wait_seconds, poll_seconds)
+                tasks.append(task_id)
+                made = True
             yield _step("process", "done", "TRAPPER is processing the package.")
 
         yield _step("wait", "running", f"Waiting for the revision {trapper_collection} to appear in TRAPPER…")
@@ -550,6 +594,11 @@ class TrapperUploads:
         if found_collection is None:
             raise UploaderError(f"The revision {trapper_collection} didn't appear in TRAPPER within {int(wait_seconds)} seconds — it may still be processing.")
         collection_url = rules.link(site, "collection", found_collection.get("pk"))
+        # the revision being there says nothing of the images of this deployment
+        unconfirmed = yield from self._confirm_processed(credentials, deployment_pk, before, tasks, packed, collection_url, wait_seconds,
+                                                         poll_seconds)
+        if unconfirmed:
+            delete_after_upload = False
         yield _step("wait", "done", f"Revision {trapper_collection} is in TRAPPER.", collection_url)
 
         kept: list[Path] = []
@@ -567,8 +616,193 @@ class TrapperUploads:
         })
         yield {"type": "done", "mode": mode, "collection": collection, "deployment_id": deployment_id, "location_created": location_created,
                "deployment_created": deployment_created, "parts": len(packages), "images": packed, "bytes": package_bytes,
-               "files_deleted": delete_after_upload,
+               "files_deleted": delete_after_upload, **({"warning": unconfirmed} if unconfirmed else {}),
                **({"output_dir": str(output_dir), "files": [f.name for f in kept], "file_sizes": self._packages.file_sizes(kept)} if kept else {})}
+
+    def _process(self, credentials: Credentials, package: Any, remove_zip: bool) -> str | None:
+        """Asks TRAPPER to process a package.
+
+        Args:
+            credentials: ``(url, username, password)``.
+            package: The package, uploaded already.
+            remove_zip: Whether TRAPPER removes the zip once it is processed.
+
+        Returns:
+            The id of the task; None when TRAPPER gives none.
+
+        Raises:
+            UnansweredError: TRAPPER didn't answer.
+            UploaderError: TRAPPER refused it.
+        """
+        try:
+            return self._site.process(credentials, package.yaml.name, package.zip.name, remove_zip)
+        except UploaderError:
+            raise
+        except Exception as exc:
+            raise UploaderError(f"TRAPPER refused to process the package: {rules.trapper_message(exc)}") from exc
+
+    def _make_revision(self, credentials: Credentials, project_pk: int, name: str, collection_dir: Path, package: Any, remove_zip: bool,
+                       wait_seconds: float, poll_seconds: float) -> Generator[dict, None, str | None]:
+        """Asks TRAPPER to process a package of a revision it may not have yet, and waits for the revision: TRAPPER makes it when it processes a
+        package, and packages processed at once each make one of the same name. So one upload at a time does this, and a package already sent to
+        make it is waited for, not followed by another.
+
+        Args:
+            credentials: ``(url, username, password)``.
+            project_pk: The research project.
+            name: The revision, as TRAPPER names it.
+            collection_dir: The folder of the collection.
+            package: The package, uploaded already.
+            remove_zip: Whether TRAPPER removes the zip once it is processed.
+            wait_seconds: How long the revision is waited for.
+            poll_seconds: How often it is looked for.
+
+        Returns:
+            The events of the wait; and, as the value of the generator, the task of the package.
+
+        Raises:
+            UploaderError: TRAPPER refused the package, its task failed, or the revision didn't appear.
+        """
+        url = credentials[0].rstrip("/")
+        deadline = self._monotonic() + wait_seconds
+        while (release := self._kept.try_turn(url, name)) is None:
+            if self._monotonic() >= deadline:
+                raise UploaderError(f"Another upload is still creating the revision {name} in TRAPPER — try again when it ends.")
+            yield _step("process", "running", f"Another upload is creating the revision {name}: waiting for it…")
+            self._sleep(poll_seconds)
+        try:
+            sent = self._kept.sent_to_make(collection_dir, url) or {}
+            ours = sent.get("collection") == name
+            if self._site.collection(credentials, project_pk, name) is not None:
+                task_id = self._process(credentials, package, remove_zip)
+                if ours:
+                    self._kept.note_sent_to_make(collection_dir, url, None)
+                return task_id
+            if ours:
+                yield _step("process", "running", f"A package was already sent to create the revision {name}: waiting for it…")
+                task_id = sent.get("task_id")
+                failed = task_id is not None and self._site.task_failed(credentials, task_id) is not None
+                if not failed:
+                    self._wait_to_be_made(credentials, project_pk, name, collection_dir, task_id, wait_seconds, poll_seconds)
+                    return self._process(credentials, package, remove_zip)
+            record = {"collection": name, "task_id": None}
+            self._kept.note_sent_to_make(collection_dir, url, record)   # before asking: an answer that never comes doesn't lose it
+            try:
+                task_id = self._process(credentials, package, remove_zip)
+            except UnansweredError:
+                raise
+            except UploaderError:
+                self._kept.note_sent_to_make(collection_dir, url, None)
+                raise
+            self._kept.note_sent_to_make(collection_dir, url, {**record, "task_id": task_id})
+            yield _step("process", "running", f"Waiting for the revision {name} to appear in TRAPPER…")
+            self._wait_to_be_made(credentials, project_pk, name, collection_dir, task_id, wait_seconds, poll_seconds)
+            return task_id
+        finally:
+            release()
+
+    def _wait_to_be_made(self, credentials: Credentials, project_pk: int, name: str, collection_dir: Path, task_id: str | None,
+                         wait_seconds: float, poll_seconds: float) -> None:
+        """Waits for the revision a package was sent to make, and forgets that package once it is there, or once its task failed.
+
+        Args:
+            credentials: ``(url, username, password)``.
+            project_pk: The research project.
+            name: The revision, as TRAPPER names it.
+            collection_dir: The folder of the collection.
+            task_id: The task of the package; None when there is none.
+            wait_seconds: How long it is waited for.
+            poll_seconds: How often it is looked for.
+
+        Raises:
+            UploaderError: The task failed, or the revision didn't appear.
+        """
+        deadline = self._monotonic() + wait_seconds
+        while self._site.collection(credentials, project_pk, name) is None:
+            reason = self._site.task_failed(credentials, task_id) if task_id else None
+            if reason is not None:
+                self._kept.note_sent_to_make(collection_dir, credentials[0].rstrip("/"), None)
+                raise UploaderError(f"TRAPPER could not process the package: {reason}")
+            if self._monotonic() >= deadline:
+                raise UploaderError(f"The revision {name} didn't appear in TRAPPER within {int(wait_seconds)} seconds, so nothing else was sent — "
+                                    "it may still be processing. If TRAPPER shows that the processing failed, delete "
+                                    f"{self._kept.sent_file(collection_dir, credentials[0].rstrip("/"))} and upload again.")
+            self._sleep(poll_seconds)
+        self._kept.note_sent_to_make(collection_dir, credentials[0].rstrip("/"), None)
+
+    def _images_held(self, credentials: Credentials, deployment_pk: int | None) -> int | None:
+        """How many images TRAPPER has of a deployment.
+
+        Args:
+            credentials: ``(url, username, password)``.
+            deployment_pk: The deployment in TRAPPER; None when it isn't known.
+
+        Returns:
+            Their number; None when it can't be read now.
+        """
+        if deployment_pk is None:
+            return None
+        try:
+            return self._site.images_held(credentials, deployment_pk)
+        except Exception:  # noqa: BLE001 — a read that fails doesn't undo what was sent: it is asked again
+            logger.warning("The images TRAPPER has of the deployment %s can't be read", deployment_pk, exc_info=True)
+            return None
+
+    def _confirm_processed(self, credentials: Credentials, deployment_pk: int | None, before: int | None, tasks: list[str | None], images: int,
+                           url: str | None, wait_seconds: float, poll_seconds: float) -> Generator[dict, None, str | None]:
+        """Waits until TRAPPER has processed every package of a deployment: its tasks ended well, where they can be asked, or it has as many
+        more images of the deployment as were sent. It is waited for as long as the number keeps growing.
+
+        Args:
+            credentials: ``(url, username, password)``.
+            deployment_pk: The deployment in TRAPPER; None when it isn't known.
+            before: The images it had before the packages were sent; None when it couldn't be read.
+            tasks: The task of each package; None for one TRAPPER gave none.
+            images: How many images were sent.
+            url: Where the revision is seen.
+            wait_seconds: How long it is waited for with no image more.
+            poll_seconds: How often it is looked for, the images a few times less often.
+
+        Returns:
+            The events of the wait; and, as the value of the generator, None once it is confirmed, or why it can't be — the packages are then
+            to be kept.
+
+        Raises:
+            UploaderError: A task failed, or TRAPPER ended with fewer images of the deployment than were sent.
+        """
+        deadline, held, last = self._monotonic() + wait_seconds, -1, -1   # the most images read, and the latest number read
+        while True:
+            states = [self._site.task_succeeded(credentials, task_id) if task_id else None for task_id in tasks]
+            if states and all(states):
+                return None
+            for task_id in tasks:   # before the images are counted: what a failed package didn't bring may be made up by what was there
+                reason = self._site.task_failed(credentials, task_id) if task_id else None
+                if reason is not None:
+                    raise UploaderError(f"TRAPPER could not process a package: {reason}. The deployment is not marked as uploaded.")
+            found = self._images_held(credentials, deployment_pk)
+            if found is not None:
+                last = found
+                if before is not None and found >= before + images:
+                    return None
+            followed = bool(states) and None not in states   # every package has a task that can be asked: they say when it ends
+            unknown = "TRAPPER can't be asked whether it has processed the images: check the deployment there. The packages are kept."
+            if (deployment_pk is None or before is None) and not followed and not 0 <= last < images:   # fewer than sent are waited for
+                return unknown
+            if found is not None and found > held:
+                held, deadline = found, self._monotonic() + wait_seconds
+            elif self._monotonic() >= deadline:
+                if last < 0:   # no count was read since they were sent
+                    return unknown
+                if last < images:   # not even as many as were sent, whatever it had before
+                    raise UploaderError(f"TRAPPER has {last} of the {images} images of the deployment and no more arrive: the deployment is "
+                                        "not marked as uploaded, and the packages are kept. Look in TRAPPER whether a package failed.")
+                if before is None:
+                    return unknown
+                return (f"The deployment had {before} images in TRAPPER already, so it can't be told whether these {images} were processed: "
+                        "check the deployment there. The packages are kept.")
+            more = f": {max(held - before, 0)} of {images}" if before is not None and held >= 0 else ""   # not those it had
+            yield _step("wait", "running", f"TRAPPER is processing the images{more}…", url)
+            self._sleep(poll_seconds * 6)
 
     def _wait_for_collection(self, credentials: Credentials, research_project_pk: int, name: str, timeout: float, poll: float) -> dict | None:
         """A collection, once TRAPPER has it — it processes a package in the background.

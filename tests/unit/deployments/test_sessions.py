@@ -1,4 +1,7 @@
+import pytest
 from fastapi.testclient import TestClient
+
+from wildintel_uploader.modules.deployments.domain import sessions as rules
 
 SCAN = {"file_count": 12, "image_count": 12, "warnings": []}
 
@@ -16,7 +19,6 @@ EXISTING_SELECTION = {
 LOCAL_SELECTION = {"destination": "local", "mode": "new", "collection_dir": "/home/me/Collections/R0001"}
 
 DEPLOYMENT = {"deployment_id": "DONA-DONA_01", "location_id": "DONA_01", "start_date": "2024-09-04T13:10:00+02:00", "end_date": "2024-11-04T14:28:00+02:00", "latitude": 37.0, "longitude": -6.5}
-
 
 def _client() -> TestClient:
     from wildintel_uploader.web.main import app
@@ -49,7 +51,7 @@ def test_scanning_again_updates_the_same_session():
     assert second["scan"]["image_count"] == 20
 
 
-def test_saving_the_selection_moves_the_session_on_and_a_new_scan_keeps_it():
+def test_saving_the_selection_moves_the_session_on_and_a_new_scan_keeps_it_there():
     client = _client()
     saved = client.post("/api/sessions/scan", json={"source_dir": "/home/me/DONA_01", "scan": SCAN}).json()
     selected = client.post("/api/sessions/selection", json={"task_id": saved["task_id"], "selection": SELECTION}).json()
@@ -61,7 +63,28 @@ def test_saving_the_selection_moves_the_session_on_and_a_new_scan_keeps_it():
     rescanned = client.post("/api/sessions/scan", json={
         "task_id": saved["task_id"], "source_dir": "/home/me/DONA_01", "scan": SCAN,
     }).json()
-    assert rescanned["phase"] == "scanned" and rescanned["selection"]["location"]["location_id"] == "DONA_01"
+    assert rescanned["phase"] == "selected" and rescanned["selection"]["location"]["location_id"] == "DONA_01"
+
+
+def test_the_origin_of_the_selection_is_kept():
+    client = _client()
+    saved = client.post("/api/sessions/scan", json={"source_dir": "/home/me/DONA_01", "scan": SCAN}).json()
+    origin = {"research_project_id": "DONA", "location_id": "DONA_01", "visit": "DONA_01|2026-06-10|09:00:00", "revision": "3"}
+    selected = client.post("/api/sessions/selection", json={
+        "task_id": saved["task_id"], "selection": {"destination": "local", "mode": "new", "origin": origin},
+    }).json()
+
+    assert selected["selection"]["origin"] == origin
+
+
+@pytest.mark.parametrize("project, kept", [("DONA", True), ("OTHER", False)])
+def test_the_deployment_of_another_research_project_is_dropped(project, kept):
+    origin = {"research_project_id": "DONA", "location_id": "DONA_01"}
+    session = {"selection": {"origin": origin}, "deployment": {"location_id": "DONA_01"}}
+
+    changed = rules.selected(session, "t", {"origin": {**origin, "research_project_id": project}}, "now")
+
+    assert ("deployment" in changed, changed["phase"]) == (kept, "ready" if kept else "selected")
 
 
 def test_saving_an_existing_deployment_selection_needs_no_location():

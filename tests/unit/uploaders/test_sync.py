@@ -110,7 +110,7 @@ def test_the_endpoint_syncs_the_collections_folder(tmp_path: Path):
          patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.TrapperSdk.resources", return_value=RESOURCES), \
          patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.TrapperSdk.locations", return_value=LOCATIONS), \
          patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.TrapperSdk.deployments", return_value=DEPLOYMENTS), \
-         patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.TrapperSdk.collection_names", return_value=["R0003"]):
+         patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.TrapperSdk.collection_names", return_value=["DONA-r0003"]):
         response = TestClient(app).post("/api/sync/collections", json=payload)
 
     events = [json.loads(line) for line in response.text.splitlines()]
@@ -123,7 +123,14 @@ def test_collection_names_keeps_those_starting_with_r_of_the_classification_proj
     client = MagicMock()
     client.classification_projects.where_project_collections.return_value = [SimpleNamespace(name=n) for n in ("R0002", "Pilot", "r0001", "R0002")]
     with patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.client", return_value=client):
-        assert built.trapper_sync().collection_names(CREDS, 10) == ["r0001", "R0002"]
+        assert built.trapper_sync().collection_names(CREDS, 10) == ["R0001", "R0002"]
+
+
+def test_the_revisions_uploaded_with_the_acronym_before_their_name_are_found_without_it():
+    client = MagicMock()
+    client.classification_projects.where_project_collections.return_value = [SimpleNamespace(name=n) for n in ("DONA-R0003", "r0003", "OTHER-R0009", "r0001")]
+    with patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.client", return_value=client):
+        assert built.trapper_sync().collection_names(CREDS, 10, "DONA") == ["R0001", "R0003"]
 
 
 def test_only_the_chosen_collections_are_synced(tmp_path: Path):
@@ -153,7 +160,8 @@ def test_the_endpoint_lists_the_collections_and_their_deployments():
     from wildintel_uploader.web.main import app
     payload = {**dict(zip(("url", "username", "password"), CREDS)), "research_project_pk": 2, "classification_project_pk": 10}
     with patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.TrapperSdk.deployments", return_value=DEPLOYMENTS), \
-         patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.TrapperSdk.collection_names", return_value=["R0003"]):
+         patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.TrapperSdk.collection_names", return_value=["DONA-R0003"]), \
+         patch("wildintel_uploader.modules.uploaders.infrastructure.trapper_site.TrapperSdk.research_projects", return_value=[{"pk": 2, "acronym": "DONA"}]):
         response = TestClient(app).post("/api/sync/collection-names", json=payload)
 
     assert response.json()["results"][0]["name"] == "R0003"

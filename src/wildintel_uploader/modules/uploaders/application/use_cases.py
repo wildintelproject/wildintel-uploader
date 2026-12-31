@@ -155,6 +155,19 @@ class UploadersUseCases(UploadersService):
         credentials = self._trapper.credentials(account)
         return self._sending.check_selection(credentials, self._record(project), collection, describe=self._trapper.describe)
 
+    def uploaded_state(self, account: Account, project: str, collection: str) -> list[dict]:
+        """See UploadersUpload.uploaded_state."""
+        credentials = self._trapper.credentials(account)
+        record = self._record(project)
+        kept = next((c for c in self._kept.collections(project) if c["name"] == collection), None)
+        if kept is None:
+            raise NotThere(f"The collection '{collection}' isn't in the collections folder.")
+        deployments = [(d["deployment_id"], d["images"]) for d in kept["deployments"] if d["preprocessed"] and d["images"] > 0]
+        try:
+            return self._sending.uploaded_state(credentials, record, deployments)
+        except Exception as exc:  # noqa: BLE001 — said as the module says its errors
+            raise self._trapper.failure(exc) from exc
+
     def check_access(self, account: Account, project: str, collection: str | None, deployment_ids: list[str],
                      classification_project_pk: int | None) -> list[dict]:
         """See UploadersUpload.check_access."""

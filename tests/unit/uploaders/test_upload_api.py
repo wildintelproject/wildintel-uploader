@@ -322,6 +322,19 @@ def test_checking_the_selection_says_what_the_account_sees_of_the_project_and_th
     assert no_collection.status_code == 200 and [(c["check"], c["ok"]) for c in no_collection.json()["checks"]] == [("research_project", True)]
 
 
+def test_the_state_in_trapper_of_the_deployments_of_a_collection(tmp_path: Path):
+    _kept(tmp_path)
+    payload = {k: v for k, v in PAYLOAD.items() if k != "deployment_id"}
+
+    with _in(tmp_path / "collections"), patch.object(trapper_site, "_client", return_value=FakeTrapper()):
+        response = _client().post("/api/upload/trapper-state", json=payload)
+        missing = _client().post("/api/upload/trapper-state", json={**payload, "collection": "R0099"})
+
+    assert response.status_code == 200
+    assert {r["state"] for r in response.json()["results"]} == {"unknown"}   # no deployments, or none it may see
+    assert missing.status_code == 404
+
+
 def test_the_report_of_an_upload_is_kept_with_the_others_and_downloads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(config, "reports_dir", lambda settings=None: tmp_path)
     items = [

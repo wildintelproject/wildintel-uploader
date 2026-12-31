@@ -4173,6 +4173,44 @@
         "title": "DeploymentFields",
         "type": "object"
       },
+      "DeploymentInTrapper": {
+        "additionalProperties": false,
+        "description": "What TRAPPER has of a deployment.\n\nAttributes:\n    deployment_id: Its id.\n    state: ``complete``, ``partial``, ``absent`` or ``unknown``.\n    images_in_trapper: How many images of it TRAPPER has; None when they couldn't be counted.",
+        "properties": {
+          "deployment_id": {
+            "title": "Deployment Id",
+            "type": "string"
+          },
+          "images_in_trapper": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Images In Trapper"
+          },
+          "state": {
+            "enum": [
+              "complete",
+              "partial",
+              "absent",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deployment_id",
+          "state",
+          "images_in_trapper"
+        ],
+        "title": "DeploymentInTrapper",
+        "type": "object"
+      },
       "DeploymentInfo": {
         "additionalProperties": false,
         "description": "A deployment that can go in a backup, with the files it has.\n\nAttributes:\n    id: Its id.\n    files: How many files its folder holds.\n    bytes: Their size.\n    images: How many of them are images.\n    image_bytes: The size of the images.",
@@ -4753,7 +4791,7 @@
         "type": "object"
       },
       "DeploymentSelection": {
-        "description": "How the deployment of a run of the wizard is identified — kept in its session, so that the resume screen can show it without connecting to\nTRAPPER again. Two choices, each on its own:\n\n- ``destination``: ``\"trapper\"``, registered in (or found in) a TRAPPER instance; ``\"local\"``, organized into a local collection folder\n  instead, with no TRAPPER account involved at all.\n- ``mode``: ``\"existing\"``, the deployment is there already (in TRAPPER, or in the local collection chosen) and was found, not filled in —\n  its own fields, its location too, come from there (see SaveDetailsRequest), so the classification project and the location are not asked\n  here; ``\"new\"``, it is made for the first time, so they are.\n\nAttributes:\n    destination: ``\"trapper\"`` or ``\"local\"``.\n    mode: ``\"new\"`` or ``\"existing\"``.\n    research_project: For ``\"trapper\"`` only.\n    classification_project: For ``\"trapper\"`` only.\n    location: For ``\"trapper\"`` only.\n    collection_dir: For ``\"local\"`` only: the folder of the collection.\n    collection_name: For ``\"local\"`` only: the name of the collection.\n\nExample::\n\n    {\"destination\": \"local\", \"mode\": \"new\", \"collection_dir\": \"/data/DONA/R0003\", \"collection_name\": null}",
+        "description": "How the deployment of a run of the wizard is identified — kept in its session, so that the resume screen can show it without connecting to\nTRAPPER again. Two choices, each on its own:\n\n- ``destination``: ``\"trapper\"``, registered in (or found in) a TRAPPER instance; ``\"local\"``, organized into a local collection folder\n  instead, with no TRAPPER account involved at all.\n- ``mode``: ``\"existing\"``, the deployment is there already (in TRAPPER, or in the local collection chosen) and was found, not filled in —\n  its own fields, its location too, come from there (see SaveDetailsRequest), so the classification project and the location are not asked\n  here; ``\"new\"``, it is made for the first time, so they are.\n\nAttributes:\n    destination: ``\"trapper\"`` or ``\"local\"``.\n    mode: ``\"new\"`` or ``\"existing\"``.\n    research_project: For ``\"trapper\"`` only.\n    classification_project: For ``\"trapper\"`` only.\n    location: For ``\"trapper\"`` only.\n    collection_dir: For ``\"local\"`` only: the folder of the collection.\n    collection_name: For ``\"local\"`` only: the name of the collection.\n    origin: The research project, the location and the visit chosen.\n\nExample::\n\n    {\"destination\": \"local\", \"mode\": \"new\", \"collection_dir\": \"/data/DONA/R0003\", \"collection_name\": null}",
         "properties": {
           "classification_project": {
             "anyOf": [
@@ -4812,6 +4850,16 @@
             ],
             "title": "Mode",
             "type": "string"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "research_project": {
             "anyOf": [
@@ -13814,6 +13862,47 @@
         "title": "SequenceIssue",
         "type": "object"
       },
+      "SessionOrigin": {
+        "description": "The origin chosen in the wizard: what it takes to choose it again when the session is resumed.\n\nAttributes:\n    research_project_id: The research project, of the app.\n    location_id: The location.\n    visit: The key of the closed visit the deployment is of, when it is of one.\n    revision: The revision number chosen, which may have been corrected by hand.\n\nExample::\n\n    {\"research_project_id\": \"DONA\", \"location_id\": \"DONA_01\", \"visit\": \"DONA_01|2026-06-10|09:00:00\"}",
+        "properties": {
+          "location_id": {
+            "title": "Location Id",
+            "type": "string"
+          },
+          "research_project_id": {
+            "title": "Research Project Id",
+            "type": "string"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "visit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visit"
+          }
+        },
+        "required": [
+          "research_project_id",
+          "location_id"
+        ],
+        "title": "SessionOrigin",
+        "type": "object"
+      },
       "SetDataDirAnswer": {
         "additionalProperties": false,
         "description": "What ``PUT /api/settings/data-dir`` answers.\n\nAttributes:\n    dir: The data folder now.",
@@ -15276,6 +15365,78 @@
           }
         },
         "title": "TrapperSettings",
+        "type": "object"
+      },
+      "TrapperStateAnswer": {
+        "additionalProperties": false,
+        "description": "What POST /api/upload/trapper-state answers.\n\nAttributes:\n    results: One per preprocessed deployment of the collection.",
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/DeploymentInTrapper"
+            },
+            "title": "Results",
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "title": "TrapperStateAnswer",
+        "type": "object"
+      },
+      "TrapperStateRequest": {
+        "description": "What TRAPPER has of the deployments of a collection kept locally.\n\nAttributes:\n    url: The address of TRAPPER; none for the one of the settings.\n    username: Its user; none for the one of the settings.\n    password: Its password; none for the one of the settings.\n    research_project_id: The research project here.\n    collection: The collection.",
+        "properties": {
+          "collection": {
+            "pattern": "^R[0-9]{4}(_.+)?$",
+            "title": "Collection",
+            "type": "string"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          },
+          "research_project_id": {
+            "minLength": 1,
+            "title": "Research Project Id",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "research_project_id",
+          "collection"
+        ],
+        "title": "TrapperStateRequest",
         "type": "object"
       },
       "UpdateLocationAnswer": {
@@ -27530,6 +27691,68 @@
           }
         },
         "summary": "Save Upload Report",
+        "tags": [
+          "uploaders"
+        ]
+      }
+    },
+    "/api/upload/trapper-state": {
+      "post": {
+        "description": "How many images TRAPPER has of each deployment of a collection — {\"results\": [...]}, changing nothing.",
+        "operationId": "trapper_state_api_upload_trapper_state_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrapperStateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrapperStateAnswer"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457): the request is not valid, or a record can't be."
+          },
+          "4XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457): the request was refused."
+          },
+          "5XX": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "A problem (RFC 9457): the app failed."
+          }
+        },
+        "summary": "Trapper State",
         "tags": [
           "uploaders"
         ]

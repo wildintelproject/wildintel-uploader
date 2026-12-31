@@ -469,6 +469,8 @@ export interface CollectionPath extends CollectionCheck {
  * own fields (including its location) come from wherever it was found (see
  * SessionSummary.deployment), so they aren't collected here. */
 export interface DeploymentSelection {
+  /** The research project, the location and the visit chosen in the wizard, to choose them again when it is resumed. */
+  origin?: components['schemas']['DeploymentSelection']['origin']
   destination: Destination
   mode: DeploymentMode
   research_project?: SelectedResearchProject | null
@@ -1059,6 +1061,9 @@ export interface UploadDeploymentInfo {
   uploaded_at: string | null
 }
 
+/** What TRAPPER has of a deployment: all its images, part of them, none, or it couldn't be counted. */
+export type DeploymentInTrapper = components['schemas']['DeploymentInTrapper']
+
 export interface UploadCollection {
   name: string
   path: string
@@ -1095,6 +1100,8 @@ export type UploadEvent =
     location_created?: boolean; deployment_created?: boolean; bytes?: number
     /** upload: whether the package files were deleted once up; when they were kept, output_dir, files and file_sizes say where and which. */
     files_deleted?: boolean
+    /** Why it couldn't be told that TRAPPER processed the images. */
+    warning?: string
     /** dry run */
     would_create_location?: boolean; would_create_deployment?: boolean
     /** generate */

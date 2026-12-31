@@ -9,6 +9,28 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Releases
 
+### [0.4.0](https://github.com/wildintelproject/wildintel-uploader/releases/tag/v0.4.0) - 2026-12-31
+
+### Security
+- **The settings files are readable only by their owner** (#409): a new extra config is created so, and those open to others are closed when the settings are read (Linux and macOS).
+
+### Added
+- **A Windows installer** (#368), besides the portable executable: it installs for the user without administrator rights, with a Start menu entry and an uninstaller.
+- **The import of a whole revision can be taken up after the page is reloaded** (#413): the folder, the visits and what was typed are offered again; the checks are run again, and what was saved is left out.
+
+### Changed
+- **A deployment counts as uploaded once TRAPPER has processed its images** (#411), not as soon as its revision is there; one it takes only part of is said, and its packages are kept.
+
+### Fixed
+- **A resumed import keeps where the images were taken and what was typed** (#137): the research project, location, visit and revision are chosen again and it goes on to the images, whose checks are run again; scanning again no longer moves the session back.
+- **A damaged `time_corrections.json` is no longer written over** (#424): it is kept as `time_corrections.damaged-<date>.json`, the history of the fixes is not lost, and the file is never left half written. An image that can't be opened when a package is made is logged.
+- **A location just made is no longer missed**: TRAPPER keeps the number of locations of a research project for an hour and lists no more than that, so an upload could try to make one again and fail importing the deployment.
+- **The images TRAPPER has of a deployment are asked afresh** (#411): TRAPPER keeps each number for an hour, so an upload could end saying images were missing when they had all arrived, and the upload page and the images of a deployment the sync reads could be old ones.
+- **Upload says what TRAPPER really has of each deployment** (#411), not only what was noted when it was sent: all of its images, part of them (*Incomplete in TRAPPER: 2924 of 236559*) or none.
+- **Preparing a very large deployment** (#414): the work goes on when the browser loses the connection, trying again follows it instead of colliding with it, and the page no longer keeps an event for every image.
+- **Sync local collection finds the revisions the app uploaded** (#412): the research project's acronym before their name in TRAPPER (`INOS_24-R0001`) is taken off.
+- **An upload in several packages no longer makes duplicate revisions in TRAPPER** (#410): the next package is sent once the revision of the first one is there, also when an upload is tried again or two run at once on the same computer.
+
 ### [0.3.0](https://github.com/wildintelproject/wildintel-uploader/releases/tag/v0.3.0) - 2026-12-23
 
 ### Added

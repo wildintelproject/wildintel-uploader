@@ -2,6 +2,8 @@
 collections kept, where an upload that failed is written down, and the reports."""
 from __future__ import annotations
 
+import hashlib
+
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -157,6 +159,23 @@ class UploadersUpload(ABC):
     """Uploading the deployments kept: the collections to choose from, what TRAPPER says of the choice, the upload and its report."""
 
     @abstractmethod
+    def uploaded_state(self, account: Account, project: str, collection: str) -> list[dict]:
+        """How many images TRAPPER has of each deployment of a collection kept here, changing nothing.
+
+        Args:
+            account: The account of TRAPPER; what it lacks is taken from the settings.
+            project: The research project.
+            collection: The collection.
+
+        Returns:
+            ``[{"deployment_id", "state", "images_in_trapper"}, …]`` of its preprocessed deployments; see TrapperUploads.uploaded_state.
+
+        Raises:
+            UploaderError: What TRAPPER refuses.
+            NotThere: The collection isn't kept here.
+        """
+
+    @abstractmethod
     def collections(self, project: str) -> list[dict]:
         """The collections of a research project kept here, with their deployments, to choose what to upload.
 
@@ -228,7 +247,7 @@ class UploadersUpload(ABC):
             ``classification``, ``uploader``, ``location``, ``deployment``, ``check``, ``package``, ``csv``, ``upload``, ``process`` and ``wait``;
             ``{"type": "upload_progress", "file", "bytes", "total"}`` while a file goes up; ``{"type": "pack_progress", "index", "total"}`` while the
             images are packed; and, last, ``{"type": "done", "mode", "collection", "deployment_id", "location_created", "deployment_created", "parts",
-            "images", "bytes", "files_deleted", "output_dir"?, "files"?, "file_sizes"?}``.
+            "images", "bytes", "files_deleted", "warning"?, "output_dir"?, "files"?, "file_sizes"?}``.
 
         Raises:
             NotThere: The research project, the collection or the deployment isn't here.
@@ -717,7 +736,7 @@ class TrapperSite(ABC):
         """
 
     @abstractmethod
-    def process(self, credentials: Credentials, yaml_name: str, zip_name: str, remove_zip: bool) -> None:
+    def process(self, credentials: Credentials, yaml_name: str, zip_name: str, remove_zip: bool) -> str | None:
         """Asks TRAPPER to process a package uploaded into a collection.
 
         Args:
@@ -725,6 +744,48 @@ class TrapperSite(ABC):
             yaml_name: The yaml of the package.
             zip_name: Its zip.
             remove_zip: Whether TRAPPER removes the zip once it is processed.
+
+        Returns:
+            The id of the task TRAPPER started; None when it gives none.
+
+        Raises:
+            UnansweredError: TRAPPER didn't answer: it may be processing the package all the same.
+        """
+
+    @abstractmethod
+    def task_failed(self, credentials: Credentials, task_id: str) -> str | None:
+        """Why a task of TRAPPER failed, where it can be asked (the new API only).
+
+        Args:
+            credentials: ``(url, username, password)``, all of them.
+            task_id: The task.
+
+        Returns:
+            The reason; None when it didn't fail or it can't be known.
+        """
+
+    @abstractmethod
+    def task_succeeded(self, credentials: Credentials, task_id: str) -> bool | None:
+        """Whether a task of TRAPPER ended well, where it can be asked (the new API only).
+
+        Args:
+            credentials: ``(url, username, password)``, all of them.
+            task_id: The task.
+
+        Returns:
+            True when it did; False when it hasn't; None when it can't be asked.
+        """
+
+    @abstractmethod
+    def images_held(self, credentials: Credentials, deployment_pk: int) -> int:
+        """How many images TRAPPER has of a deployment.
+
+        Args:
+            credentials: ``(url, username, password)``, all of them.
+            deployment_pk: The deployment.
+
+        Returns:
+            Their number.
         """
 
     @abstractmethod
@@ -848,6 +909,55 @@ class KeptDeployment(ABC):
         Returns:
             Their sizes, in bytes, in that order.
         """
+
+    @abstractmethod
+    def try_turn(self, url: str, name: str) -> Callable[[], None] | None:
+        """The turn to make a revision in TRAPPER: one upload of this computer has it at a time.
+
+        Args:
+            url: The address of TRAPPER.
+            name: The revision, as TRAPPER names it.
+
+        Returns:
+            What gives the turn back; None while another upload has it.
+
+        Raises:
+            UploaderError: The turn can't be asked for.
+        """
+
+    @abstractmethod
+    def sent_to_make(self, collection_dir: Path, url: str) -> dict | None:
+        """The package sent to a TRAPPER to make the revision of a collection, while the revision isn't known to be there.
+
+        Args:
+            collection_dir: The folder of the collection.
+            url: The address of TRAPPER.
+
+        Returns:
+            ``{"collection", "task_id"}``; None when there is none.
+        """
+
+    @abstractmethod
+    def note_sent_to_make(self, collection_dir: Path, url: str, record: dict | None) -> None:
+        """Writes down the package sent to a TRAPPER to make a revision, or takes it away; those sent to others are kept.
+
+        Args:
+            collection_dir: The folder of the collection.
+            url: The address of TRAPPER.
+            record: As sent_to_make gives it; None to take it away.
+        """
+
+    def sent_file(self, collection_dir: Path, url: str) -> Path:
+        """Where what sent_to_make gives is written: a file for each TRAPPER.
+
+        Args:
+            collection_dir: The folder of the collection.
+            url: The address of TRAPPER.
+
+        Returns:
+            The file.
+        """
+        return collection_dir / f"trapper_processing_{hashlib.sha256(url.encode()).hexdigest()[:8]}.json"
 
     @abstractmethod
     def mark_uploaded(self, deployment_dir: Path, record: dict) -> None:

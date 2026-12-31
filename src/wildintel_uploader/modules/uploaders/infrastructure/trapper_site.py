@@ -8,14 +8,18 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import itertools
+import random
 import tempfile
 from collections.abc import Callable, Iterable, Iterator
+from datetime import date, timedelta
 from pathlib import Path
-from typing import TypeVar, cast
+from typing import Any, TypeVar, cast
 
 import logging
 
 import httpx
+from trapper_client import err
 from trapper_client import TrapperClient
 from trapper_client.api_client_base import ssl_verify
 from trapper_client.err import BadRequestError
@@ -26,14 +30,33 @@ from trapper_client.schemas.research_projects import ResearchProject
 from trapper_client.schemas.resources import Resource
 
 from wildintel_uploader.modules.uploaders.domain import trapper as rules
-from wildintel_uploader.modules.uploaders.domain.models import Credentials, UploaderError
+from wildintel_uploader.modules.uploaders.domain.models import Credentials, UnansweredError, UploaderError
 from wildintel_uploader.modules.uploaders.domain.ports import Deployment, TrapperSite
 
 logger = logging.getLogger(__name__)
 
 LIST_PAGE_SIZE = 200
+_PKS_AT_ONCE = 500   # the primary keys named in one query: more would make too long an address
 
 Row = TypeVar("Row")
+
+_DAYS = 290_000   # from the year 1000 to before 1800: no camera dates an image then
+_asked = itertools.count(random.randrange(_DAYS))   # a start of each process, so that two don't ask alike
+
+
+def uncached() -> dict[str, Any]:
+    """A filter of resources that leaves none out and is different every time it is asked. TRAPPER keeps the number of results of a query for an
+    hour, so a number read while packages are processed, or the pages it makes, would be read again long after it changed.
+
+    Returns:
+        ``{"rdate_from": a day long before anything could be recorded}`` — every resource has that date, unlike the day it was uploaded.
+
+    Examples:
+        >>> first, second = uncached(), uncached()
+        >>> first != second and first["rdate_from"] < "1800-01-01"
+        True
+    """
+    return {"rdate_from": (date(1000, 1, 1) + timedelta(days=next(_asked) % _DAYS)).isoformat()}
 
 
 def parsed(rows: object, kind: type[Row]) -> Iterator[Row]:
@@ -184,22 +207,29 @@ class TrapperSdk(TrapperSite):
     def locations(self, credentials: Credentials, research_project_pk: int) -> list[dict]:
         """See TrapperSite.locations: the coordinates (WGS84) and whether it ignores summer time come from TRAPPER's export, since its plain list hasn't
         them.
+
+        The export is read first, and the list is asked for the locations it names: TRAPPER keeps the number of results of a query for an hour and
+        gives no more rows than that, so the list of a research project could lack a location made since. Its export has no pages and lacks none.
         """
         trapper = client(credentials)
-        locations = trapper.locations.where(research_project=research_project_pk, page_size=LIST_PAGE_SIZE)
         coordinates: dict[int, tuple[float | None, float | None]] = {}
         ignore_dst: dict[int, bool | None] = {}
+        pks: list[int] = []
         try:
             for export in parsed(trapper.locations.export(query={"research_project": research_project_pk}), LocationExport):
                 coordinates[export.pk] = (export.latitude, export.longitude)
                 ignore_dst[export.pk] = getattr(export, "ignore_dst", None)
+            pks = sorted(coordinates)   # only of an export read to its end: part of one would cut the list
         except Exception as exc:  # noqa: BLE001 — the locations are still usable, just without coordinates
             logger.warning("Could not read the locations' coordinates from Trapper: %s", exc)
+        asked: list[dict[str, Any]] = [{"pk": ",".join(map(str, pks[i:i + _PKS_AT_ONCE]))} for i in range(0, len(pks), _PKS_AT_ONCE)] or [{}]
+        locations = {row.pk: row for only in asked   # by pk: a server that didn't heed the filter would give each location once a query
+                     for row in parsed(trapper.locations.where(research_project=research_project_pk, page_size=LIST_PAGE_SIZE, **only), Location)}
         return rules.by_name([
             {"pk": loc.pk, "location_id": loc.location_id or f"#{loc.pk}", "name": loc.name, "timezone": loc.timezone, "ignore_dst": ignore_dst.get(loc.pk),
              "latitude": coordinates.get(loc.pk, (None, None))[0], "longitude": coordinates.get(loc.pk, (None, None))[1],
              "owner": getattr(loc, "owner", None), "can_manage": bool(loc.delete_data) if hasattr(loc, "delete_data") else None}
-            for loc in parsed(locations, Location)
+            for loc in locations.values()
         ], "location_id")
 
     def deployments(self, credentials: Credentials, research_project_pk: int) -> list[dict]:
@@ -280,10 +310,44 @@ class TrapperSdk(TrapperSite):
             raise UploaderError(refused(exc)) from exc
         Path(str(path) + ".uploadmeta.json").unlink(missing_ok=True)
 
-    def process(self, credentials: Credentials, yaml_name: str, zip_name: str, remove_zip: bool) -> None:
+    def process(self, credentials: Credentials, yaml_name: str, zip_name: str, remove_zip: bool) -> str | None:
         """See TrapperSite.process."""
-        client(credentials).collections.trigger_collection(payload={"yaml_file": yaml_name, "zip_file": zip_name, "remove_zip": remove_zip},
-                                                                          raise_on_error=True)
+        try:
+            response = client(credentials).collections.trigger_collection(
+                payload={"yaml_file": yaml_name, "zip_file": zip_name, "remove_zip": remove_zip}, raise_on_error=True)
+        except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout, httpx.ProxyError) as exc:   # it never got there
+            raise UploaderError(f"TRAPPER couldn't be reached to process the package: {exc}") from exc
+        except (httpx.TransportError, err.ServerError) as exc:
+            raise UnansweredError(f"TRAPPER didn't answer whether it is processing the package: {exc}") from exc
+        try:
+            answer = response.json()
+            return str(answer.get("task_id") or (answer.get("data") or {}).get("task_id") or "") or None
+        except (AttributeError, ValueError):   # an answer with no task in it: Trapper without Celery
+            return None
+
+    def task_failed(self, credentials: Credentials, task_id: str) -> str | None:
+        """See TrapperSite.task_failed."""
+        try:
+            task = client(credentials).tasks.find(task_id)
+            if task is None or task.status not in ("FAILURE", "REVOKED"):
+                return None
+            return str(task.error or task.status)
+        except Exception:  # noqa: BLE001 — the old API has no tasks to ask: the revision is looked for all the same
+            logger.debug("The task %s can't be asked", task_id, exc_info=True)
+            return None
+
+    def task_succeeded(self, credentials: Credentials, task_id: str) -> bool | None:
+        """See TrapperSite.task_succeeded."""
+        try:
+            task = client(credentials).tasks.find(task_id)
+            return None if task is None else task.status == "SUCCESS"
+        except Exception:  # noqa: BLE001 — the old API has no tasks to ask: the images are counted all the same
+            logger.debug("The task %s can't be asked", task_id, exc_info=True)
+            return None
+
+    def images_held(self, credentials: Credentials, deployment_pk: int) -> int:
+        """See TrapperSite.images_held."""
+        return client(credentials).resources.get(page=1, page_size=1, validate=False, deployments=deployment_pk, **uncached()).pagination.count
 
     def collection(self, credentials: Credentials, research_project_pk: int, name: str) -> dict | None:
         """See TrapperSite.collection."""
@@ -297,7 +361,7 @@ class TrapperSdk(TrapperSite):
 
     def resources(self, credentials: Credentials, deployment_pk: int) -> list[dict]:
         """See TrapperSite.resources."""
-        resources = client(credentials).resources.where(deployments=deployment_pk, page_size=LIST_PAGE_SIZE)
+        resources = client(credentials).resources.where(deployments=deployment_pk, page_size=LIST_PAGE_SIZE, **uncached())
         return [{"pk": r.pk, "name": r.name, "date_recorded": r.date_recorded, "mime": r.mime, "date_recorded_correct": r.date_recorded_correct,
                  "observation_type": list(r.observation_type), "species": list(r.species), "tags": list(r.tags)} for r in parsed(resources, Resource)]
 

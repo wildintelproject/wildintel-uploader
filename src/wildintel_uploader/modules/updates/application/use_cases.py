@@ -11,15 +11,17 @@ from wildintel_uploader.modules.updates.domain.records import UpdateCheck
 class UpdatesUseCases(UpdatesService):
     """The contract of the check for updates over where the releases are published."""
 
-    def __init__(self, source: ReleaseSource, *, app_version: Callable[[], str], system: Callable[[], str]) -> None:
+    def __init__(self, source: ReleaseSource, *, app_version: Callable[[], str], system: Callable[[], str],
+                 installed: Callable[[], bool] = lambda: False) -> None:
         """Builds the use cases.
 
         Args:
             source: Where the releases are published.
             app_version: Gives the version of the app.
             system: Gives the name of this operating system (``platform.system()``).
+            installed: Says whether the app was put there by the Windows installer.
         """
-        self._source, self._app_version, self._system = source, app_version, system
+        self._source, self._app_version, self._system, self._installed = source, app_version, system, installed
 
     def check(self) -> UpdateCheck:
         """See ``UpdatesService.check``."""
@@ -38,5 +40,5 @@ class UpdatesUseCases(UpdatesService):
         latest = release["tag_name"].removeprefix("v")
         return {
             **result, "latest": latest, "update_available": rules.parse_version(latest) > rules.parse_version(current),
-            "release_url": release.get("html_url"), "download_url": rules.download_url(release, self._system()),
+            "release_url": release.get("html_url"), "download_url": rules.download_url(release, self._system(), installed=self._installed()),
         }

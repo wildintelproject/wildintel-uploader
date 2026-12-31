@@ -3,7 +3,7 @@ import type { components } from './api.generated'
 import type {
   AppSettings, AppSettingsUpdate, ConfigInfo, UpdateCheck, PreviousDeployment, ClassificationProject, PreprocessingOptions, CollectionCheck, CollectionPath, LocalLocation, LocalResearchProject, StoredVisit, DeploymentCheck, DeploymentCheckResult, DeploymentFields,
   DeploymentSelection, ExistingDeployment, ImageCheck, ImportEvent, Location, LocalDeployment, ResearchProject,
-  AccessCheck, CardCopyEvent, GuessedDetails, ScanResult, SessionSummary, StatisticsParams, SyncCollection, SyncEvent, LogEntry, SessionScan, UploadCollection, UploadEvent, UploadMode, ValidationResult,
+  AccessCheck, CardCopyEvent, GuessedDetails, ScanResult, SessionSummary, StatisticsParams, SyncCollection, SyncEvent, LogEntry, SessionScan, DeploymentInTrapper, UploadCollection, UploadEvent, UploadMode, ValidationResult,
   ClosedVisit, NoImagesReason, StatusChange, VisitCheckInfo, VisitsCsvColumns, VisitsCsvFormat, VisitsCsvResult, ImportCsvOptions, Report, ReportSummary, RepairCollection, RepairEvent, Timeline, TimeFixTarget, RepairState, RevisionCreated, StatisticsRow, EpicollectForm, CollectionFoldersResult, FieldDeployment, BookVisit, BackupProjectInfo, BackupRead, BackupCreateRequest, BackupRestoreRequest, BackupEvent, RestoreEvent, Camera } from './types'
 
 type OpenFolderAnswer = components['schemas']['OpenFolderAnswer']
@@ -424,6 +424,10 @@ export const api = {
   // The collections kept for a research project, and the deployments in each — what can be uploaded to Trapper.
   uploadCollections: (researchProjectId: string) =>
     post<{ results: UploadCollection[] }>('/api/upload/collections', { research_project_id: researchProjectId }),
+
+  // How many images TRAPPER has of each deployment of a revision, with the saved account — changing nothing.
+  uploadTrapperState: (researchProjectId: string, collection: string) =>
+    post<{ results: DeploymentInTrapper[] }>('/api/upload/trapper-state', { research_project_id: researchProjectId, collection }),
 
   // Whether the saved account can reach the research project, its locations and the uploader — changing nothing.
   checkUploadAccess: (researchProjectId: string, collection: string | null, deploymentIds: string[], classificationProjectPk: number | null) =>

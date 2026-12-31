@@ -53,6 +53,23 @@ def _lock_of(path: Path) -> threading.RLock:
         return _locks.setdefault(str(path.resolve()).lower(), threading.RLock())
 
 
+def lock_of(path: Path) -> threading.RLock:
+    """The lock of a JSON file, for what reads it and writes it again: ``write_json`` takes the same one.
+
+    Args:
+        path: The file.
+
+    Returns:
+        Its lock, the same each time.
+
+    Example::
+
+        with lock_of(path):
+            write_json(path, [*(read_json(path) or []), entry])
+    """
+    return _lock_of(path)
+
+
 def read_json(path: Path):
     """What a JSON file says, or None when it is not there or cannot be read.
 
