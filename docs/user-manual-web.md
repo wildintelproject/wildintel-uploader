@@ -1027,7 +1027,7 @@ For the images of a card copied to a folder whose camera **clock went wrong** �
 4. **Fix the dates.** To shift by hand any run of images — even one — from an image to another, **by an offset** (forward or back, in days, hours, minutes and seconds) or **from an image whose real time you know** (its day, month by name, year and 24-hour time; the seconds can be left out). The reason is written down with the fix.
 5. **Fixes made.** What was done, in order, with the day, who and why.
 
-Every change is made on the images of the folder — a shift rewrites their dates with ExifTool, which is needed — and **no second copy is kept**: each fix is written down in `time_corrections.json`, in the folder, so a shift is undone by shifting back by the same amount. After each fix the folder is read again, so the segments, the problems and the suggestions are those of the images as they are now: two segments that were fixed so that they follow each other become one. **Removed images are deleted** and cannot be put back.
+Every change is made on the images of the folder — a shift rewrites their dates with ExifTool, which is needed — and **no second copy is kept**: each fix is written down in `time_corrections.json`, in the folder, so a shift is undone by shifting back by the same amount. If that file is damaged, the next fix keeps it as `time_corrections.damaged-<date>.json` and starts a new one: the fixes made before are in the old one. After each fix the folder is read again, so the segments, the problems and the suggestions are those of the images as they are now: two segments that were fixed so that they follow each other become one. **Removed images are deleted** and cannot be put back.
 
 ### Sync local collections
 

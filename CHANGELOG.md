@@ -18,6 +18,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **A deployment counts as uploaded once TRAPPER has processed its images** (#411), not as soon as its revision is there; one it takes only part of is said, and its packages are kept.
 
 ### Fixed
+- **A damaged `time_corrections.json` is no longer written over** (#424): it is kept as `time_corrections.damaged-<date>.json`, the history of the fixes is not lost, and the file is never left half written. An image that can't be opened when a package is made is logged.
 - **A location just made is no longer missed**: TRAPPER keeps the number of locations of a research project for an hour and lists no more than that, so an upload could try to make one again and fail importing the deployment.
 - **The images TRAPPER has of a deployment are asked afresh** (#411): TRAPPER keeps each number for an hour, so an upload could end saying images were missing when they had all arrived, and the upload page and the images of a deployment the sync reads could be old ones.
 - **Upload says what TRAPPER really has of each deployment** (#411), not only what was noted when it was sent: all of its images, part of them (*Incomplete in TRAPPER: 2924 of 236559*) or none.

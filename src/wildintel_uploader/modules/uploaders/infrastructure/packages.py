@@ -22,6 +22,8 @@ from wildintel_uploader.modules.uploaders.domain.ports import Deployment, KeptDe
 
 UPLOAD_LOG_FILE = "upload.json"
 
+logger = logging.getLogger(__name__)
+
 
 def read_json(path: Path):
     """A JSON file.
@@ -54,7 +56,7 @@ def size_of(path: Path) -> int:
 
 
 def _resource(path: Path, name: str, date: str) -> dict:
-    """An image of a package, as its yaml says it (domain.trapper.resource).
+    """An image of a package, as its yaml says it (domain.trapper.resource). One Pillow can't open goes without size nor type, and it is logged.
 
     Args:
         path: The image.
@@ -68,12 +70,10 @@ def _resource(path: Path, name: str, date: str) -> dict:
     try:
         with Image.open(path) as img:
             width, height, mime = img.width, img.height, Image.MIME.get(img.format or "", "application/octet-stream")
-    except Exception:
+    except Exception as exc:   # one odd image does not stop an upload
+        logger.warning("%s can't be opened as an image (%s): it goes without its size and type", path, exc)
         width, height, mime = None, None, "application/octet-stream"
     return rules.resource(name, date, mime, width, height, path.stat().st_size)
-
-
-logger = logging.getLogger(__name__)
 
 
 class PackagesOnDisk(Packages):

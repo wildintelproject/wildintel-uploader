@@ -223,7 +223,8 @@ class Corrections(ABC):
 
     @abstractmethod
     def write(self, folder: Path, entry: dict) -> None:
-        """Writes a fix down beside the images — what, to which, by how much, why —, with when and by whom.
+        """Writes a fix down beside the images — what, to which, by how much, why —, with when and by whom. What was written down before is never
+        lost, also when it can't be read.
 
         Args:
             folder: The folder.
