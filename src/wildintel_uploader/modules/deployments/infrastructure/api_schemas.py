@@ -303,6 +303,26 @@ class SelectedLocation(BaseModel):
     timezone: Optional[str] = None
 
 
+class SessionOrigin(BaseModel):
+    """The origin chosen in the wizard: what it takes to choose it again when the session is resumed.
+
+    Attributes:
+        research_project_id: The research project, of the app.
+        location_id: The location.
+        visit: The key of the closed visit the deployment is of, when it is of one.
+        revision: The revision number chosen, which may have been corrected by hand.
+
+    Example::
+
+        {"research_project_id": "DONA", "location_id": "DONA_01", "visit": "DONA_01|2026-06-10|09:00:00"}
+    """
+
+    research_project_id: str
+    location_id: str
+    visit: Optional[str] = None
+    revision: Optional[str] = None
+
+
 class DeploymentSelection(BaseModel):
     """How the deployment of a run of the wizard is identified — kept in its session, so that the resume screen can show it without connecting to
     TRAPPER again. Two choices, each on its own:
@@ -321,6 +341,7 @@ class DeploymentSelection(BaseModel):
         location: For ``"trapper"`` only.
         collection_dir: For ``"local"`` only: the folder of the collection.
         collection_name: For ``"local"`` only: the name of the collection.
+        origin: The research project, the location and the visit chosen.
 
     Example::
 
@@ -334,6 +355,7 @@ class DeploymentSelection(BaseModel):
     location: Optional[SelectedLocation] = None
     collection_dir: Optional[str] = None
     collection_name: Optional[str] = None
+    origin: Optional[SessionOrigin] = None
 
 
 class SaveSelectionRequest(BaseModel):

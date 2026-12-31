@@ -54,14 +54,21 @@ function SessionCard({ session, onResume, onDiscarded }: { session: SessionSumma
     <div className="rounded-xl border-2 border-zinc-300 dark:border-zinc-700 p-5">
       <div className="mb-3">
         <strong className="text-zinc-900 dark:text-zinc-100">
-          {TASK_TITLES[session.task] ?? session.task}: {session.deployment?.deployment_id ?? selection?.location?.location_id ?? session.source_dir}
+          {TASK_TITLES[session.task] ?? session.task}: {session.deployment?.deployment_id ?? selection?.origin?.location_id ?? selection?.location?.location_id ?? session.source_dir}
         </strong>
         <p className="text-zinc-500 dark:text-zinc-400 text-xs mt-0.5">Started {formatDate(session.created_at)}</p>
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm mb-4">
         <dt className="text-zinc-500 dark:text-zinc-400">Source folder</dt>
         <dd className="text-zinc-800 dark:text-zinc-200 font-mono break-all">{session.source_dir}</dd>
-        {selection?.destination === 'local' ? (
+        {selection?.origin ? (
+          <>
+            <dt className="text-zinc-500 dark:text-zinc-400">Research project</dt>
+            <dd className="text-zinc-800 dark:text-zinc-200">{selection.origin.research_project_id}</dd>
+            <dt className="text-zinc-500 dark:text-zinc-400">Location</dt>
+            <dd className="text-zinc-800 dark:text-zinc-200">{selection.origin.location_id}</dd>
+          </>
+        ) : selection?.destination === 'local' ? (
           <>
             <dt className="text-zinc-500 dark:text-zinc-400">Collection folder</dt>
             <dd className="text-zinc-800 dark:text-zinc-200 font-mono break-all">{selection.collection_dir}</dd>

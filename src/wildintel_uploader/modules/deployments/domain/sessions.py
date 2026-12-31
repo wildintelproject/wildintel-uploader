@@ -94,16 +94,42 @@ def scanned(existing: dict | None, task_id: str, source_dir: str, scan: dict, no
         now: The time now, ISO 8601.
 
     Returns:
-        The session in the phase ``"scanned"``, with what it had (its ``created_at`` too) and the folder and its scan.
+        The session with what it had (its ``created_at`` too) and the folder and its scan, in the phase it had got to. The deployment of another
+        folder is dropped: its dates and camera are not of this one.
 
     Examples:
         >>> s = scanned(None, "t", "/media/sd", {"images": 3}, "2026-12-01T09:00:00Z")
         >>> s["phase"], s["created_at"], s["scan"]
         ('scanned', '2026-12-01T09:00:00Z', {'images': 3})
+        >>> kept = {"source_dir": "/media/sd", "deployment": {}, "phase": "ready"}
+        >>> scanned(kept, "t", "/media/sd", {}, "now")["phase"], "deployment" in scanned(kept, "t", "/media/other", {}, "now")
+        ('ready', False)
+        >>> "deployment" in scanned({"deployment": {}}, "t", "/media/sd", {}, "now")  # an old session that did not keep its folder
+        True
     """
-    existing = existing or {}
-    return {**existing, "task_id": task_id, "created_at": existing.get("created_at") or now, "updated_at": now, "phase": "scanned",
+    existing = dict(existing or {})
+    if existing.get("source_dir") not in (None, source_dir):
+        existing.pop("deployment", None)
+    return {**existing, "task_id": task_id, "created_at": existing.get("created_at") or now, "updated_at": now, "phase": _phase(existing),
             "task": "deployment", "source_dir": source_dir, "scan": scan}
+
+
+def _phase(session: dict) -> str:
+    """How far a session got, by what it keeps.
+
+    Args:
+        session: The session.
+
+    Returns:
+        ``"ready"``, ``"selected"`` or ``"scanned"``.
+
+    Examples:
+        >>> _phase({"selection": {}}), _phase({})
+        ('selected', 'scanned')
+    """
+    if "deployment" in session:
+        return "ready"
+    return "selected" if "selection" in session else "scanned"
 
 
 def _existing(existing: dict | None, task_id: str) -> dict:
@@ -134,7 +160,7 @@ def selected(existing: dict | None, task_id: str, selection: dict, now: str) -> 
         now: The time now, ISO 8601.
 
     Returns:
-        The session in the phase ``"selected"``, with the selection.
+        The session with the selection, in the phase ``"selected"`` — ``"ready"`` when the deployment is filled in already.
 
     Raises:
         DeploymentMissing: There is no such session.
@@ -143,7 +169,8 @@ def selected(existing: dict | None, task_id: str, selection: dict, now: str) -> 
         >>> selected({"phase": "scanned"}, "t", {"location": "DONA_01"}, "2026-12-01T09:05:00Z")["phase"]
         'selected'
     """
-    return {**_existing(existing, task_id), "updated_at": now, "phase": "selected", "selection": selection}
+    session = {**_existing(existing, task_id), "updated_at": now, "selection": selection}
+    return {**session, "phase": _phase(session)}
 
 
 def ready(existing: dict | None, task_id: str, deployment: dict, now: str) -> dict[str, Any]:

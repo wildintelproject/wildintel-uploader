@@ -49,7 +49,7 @@ def test_scanning_again_updates_the_same_session():
     assert second["scan"]["image_count"] == 20
 
 
-def test_saving_the_selection_moves_the_session_on_and_a_new_scan_keeps_it():
+def test_saving_the_selection_moves_the_session_on_and_a_new_scan_keeps_it_there():
     client = _client()
     saved = client.post("/api/sessions/scan", json={"source_dir": "/home/me/DONA_01", "scan": SCAN}).json()
     selected = client.post("/api/sessions/selection", json={"task_id": saved["task_id"], "selection": SELECTION}).json()
@@ -61,7 +61,18 @@ def test_saving_the_selection_moves_the_session_on_and_a_new_scan_keeps_it():
     rescanned = client.post("/api/sessions/scan", json={
         "task_id": saved["task_id"], "source_dir": "/home/me/DONA_01", "scan": SCAN,
     }).json()
-    assert rescanned["phase"] == "scanned" and rescanned["selection"]["location"]["location_id"] == "DONA_01"
+    assert rescanned["phase"] == "selected" and rescanned["selection"]["location"]["location_id"] == "DONA_01"
+
+
+def test_the_origin_of_the_selection_is_kept():
+    client = _client()
+    saved = client.post("/api/sessions/scan", json={"source_dir": "/home/me/DONA_01", "scan": SCAN}).json()
+    origin = {"research_project_id": "DONA", "location_id": "DONA_01", "visit": "DONA_01|2026-06-10|09:00:00", "revision": "3"}
+    selected = client.post("/api/sessions/selection", json={
+        "task_id": saved["task_id"], "selection": {"destination": "local", "mode": "new", "origin": origin},
+    }).json()
+
+    assert selected["selection"]["origin"] == origin
 
 
 def test_saving_an_existing_deployment_selection_needs_no_location():

@@ -469,6 +469,8 @@ export interface CollectionPath extends CollectionCheck {
  * own fields (including its location) come from wherever it was found (see
  * SessionSummary.deployment), so they aren't collected here. */
 export interface DeploymentSelection {
+  /** The research project, the location and the visit chosen in the wizard, to choose them again when it is resumed. */
+  origin?: { research_project_id: string; location_id: string; visit?: string | null; revision?: string | null } | null
   destination: Destination
   mode: DeploymentMode
   research_project?: SelectedResearchProject | null

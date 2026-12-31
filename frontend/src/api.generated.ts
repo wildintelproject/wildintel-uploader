@@ -4345,6 +4345,7 @@ export interface components {
          *         location: For ``"trapper"`` only.
          *         collection_dir: For ``"local"`` only: the folder of the collection.
          *         collection_name: For ``"local"`` only: the name of the collection.
+         *         origin: The research project, the location and the visit chosen.
          *
          *     Example::
          *
@@ -4367,6 +4368,7 @@ export interface components {
              * @enum {string}
              */
             mode: "new" | "existing";
+            origin?: components["schemas"]["SessionOrigin"] | null;
             research_project?: components["schemas"]["SelectedResearchProject"] | null;
         };
         /**
@@ -8388,6 +8390,30 @@ export interface components {
             path_a: string;
             /** Path B */
             path_b: string;
+        };
+        /**
+         * SessionOrigin
+         * @description The origin chosen in the wizard: what it takes to choose it again when the session is resumed.
+         *
+         *     Attributes:
+         *         research_project_id: The research project, of the app.
+         *         location_id: The location.
+         *         visit: The key of the closed visit the deployment is of, when it is of one.
+         *         revision: The revision number chosen, which may have been corrected by hand.
+         *
+         *     Example::
+         *
+         *         {"research_project_id": "DONA", "location_id": "DONA_01", "visit": "DONA_01|2026-06-10|09:00:00"}
+         */
+        SessionOrigin: {
+            /** Location Id */
+            location_id: string;
+            /** Research Project Id */
+            research_project_id: string;
+            /** Revision */
+            revision?: string | null;
+            /** Visit */
+            visit?: string | null;
         };
         /**
          * SetDataDirAnswer
