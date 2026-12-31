@@ -160,7 +160,8 @@ def selected(existing: dict | None, task_id: str, selection: dict, now: str) -> 
         now: The time now, ISO 8601.
 
     Returns:
-        The session with the selection, in the phase ``"selected"`` — ``"ready"`` when the deployment is filled in already.
+        The session with the selection, in the phase ``"selected"`` — ``"ready"`` when the deployment is filled in already. The deployment of
+        another research project is dropped: location ids are only unique within one.
 
     Raises:
         DeploymentMissing: There is no such session.
@@ -170,6 +171,9 @@ def selected(existing: dict | None, task_id: str, selection: dict, now: str) -> 
         'selected'
     """
     session = {**_existing(existing, task_id), "updated_at": now, "selection": selection}
+    before, after = (((s or {}).get("origin") or {}).get("research_project_id") for s in ((existing or {}).get("selection"), selection))
+    if before and after and before != after:
+        session.pop("deployment", None)
     return {**session, "phase": _phase(session)}
 
 

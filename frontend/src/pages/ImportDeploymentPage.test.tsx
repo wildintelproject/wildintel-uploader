@@ -2612,6 +2612,33 @@ describe('ImportDeploymentPage', () => {
     expect(mockedApi.saveDetails.mock.calls[0][1]).toMatchObject({ deployment_id: deploymentId, habitat: 'Typed habitat', comments: 'Typed notes' })
   })
 
+  it('takes out what was typed of a resumed deployment when another one is picked at the origin', async () => {
+    storedProjects = [DONA_PROJECT]
+    storedLocations = { DONA: [DONA_01] }
+    const visit = visitKey({ visit: closedVisitOf('DONA_01').visit, end: closedVisitOf('DONA_01').visit })
+    render(<ImportDeploymentPage resumeSession={{
+      ...DETAILED_SESSION,
+      // the kept details are of revision 3, the visit picked afterwards gives revision 1
+      selection: { destination: 'local', mode: 'new', origin: { research_project_id: 'DONA', location_id: 'DONA_01', visit, revision: '3' } },
+      deployment: { ...DETAILED_SESSION.deployment!, deployment_id: 'R0003-DONA_01', camera_model: 'Typed by hand' },
+    }} />)
+    expect(await screen.findByLabelText('Folder')).toHaveValue('/home/me/DONA_01')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    await userEvent.click(within(await screen.findByRole('table', { name: 'Collected visits' })).getAllByRole('row')[1])   // unpicked
+    await pickTheVisit()   // picked again, with its own revision
+    await userEvent.click(screen.getByRole('button', { name: /Continue to the images/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Continue to the checks/ }))
+    await screen.findByText('Choose the checks')
+    await runTheImageChecks()
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByText('Dates of the deployment')
+    await userEvent.click(screen.getByRole('button', { name: 'Continue to more details' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(mockedApi.saveDetails).toHaveBeenCalled())
+    expect(mockedApi.saveDetails.mock.calls[0][1].camera_model).not.toBe('Typed by hand')
+  })
+
   it('resumes a run whose visit is not there any more at the origin', async () => {
     storedProjects = [DONA_PROJECT]
     storedLocations = { DONA: [DONA_01] }

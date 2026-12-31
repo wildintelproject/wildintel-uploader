@@ -2077,19 +2077,14 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
       .catch(() => setAccount(null))
   }, [])
 
-  // The resumed session's source folder and scan are restored straight away, with
-  // the deployment's details, if it had got as far as filling them in. Its origin is
-  // chosen again once the lists are read (below).
+  // The resumed session's source folder and scan are restored straight away. Its origin is
+  // chosen again once the lists are read (below), and the details typed of its deployment
+  // are put back when that deployment is picked (see keepResumedDetails).
   useEffect(() => {
     if (!resumeSession) return
     if (resumeSession.source_dir) setSourceDir(resumeSession.source_dir)
     setImageSource('folder')  // a run that was resumed has its folder
     setScan(resumeSession.scan ?? null)
-    if (resumeSession.deployment) {
-      setDeployment(resumeSession.deployment)
-      setRevision(revisionOf(resumeSession.deployment.deployment_id)); revisionTouched.current = true
-      sourcePicked.current = true; setDateSource('manual')  // its dates were kept: what is found now does not replace them
-    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resumeSession])
 
@@ -2187,6 +2182,7 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
     setScanning(true); setScanError(null); setScan(null); setValidation(null); setValidationError(null)
     try {
       const result = await api.scanFolder(dir)
+      if (resumeSession?.source_dir && dir !== resumeSession.source_dir) { leaveResumedDetails(); detailsKept.current = 'left' }
       setScan(result)
       queue?.onFolder(dir.replace(/[\\/][^\\/]*[\\/]*$/, ''))   // the next deployment of the queue is looked for beside this one
       setGuess(null); guessedFor.current = null  // the details are read from the images when they are asked for
@@ -2417,8 +2413,8 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
     if (visit) selectClosedVisit(visit, resumedOrigin.revision)
     else {
       selectLocation(location)
-      if (resumedOrigin.revision) applyRevision(resumedOrigin.revision)
-      keepResumedDetails(location.location_id, resumedOrigin.revision ?? null)
+      if (resumedOrigin.revision) { revisionTouched.current = true; applyRevision(resumedOrigin.revision) }
+      keepResumedDetails(location, resumedOrigin.revision ?? null)
     }
     setStep(1)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2475,30 +2471,52 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
       setOriginError(`The location ${closed.visit.location_id} of that visit is not among those of ${selectedProjectId}.`)
       return
     }
+    const revision = correctedRevision || String(revisionOfVisit(closed) || '')
+    // before the visit fills anything in: what was typed of another deployment is taken out
+    if (!isResumedDeployment(location.location_id, revision || null)) leaveResumedDetails()
     setLinkedVisit(closed)
     selectLocation(location)
     fillFromVisits(closed)
-    const revision = correctedRevision || String(revisionOfVisit(closed) || '')
     if (revision) { revisionTouched.current = true; setRevisionHint(null); applyRevision(revision) }
-    keepResumedDetails(location.location_id, revision || null)
+    keepResumedDetails(location, revision || null)
   }
 
   /** What was typed of a resumed deployment stands over what its visit and its earlier revision say, when it is the same one that is picked: it is taken
    * as entered by hand, so that nothing is merged over it. The location's own fields are as the location says them now. */
   const detailsKept = useRef<'pending' | 'applied' | 'left'>('pending')   // they are put back once
-  function keepResumedDetails(locationId: string, revision: string | null) {
+  function isResumedDeployment(locationId: string, revision: string | null): boolean {
     const kept = resumeSession?.deployment
-    if (!kept || detailsKept.current === 'left') return
-    if (kept.location_id !== locationId || (revision && kept.deployment_id !== buildDeploymentId(revision, locationId))) {
-      // another deployment is picked: its details come from its own sources again
-      if (detailsKept.current === 'applied') { detailsKept.current = 'left'; setDetailsPick(null) }
-      return
-    }
-    if (detailsKept.current === 'applied') return   // picked again: what was edited since stands
+    // another project may have a location with the same id
+    if (resumedOrigin && resumedOrigin.research_project_id !== selectedProjectId) return false
+    return Boolean(kept) && kept!.location_id === locationId && (!revision || kept!.deployment_id === buildDeploymentId(revision, locationId))
+  }
+
+  /** The fields of the kept details that are of the deployment, not of its location. */
+  function typedOf(kept: DeploymentFields) {
+    const { location_id: _l, location_name: _n, latitude: _a, longitude: _o, coordinate_uncertainty: _u, deployment_id: _d, ...typed } = kept
+    return typed
+  }
+
+  function keepResumedDetails(location: LocalLocation, revision: string | null) {
+    const kept = resumeSession?.deployment
+    // picked again: what was edited since stands
+    if (!kept || detailsKept.current !== 'pending' || !isResumedDeployment(location.location_id, revision)) return
     detailsKept.current = 'applied'
     setDetailsPick('manual')
-    const { location_id: _l, location_name: _n, latitude: _a, longitude: _o, coordinate_uncertainty: _u, deployment_id: _d, ...typed } = kept
-    setDeployment((d) => ({ ...d, ...typed }))
+    sourcePicked.current = true; setDateSource('manual')   // its dates were kept: what is found now does not replace them
+    const typed = typedOf(kept), tz = location.timezone ?? ''   // the offset is the one the location has now
+    setDeployment((d) => ({ ...d, ...typed, start_date: stampTimezone(typed.start_date, tz), end_date: typed.end_date ? stampTimezone(typed.end_date, tz) : typed.end_date }))
+  }
+
+  /** Another deployment is picked, or another folder: what was put back is taken out, and its details come from its own sources again. */
+  function leaveResumedDetails() {
+    const kept = resumeSession?.deployment
+    if (!kept || detailsKept.current !== 'applied') return
+    detailsKept.current = 'left'
+    setDetailsPick(null)
+    sourcePicked.current = false; setDateSource(undefined)
+    const empty = Object.fromEntries(Object.keys(typedOf(kept)).map((k) => [k, EMPTY_DEPLOYMENT_FIELDS[k as keyof typeof EMPTY_DEPLOYMENT_FIELDS]]))
+    setDeployment((d) => ({ ...d, ...empty }))
   }
 
   /** Sets the timezone and re-stamps both dates with the designator it
