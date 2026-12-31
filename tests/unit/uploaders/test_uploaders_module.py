@@ -12,6 +12,7 @@ from wildintel_uploader.modules.settings.domain import models as _settings_model
 from wildintel_uploader.modules.uploaders.application.use_cases import UploadersUseCases
 from wildintel_uploader.modules.uploaders.domain.models import Account, NotThere, UploaderError
 from wildintel_uploader.modules.uploaders.domain.settings import TrapperSettings
+from wildintel_uploader.modules.uploaders.infrastructure.packages import _resource
 from wildintel_uploader.modules.uploaders.infrastructure.trapper import as_uploader_error
 
 
@@ -281,3 +282,13 @@ def test_the_uploaders_made_once_follow_the_collections_folder_when_it_changes(t
 
 def _section(name: str):
     return next(x for x in _settings_models.SECTIONS if x.name == name)
+
+
+def test_an_image_that_cannot_be_opened_is_logged(tmp_path, caplog):
+    image = tmp_path / "IMG_0001.JPG"
+    image.write_bytes(b"not an image")
+
+    resource = _resource(image, image.name, "2026-03-01T10:00:00+01:00")
+
+    assert (resource["file_width"], resource["mime_type"]) == (None, "application/octet-stream")
+    assert "IMG_0001.JPG" in caplog.text

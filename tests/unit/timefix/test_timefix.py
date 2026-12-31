@@ -3,6 +3,7 @@ domain —, and through its use cases the timeline, a run of images shifted and 
 import json
 import shutil
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
@@ -16,7 +17,7 @@ from wildintel_uploader.modules.catalog.infrastructure import records as catalog
 from wildintel_uploader.entrypoints.wiring import build_timefix
 from wildintel_uploader.modules.timefix.domain import rules
 from wildintel_uploader.modules.timefix.domain.ports import TimeFixError, VisitOfTheImages
-from wildintel_uploader.modules.timefix.infrastructure.corrections import CORRECTIONS_FILE
+from wildintel_uploader.modules.timefix.infrastructure.corrections import CORRECTIONS_FILE, CorrectionsFile
 from wildintel_uploader.modules.timefix.infrastructure.images import FolderOfImages, shift_argument
 from wildintel_uploader.web.main import app
 
@@ -342,3 +343,52 @@ def test_no_path_with_a_line_break_and_no_link_out_of_the_folder_is_taken(tmp_pa
 
     assert FolderOfImages().images(folder) == [folder / "100MEDIA" / "a.jpg"]
 
+
+
+@pytest.mark.parametrize("content", [b'[{"action": "shift"', b'{"action": "shift"}', b"\xff\xfe"])
+def test_a_damaged_corrections_file_is_kept_and_not_written_over(tmp_path, content, caplog):
+    (tmp_path / CORRECTIONS_FILE).write_bytes(content)
+    corrections = CorrectionsFile()
+    assert corrections.read(tmp_path) == []
+
+    corrections.write(tmp_path, {"action": "shift"})
+
+    aside = list(tmp_path.glob("time_corrections.damaged-*.json"))
+    assert [p.read_bytes() for p in aside] == [content]
+    assert [e["action"] for e in corrections.read(tmp_path)] == ["shift"]
+    assert aside[0].name in caplog.text
+
+
+def test_two_damaged_corrections_files_are_both_kept(tmp_path):
+    for content in ("first", "second"):
+        (tmp_path / CORRECTIONS_FILE).write_text(content)
+        CorrectionsFile().write(tmp_path, {"action": "remove"})
+    assert sorted(p.read_text() for p in tmp_path.glob("time_corrections.damaged-*.json")) == ["first", "second"]
+
+
+def test_a_corrections_file_is_not_left_half_written(tmp_path):
+    corrections = CorrectionsFile()
+    corrections.write(tmp_path, {"action": "shift"})
+    before = (tmp_path / CORRECTIONS_FILE).read_bytes()
+
+    with patch("os.replace", side_effect=OSError("interrupted")), pytest.raises(OSError):
+        corrections.write(tmp_path, {"action": "remove"})
+
+    assert (tmp_path / CORRECTIONS_FILE).read_bytes() == before
+    assert [p.name for p in tmp_path.iterdir()] == [CORRECTIONS_FILE]
+
+
+def test_fixes_written_at_once_are_all_kept(tmp_path):
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda n: CorrectionsFile().write(tmp_path, {"action": "shift", "count": n}), range(40)))
+
+    assert sorted(e["count"] for e in CorrectionsFile().read(tmp_path)) == list(range(40))
+
+
+def test_a_damaged_file_that_cannot_be_renamed_is_not_written_over(tmp_path):
+    (tmp_path / CORRECTIONS_FILE).write_text("damaged")
+
+    with patch.object(Path, "rename", side_effect=PermissionError("read only")), pytest.raises(PermissionError):
+        CorrectionsFile().write(tmp_path, {"action": "shift"})
+
+    assert (tmp_path / CORRECTIONS_FILE).read_text() == "damaged"

@@ -50,7 +50,8 @@ is not enough room after it, or only part of the segment seems wrong. `note` say
 The fixes are made to the **copy** of the card (the card itself is never touched), and no second copy is kept: a shift is undone by shifting
 back. Every fix is written down in `time_corrections.json`, beside the images — what (`shift` or `remove`), to which images, by how much, why,
 when and by whom. A shift changes every date of the images with ExifTool (`DateTimeOriginal`, `CreateDate`, `ModifyDate`), keeping their
-modification times; without ExifTool nothing is shifted.
+modification times; without ExifTool nothing is shifted. A `time_corrections.json` that can't be read is never written over: at the next fix
+it is kept as `time_corrections.damaged-<instant>.json`, and a new one is started.
 
 ## What it refuses
 
