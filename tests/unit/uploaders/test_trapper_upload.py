@@ -1363,3 +1363,27 @@ def test_with_no_deployments_to_see_in_trapper_none_is_said_to_be_absent():
         [found] = built.trapper_uploads().uploaded_state(CREDENTIALS, RECORD, [(DEPLOYMENT_ID, 3)])
 
     assert (found["state"], found["images_in_trapper"]) == ("unknown", None)
+
+
+def test_the_images_trapper_has_are_asked_with_a_different_query_each_time():
+    asked: list[dict] = []
+
+    def get(**kw):
+        asked.append(kw)
+        return SimpleNamespace(pagination=SimpleNamespace(count=4))
+
+    trapper = SimpleNamespace(resources=SimpleNamespace(get=get))
+    with patch.object(trapper_site, "client", lambda credentials: trapper):
+        assert [TrapperSdk().images_held(CREDENTIALS, 7) for _ in range(2)] == [4, 4]
+
+    assert asked[0]["rdate_from"] != asked[1]["rdate_from"] and all(kw["deployments"] == 7 and kw["rdate_from"] < "1800-01-01" for kw in asked)
+
+
+def test_the_images_of_a_deployment_are_listed_with_a_query_of_their_own():
+    asked: list[dict] = []
+    trapper = SimpleNamespace(resources=SimpleNamespace(where=lambda **kw: asked.append(kw) or []))
+    with patch.object(trapper_site, "client", lambda credentials: trapper):
+        TrapperSdk().resources(CREDENTIALS, 7)
+        TrapperSdk().resources(CREDENTIALS, 7)
+
+    assert asked[0]["rdate_from"] != asked[1]["rdate_from"] and all(kw["deployments"] == 7 for kw in asked)
