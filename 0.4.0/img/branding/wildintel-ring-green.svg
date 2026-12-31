@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64" fill="none" stroke="#35d884" stroke-linecap="round">
+  <title>WildINTEL ring — green, first drawing</title>
+  <path d="M35.8 5.3 A27 27 0 0 1 35.8 58.7" stroke-width="1.6"/>
+  <path d="M28.2 58.7 A27 27 0 0 1 28.2 5.3" stroke-width="1.6"/>
+  <circle cx="38.6" cy="5.1" r="1.5" fill="#35d884" stroke="none"/>
+  <circle cx="25.4" cy="5.1" r="1.5" fill="#35d884" stroke="none"/>
+  <circle cx="38.6" cy="58.9" r="1.5" fill="#35d884" stroke="none"/>
+  <circle cx="25.4" cy="58.9" r="1.5" fill="#35d884" stroke="none"/>
+  <ellipse cx="32" cy="32" rx="20" ry="19.4" stroke-width="4.6" transform="rotate(-20 32 32)" stroke-dasharray="118 8"/>
+  <ellipse cx="31.2" cy="32.8" rx="16.4" ry="17.2" stroke-width="1.8" transform="rotate(48 31.2 32.8)" stroke-dasharray="96 10"/>
+  <ellipse cx="32.6" cy="31.4" rx="23.2" ry="22.4" stroke-width="1.2" transform="rotate(-62 32.6 31.4)" stroke-dasharray="130 12"/>
+</svg>
