@@ -63,4 +63,5 @@ class WizardSessions(ImportSessions):
 
     def discard(self, task_id: str) -> None:
         """See ImportSessions.discard."""
-        self._folder.remove(rules.check_task_id(task_id))
+        with _SAVING:   # a save under way would write it back
+            self._folder.remove(rules.check_task_id(task_id))

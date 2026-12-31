@@ -2612,21 +2612,25 @@ describe('ImportDeploymentPage', () => {
     expect(mockedApi.saveDetails.mock.calls[0][1]).toMatchObject({ deployment_id: deploymentId, habitat: 'Typed habitat', comments: 'Typed notes' })
   })
 
-  it('takes out what was typed of a resumed deployment when another one is picked at the origin', async () => {
+  it.each([['another one is picked', false], ['its own is picked again after it', true]])('takes out or puts back what was typed of a resumed deployment when %s', async (_case, again) => {
     storedProjects = [DONA_PROJECT]
     storedLocations = { DONA: [DONA_01] }
-    const visit = visitKey({ visit: closedVisitOf('DONA_01').visit, end: closedVisitOf('DONA_01').visit })
+    const first = closedVisitOf('DONA_01')   // of revision 1
+    visitRevision = 3
+    const third = closedVisitOf('DONA_01')
+    Object.assign(third.visit, { time: '14:00:00' })
+    mockedApi.closedVisits.mockResolvedValue({ results: [first, third] })
     render(<ImportDeploymentPage resumeSession={{
       ...DETAILED_SESSION,
-      // the kept details are of revision 3, the visit picked afterwards gives revision 1
-      selection: { destination: 'local', mode: 'new', origin: { research_project_id: 'DONA', location_id: 'DONA_01', visit, revision: '3' } },
+      selection: { destination: 'local', mode: 'new', origin: { research_project_id: 'DONA', location_id: 'DONA_01', visit: visitKey({ visit: third.visit, end: third.visit }) } },
       deployment: { ...DETAILED_SESSION.deployment!, deployment_id: 'R0003-DONA_01', camera_model: 'Typed by hand' },
     }} />)
     expect(await screen.findByLabelText('Folder')).toHaveValue('/home/me/DONA_01')
 
     await userEvent.click(screen.getByRole('button', { name: 'Back' }))
-    await userEvent.click(within(await screen.findByRole('table', { name: 'Collected visits' })).getAllByRole('row')[1])   // unpicked
-    await pickTheVisit()   // picked again, with its own revision
+    const pick = async (session: RegExp) => userEvent.click(within(await screen.findByRole('table', { name: 'Collected visits' })).getByRole('row', { name: session }))
+    await pick(/R0001/)
+    if (again) await pick(/R0003/)
     await userEvent.click(screen.getByRole('button', { name: /Continue to the images/ }))
     await userEvent.click(screen.getByRole('button', { name: /Continue to the checks/ }))
     await screen.findByText('Choose the checks')
@@ -2636,7 +2640,7 @@ describe('ImportDeploymentPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Continue to more details' }))
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
     await waitFor(() => expect(mockedApi.saveDetails).toHaveBeenCalled())
-    expect(mockedApi.saveDetails.mock.calls[0][1].camera_model).not.toBe('Typed by hand')
+    expect(mockedApi.saveDetails.mock.calls[0][1].camera_model === 'Typed by hand').toBe(again)
   })
 
   it('resumes a run whose visit is not there any more at the origin', async () => {

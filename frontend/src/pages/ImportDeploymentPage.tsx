@@ -2483,7 +2483,7 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
 
   /** What was typed of a resumed deployment stands over what its visit and its earlier revision say, when it is the same one that is picked: it is taken
    * as entered by hand, so that nothing is merged over it. The location's own fields are as the location says them now. */
-  const detailsKept = useRef<'pending' | 'applied' | 'left'>('pending')   // they are put back once
+  const detailsKept = useRef<'pending' | 'applied' | 'left'>('pending')   // 'left': another folder was scanned, they are not put back any more
   function isResumedDeployment(locationId: string, revision: string | null): boolean {
     const kept = resumeSession?.deployment
     // another project may have a location with the same id
@@ -2505,14 +2505,14 @@ export default function ImportDeploymentPage({ resumeSession, closedVisit, resea
     setDetailsPick('manual')
     sourcePicked.current = true; setDateSource('manual')   // its dates were kept: what is found now does not replace them
     const typed = typedOf(kept), tz = location.timezone ?? ''   // the offset is the one the location has now
-    setDeployment((d) => ({ ...d, ...typed, start_date: stampTimezone(typed.start_date, tz), end_date: typed.end_date ? stampTimezone(typed.end_date, tz) : typed.end_date }))
+    setDeployment((d) => ({ ...d, ...typed, start_date: tz ? stampTimezone(typed.start_date, tz) : typed.start_date, end_date: tz && typed.end_date ? stampTimezone(typed.end_date, tz) : typed.end_date }))
   }
 
   /** Another deployment is picked, or another folder: what was put back is taken out, and its details come from its own sources again. */
   function leaveResumedDetails() {
     const kept = resumeSession?.deployment
     if (!kept || detailsKept.current !== 'applied') return
-    detailsKept.current = 'left'
+    detailsKept.current = 'pending'   // put back when their deployment is picked again
     setDetailsPick(null)
     sourcePicked.current = false; setDateSource(undefined)
     const empty = Object.fromEntries(Object.keys(typedOf(kept)).map((k) => [k, EMPTY_DEPLOYMENT_FIELDS[k as keyof typeof EMPTY_DEPLOYMENT_FIELDS]]))
