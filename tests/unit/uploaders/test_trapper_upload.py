@@ -1387,3 +1387,45 @@ def test_the_images_of_a_deployment_are_listed_with_a_query_of_their_own():
         TrapperSdk().resources(CREDENTIALS, 7)
 
     assert asked[0]["rdate_from"] != asked[1]["rdate_from"] and all(kw["deployments"] == 7 for kw in asked)
+
+
+@pytest.mark.parametrize("made", [2, 1201])
+def test_a_location_made_after_trapper_counted_them_is_listed(made: int):
+    """TRAPPER keeps the count of a query for an hour and gives no more rows than that: here it counted one. A query by primary keys is another."""
+    rows = [SimpleNamespace(pk=i, location_id=f"loc_{i:05d}", name=None, timezone="UTC") for i in range(1, made + 1)]
+    asked: list[str | None] = []
+
+    def where(**kw):
+        asked.append(kw.get("pk"))
+        return [r for r in rows if str(r.pk) in kw["pk"].split(",")] if kw.get("pk") else rows[:1]
+
+    exports = [SimpleNamespace(pk=r.pk, latitude=None, longitude=None, ignore_dst=True) for r in rows]
+    trapper = SimpleNamespace(locations=SimpleNamespace(where=where, export=lambda query=None: exports))
+    with patch.object(trapper_site, "client", lambda credentials: trapper):
+        found = TrapperSdk().locations(CREDENTIALS, 2)
+
+    assert [loc["location_id"] for loc in found] == [r.location_id for r in rows]
+    assert [len(pks.split(",")) for pks in asked] == ([2] if made == 2 else [500, 500, 201])
+
+
+def _locations(where, export):
+    trapper = SimpleNamespace(locations=SimpleNamespace(where=where, export=export))
+    with patch.object(trapper_site, "client", lambda credentials: trapper):
+        return [loc["location_id"] for loc in TrapperSdk().locations(CREDENTIALS, 2)]
+
+
+_ROWS = [SimpleNamespace(pk=i, location_id=f"loc_{i:05d}", name=None, timezone="UTC") for i in range(1, 602)]
+
+
+def test_an_export_that_fails_half_way_does_not_cut_the_list():
+    def export(query=None):
+        yield SimpleNamespace(pk=1, latitude=None, longitude=None, ignore_dst=True)
+        raise RuntimeError("cut")
+
+    assert _locations(lambda **kw: _ROWS if "pk" not in kw else _ROWS[:1], export) == [r.location_id for r in _ROWS]
+
+
+def test_a_location_is_listed_once_when_trapper_does_not_heed_the_primary_keys():
+    exports = [SimpleNamespace(pk=r.pk, latitude=None, longitude=None, ignore_dst=True) for r in _ROWS]
+
+    assert _locations(lambda **kw: _ROWS, lambda query=None: exports) == [r.location_id for r in _ROWS]

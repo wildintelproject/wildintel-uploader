@@ -36,6 +36,7 @@ from wildintel_uploader.modules.uploaders.domain.ports import Deployment, Trappe
 logger = logging.getLogger(__name__)
 
 LIST_PAGE_SIZE = 200
+_PKS_AT_ONCE = 500   # the primary keys named in one query: more would make too long an address
 
 Row = TypeVar("Row")
 
@@ -206,22 +207,29 @@ class TrapperSdk(TrapperSite):
     def locations(self, credentials: Credentials, research_project_pk: int) -> list[dict]:
         """See TrapperSite.locations: the coordinates (WGS84) and whether it ignores summer time come from TRAPPER's export, since its plain list hasn't
         them.
+
+        The export is read first, and the list is asked for the locations it names: TRAPPER keeps the number of results of a query for an hour and
+        gives no more rows than that, so the list of a research project could lack a location made since. Its export has no pages and lacks none.
         """
         trapper = client(credentials)
-        locations = trapper.locations.where(research_project=research_project_pk, page_size=LIST_PAGE_SIZE)
         coordinates: dict[int, tuple[float | None, float | None]] = {}
         ignore_dst: dict[int, bool | None] = {}
+        pks: list[int] = []
         try:
             for export in parsed(trapper.locations.export(query={"research_project": research_project_pk}), LocationExport):
                 coordinates[export.pk] = (export.latitude, export.longitude)
                 ignore_dst[export.pk] = getattr(export, "ignore_dst", None)
+            pks = sorted(coordinates)   # only of an export read to its end: part of one would cut the list
         except Exception as exc:  # noqa: BLE001 — the locations are still usable, just without coordinates
             logger.warning("Could not read the locations' coordinates from Trapper: %s", exc)
+        asked: list[dict[str, Any]] = [{"pk": ",".join(map(str, pks[i:i + _PKS_AT_ONCE]))} for i in range(0, len(pks), _PKS_AT_ONCE)] or [{}]
+        locations = {row.pk: row for only in asked   # by pk: a server that didn't heed the filter would give each location once a query
+                     for row in parsed(trapper.locations.where(research_project=research_project_pk, page_size=LIST_PAGE_SIZE, **only), Location)}
         return rules.by_name([
             {"pk": loc.pk, "location_id": loc.location_id or f"#{loc.pk}", "name": loc.name, "timezone": loc.timezone, "ignore_dst": ignore_dst.get(loc.pk),
              "latitude": coordinates.get(loc.pk, (None, None))[0], "longitude": coordinates.get(loc.pk, (None, None))[1],
              "owner": getattr(loc, "owner", None), "can_manage": bool(loc.delete_data) if hasattr(loc, "delete_data") else None}
-            for loc in parsed(locations, Location)
+            for loc in locations.values()
         ], "location_id")
 
     def deployments(self, credentials: Credentials, research_project_pk: int) -> list[dict]:
