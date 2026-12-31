@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Upcoming release
 
+## Releases
+
+### [0.4.0](https://github.com/wildintelproject/wildintel-uploader/releases/tag/v0.4.0) - 2026-12-31
+
 ### Security
 - **The settings files are readable only by their owner** (#409): a new extra config is created so, and those open to others are closed when the settings are read (Linux and macOS).
 
@@ -26,8 +30,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Preparing a very large deployment** (#414): the work goes on when the browser loses the connection, trying again follows it instead of colliding with it, and the page no longer keeps an event for every image.
 - **Sync local collection finds the revisions the app uploaded** (#412): the research project's acronym before their name in TRAPPER (`INOS_24-R0001`) is taken off.
 - **An upload in several packages no longer makes duplicate revisions in TRAPPER** (#410): the next package is sent once the revision of the first one is there, also when an upload is tried again or two run at once on the same computer.
-
-## Releases
 
 ### [0.3.0](https://github.com/wildintelproject/wildintel-uploader/releases/tag/v0.3.0) - 2026-12-23
 
