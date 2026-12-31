@@ -1225,6 +1225,11 @@ deployment, and can then upload it. Deployments imported from the command line a
 </div>
 <p>Exit codes: <code>0</code> on success — also if you answer <strong>n</strong> to <em>Continue?</em> or <em>Proceed?</em> —, <code>1</code> on any
 error, printed as <code>✘  …</code> on the standard error.</p>
+<div class="admonition note">
+<p class="admonition-title">Taking up an import left unfinished</p>
+<p>Only the web app keeps an import of a whole revision to be <a href="../user-manual-web/#7-import-deployments">taken up after the page is reloaded</a>.
+It is kept in the browser: the command line doesn't see it.</p>
+</div>
 <h2 id="6-command-reference">6. Command reference<a class="headerlink" href="#6-command-reference" title="Permanent link">&para;</a></h2>
 <table>
 <thead>

@@ -2089,7 +2089,7 @@ XMP identifier, hash). A deployment synced from TRAPPER is refused. The events a
 <code>/deployment</code> (the stream).</p>
 <h3 id="sync">Sync<a class="headerlink" href="#sync" title="Permanent link">&para;</a></h3>
 <p><code>UploadersSync.sync</code> (modules.uploaders: <code>application/sync.py</code>, <code>TrapperSync.sync</code>; the rules in <code>domain/sync.py</code>) reads TRAPPER only. Collections are those of the classification project
-whose name starts with <code>R</code>; a deployment goes to the one its id starts with
+whose name starts with <code>R</code>, once <code>&lt;acronym&gt;-</code> is taken off (an upload names them <code>INOS_24-R0001</code>); a deployment goes to the one its id starts with
 (<code>R0003-DONA_01</code> → <code>R0003</code>); what the folder already has is kept; and <code>images.json</code> is built from the resources TRAPPER lists, in the location's
 timezone. The images are downloaded only with <code>download_images</code>: <code>TrapperSite.media</code> lists the files through the classification project's media — the
 URL that carries the access token (<code>?rt=</code>), without which TRAPPER answers 404 — and <code>TrapperSite.downloader</code> fetches them, <code>DOWNLOAD_WORKERS</code>
@@ -2499,7 +2499,7 @@ whatever the name before it.</p>
 </tr>
 <tr>
 <td>Windows</td>
-<td><code>camtrap-flow-X.Y.Z-windows-x64.exe</code>, portable</td>
+<td><code>camtrap-flow-X.Y.Z-windows-x64.exe</code>, portable, and <code>camtrap-flow-installer-X.Y.Z-windows-x64.exe</code>, which only the release workflow builds (by hand: Inno Setup's <code>iscc installer\windows.iss</code> after the PyInstaller build into <code>build\dist</code>)</td>
 </tr>
 <tr>
 <td>macOS</td>
@@ -2582,7 +2582,7 @@ from GitHub's <strong>Actions</strong> tab → the workflow → <strong>Run work
 <td><code>release.yml</code></td>
 <td><code>v*</code> tags</td>
 <td>✓</td>
-<td>Runs the tests, builds the packages — Linux AppImage, <code>.deb</code> and <code>.rpm</code>, Windows portable <code>.exe</code>, macOS <code>.dmg</code> — and publishes a GitHub release, or (by hand) the rolling <strong>dev</strong> pre-release.</td>
+<td>Runs the tests, builds the packages — Linux AppImage, <code>.deb</code> and <code>.rpm</code>, Windows portable <code>.exe</code> and installer, macOS <code>.dmg</code> — and publishes a GitHub release, or (by hand) the rolling <strong>dev</strong> pre-release.</td>
 </tr>
 </tbody>
 </table>

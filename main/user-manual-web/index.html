@@ -3103,6 +3103,7 @@ usual way the images of a revision come home. The revision, the checks and the p
 same for all; the location, dates and camera are asked for each deployment.</li>
 </ul>
 <p>The stages are those of <a href="#import-a-deployment">Import a deployment</a>, with the differences below.</p>
+<p><strong>If the page is reloaded or closed</strong> while importing all at once, what you chose and typed, once the folder is scanned, is kept in the browser: coming back offers <strong>Resume it</strong> or <strong>Discard it</strong>. The images and the details are checked again, and the deployments already saved are left out.</p>
 <p><img alt="Import deployments — the folders and their visits" src="../img/screenshots/session-folders.png" /></p>
 <ol>
 <li><strong>Origin</strong> — select the <strong>visits</strong> whose cards have been collected (see <a href="#5-register-the-visits">Register the visits</a>): those of one revision. The list has a <strong>search</strong> (by location, card, date…). With no collected visits without deployments, register visits before importing.</li>
@@ -3208,7 +3209,7 @@ and <strong>Back</strong> returns to the list.</p>
 <li><strong>Fix the dates.</strong> To shift by hand any run of images — even one — from an image to another, <strong>by an offset</strong> (forward or back, in days, hours, minutes and seconds) or <strong>from an image whose real time you know</strong> (its day, month by name, year and 24-hour time; the seconds can be left out). The reason is written down with the fix.</li>
 <li><strong>Fixes made.</strong> What was done, in order, with the day, who and why.</li>
 </ol>
-<p>Every change is made on the images of the folder — a shift rewrites their dates with ExifTool, which is needed — and <strong>no second copy is kept</strong>: each fix is written down in <code>time_corrections.json</code>, in the folder, so a shift is undone by shifting back by the same amount. After each fix the folder is read again, so the segments, the problems and the suggestions are those of the images as they are now: two segments that were fixed so that they follow each other become one. <strong>Removed images are deleted</strong> and cannot be put back.</p>
+<p>Every change is made on the images of the folder — a shift rewrites their dates with ExifTool, which is needed — and <strong>no second copy is kept</strong>: each fix is written down in <code>time_corrections.json</code>, in the folder, so a shift is undone by shifting back by the same amount. If that file is damaged, the next fix keeps it as <code>time_corrections.damaged-&lt;date&gt;.json</code> and starts a new one: the fixes made before are in the old one. After each fix the folder is read again, so the segments, the problems and the suggestions are those of the images as they are now: two segments that were fixed so that they follow each other become one. <strong>Removed images are deleted</strong> and cannot be put back.</p>
 <h3 id="sync-local-collections">Sync local collections<a class="headerlink" href="#sync-local-collections" title="Permanent link">&para;</a></h3>
 <p><img alt="Sync local collections" src="../img/screenshots/sync.png" /></p>
 <p>Press <strong>🔄 Sync local collections</strong>. Use it when TRAPPER already has deployments that the
@@ -3217,7 +3218,7 @@ statistics of the <em>next</em> revisions can compare with them, and the folder 
 holds.</p>
 <ol>
 <li>Pick a <strong>research project</strong>, then one of its <strong>classification projects</strong>.</li>
-<li>Pick a <strong>collection</strong> (those of the classification project whose name starts with <code>R</code>) and,
+<li>Pick a <strong>collection</strong> (those of the classification project whose name starts with <code>R</code>, with or without the research project's acronym before it: <code>INOS_24-R0001</code> is shown as <code>R0001</code>) and,
    under it, the <strong>deployments</strong> to sync — with <em>Select all</em>.</li>
 <li>Tick <strong>Also download the images from Trapper</strong> if you want them too (see below).</li>
 <li>Press <strong>Sync</strong>.</li>
