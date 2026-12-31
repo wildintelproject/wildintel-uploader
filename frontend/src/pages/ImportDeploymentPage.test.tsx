@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event'
 import { api } from '../api'
 import AvailableFixes from '../components/AvailableFixes'
-import ImportDeploymentPage, { StrictnessTable, CameraComparison, deploymentFixes, stoppedEarlyText, DEFAULT_CHECK_SETTINGS, resizeSummaryText, revisionOfVisit, startingChecks } from './ImportDeploymentPage'
+import ImportDeploymentPage, { StrictnessTable, CameraComparison, deploymentFixes, stoppedEarlyText, DEFAULT_CHECK_SETTINGS, resizeSummaryText, revisionOfVisit, startingChecks, visitKey } from './ImportDeploymentPage'
 import { EMPTY_RESEARCH_PROJECT } from '../types'
 import type { ClosedVisit, DeploymentCheckResult, LocalLocation, LocalResearchProject, Report } from '../types'
 import { APP_SETTINGS, DETAILED_SESSION, SESSION } from '../test/fixtures'
@@ -1143,13 +1143,15 @@ describe('ImportDeploymentPage', () => {
 
   })
 
-  it('saves the deployment\'s details into the session when leaving them, and nothing about a mode or a destination', async () => {
+  it('saves the deployment\'s details into the session when leaving them, and the origin chosen', async () => {
     await goToPostvalidation('3')
 
     expect(mockedApi.saveDetails).toHaveBeenCalledWith(
       'task-1', expect.objectContaining({ deployment_id: 'R0003-DONA_01', location_id: 'DONA_01', latitude: 37, longitude: -6.5 }),
     )
-    expect(mockedApi.saveSelection).not.toHaveBeenCalled()
+    expect(mockedApi.saveSelection).toHaveBeenLastCalledWith('task-1', expect.objectContaining({
+      origin: expect.objectContaining({ research_project_id: 'DONA', location_id: 'DONA_01' }),
+    }))
   })
 
   it('can go back to an earlier step and its data is still there', async () => {
@@ -2551,6 +2553,106 @@ describe('ImportDeploymentPage', () => {
     expect(screen.getByLabelText('Start')).toHaveValue('2024-09-04T13:10') // kept: the dates were typed
     expect(screen.getByRole('button', { name: 'Continue to more details' })).toBeEnabled()
     expect(mockedApi.saveScan).not.toHaveBeenCalled()
+  })
+
+  it('resumes a run with its origin kept: it picks up at the images, and what was typed stands over what the visit says', async () => {
+    storedProjects = [DONA_PROJECT]
+    storedLocations = { DONA: [DONA_01] }
+    const visit = visitKey({ visit: closedVisitOf('DONA_01').visit, end: closedVisitOf('DONA_01').visit })
+    const session = {
+      ...DETAILED_SESSION,
+      selection: { destination: 'local' as const, mode: 'new' as const, origin: { research_project_id: 'DONA', location_id: 'DONA_01', visit } },
+      deployment: { ...DETAILED_SESSION.deployment!, camera_model: 'Typed by hand' },
+    }
+    render(<ImportDeploymentPage resumeSession={session} />)
+
+    expect(await screen.findByLabelText('Folder')).toHaveValue('/home/me/DONA_01')
+    await userEvent.click(screen.getByRole('button', { name: /Continue to the checks/ }))
+    await screen.findByText('Choose the checks')
+    await runTheImageChecks()
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByText('Dates of the deployment')
+    await manualEntry()
+    expect(screen.getByLabelText('Start')).toHaveValue('2024-09-04T13:10')
+    await userEvent.click(screen.getByRole('button', { name: 'Continue to more details' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(mockedApi.saveDetails).toHaveBeenCalled())
+    expect(mockedApi.saveDetails.mock.calls[0][1]).toMatchObject({ camera_model: 'Typed by hand', deployment_id: 'R0001-DONA_01' })
+    expect(mockedApi.saveSelection).toHaveBeenCalledWith('task-1', expect.objectContaining({ origin: { ...session.selection.origin, revision: '1' } }))
+  })
+
+  it.each([
+    ['of its visit', 1, true],
+    ['of its visit, with the revision corrected by hand', 3, true],
+    ['with no visit, over what an earlier revision says', 1, false],
+  ])('resumes the details typed for a deployment %s', async (_case, revision, withVisit) => {
+    storedProjects = [DONA_PROJECT]
+    storedLocations = { DONA: [DONA_01] }
+    const deploymentId = `R000${revision}-DONA_01`
+    mockedApi.previousDeployments.mockResolvedValue({ results: { [deploymentId]: {
+      deployment_id: 'R0000-DONA_01', revision: 0, deployment: { ...DETAILED_SESSION.deployment!, habitat: 'Of the revision before', comments: 'Old notes' },
+    } } })
+    const visit = withVisit ? visitKey({ visit: closedVisitOf('DONA_01').visit, end: closedVisitOf('DONA_01').visit }) : null
+    render(<ImportDeploymentPage resumeSession={{
+      ...DETAILED_SESSION,
+      selection: { destination: 'local', mode: 'new', origin: { research_project_id: 'DONA', location_id: 'DONA_01', visit, revision: String(revision) } },
+      deployment: { ...DETAILED_SESSION.deployment!, deployment_id: deploymentId, habitat: 'Typed habitat', comments: 'Typed notes' },
+    }} />)
+
+    expect(await screen.findByLabelText('Folder')).toHaveValue('/home/me/DONA_01')
+    await userEvent.click(screen.getByRole('button', { name: /Continue to the checks/ }))
+    await screen.findByText('Choose the checks')
+    await runTheImageChecks()
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByText('Dates of the deployment')
+    if (withVisit) await manualEntry()
+    await userEvent.click(screen.getByRole('button', { name: 'Continue to more details' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(mockedApi.saveDetails).toHaveBeenCalled())
+    expect(mockedApi.saveDetails.mock.calls[0][1]).toMatchObject({ deployment_id: deploymentId, habitat: 'Typed habitat', comments: 'Typed notes' })
+  })
+
+  it.each([['another one is picked', false], ['its own is picked again after it', true]])('takes out or puts back what was typed of a resumed deployment when %s', async (_case, again) => {
+    storedProjects = [DONA_PROJECT]
+    storedLocations = { DONA: [DONA_01] }
+    const first = closedVisitOf('DONA_01')   // of revision 1
+    visitRevision = 3
+    const third = closedVisitOf('DONA_01')
+    Object.assign(third.visit, { time: '14:00:00' })
+    mockedApi.closedVisits.mockResolvedValue({ results: [first, third] })
+    render(<ImportDeploymentPage resumeSession={{
+      ...DETAILED_SESSION,
+      selection: { destination: 'local', mode: 'new', origin: { research_project_id: 'DONA', location_id: 'DONA_01', visit: visitKey({ visit: third.visit, end: third.visit }) } },
+      deployment: { ...DETAILED_SESSION.deployment!, deployment_id: 'R0003-DONA_01', camera_model: 'Typed by hand' },
+    }} />)
+    expect(await screen.findByLabelText('Folder')).toHaveValue('/home/me/DONA_01')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }))
+    const pick = async (session: RegExp) => userEvent.click(within(await screen.findByRole('table', { name: 'Collected visits' })).getByRole('row', { name: session }))
+    await pick(/R0001/)
+    if (again) await pick(/R0003/)
+    await userEvent.click(screen.getByRole('button', { name: /Continue to the images/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Continue to the checks/ }))
+    await screen.findByText('Choose the checks')
+    await runTheImageChecks()
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await screen.findByText('Dates of the deployment')
+    await userEvent.click(screen.getByRole('button', { name: 'Continue to more details' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    await waitFor(() => expect(mockedApi.saveDetails).toHaveBeenCalled())
+    expect(mockedApi.saveDetails.mock.calls[0][1].camera_model === 'Typed by hand').toBe(again)
+  })
+
+  it('resumes a run whose visit is not there any more at the origin', async () => {
+    storedProjects = [DONA_PROJECT]
+    storedLocations = { DONA: [DONA_01] }
+    render(<ImportDeploymentPage resumeSession={{
+      ...SESSION, selection: { destination: 'local', mode: 'new', origin: { research_project_id: 'DONA', location_id: 'DONA_01', visit: 'gone' } },
+    }} />)
+
+    expect(await screen.findByText('Where was it taken?')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('Research project')).toHaveValue('DONA — Doñana'))
+    expect(screen.queryByLabelText('Folder')).not.toBeInTheDocument()
   })
 
   it('resumes a scanned-only session and lets the user pick up from the origin step', async () => {

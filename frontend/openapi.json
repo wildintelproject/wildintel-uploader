@@ -4791,7 +4791,7 @@
         "type": "object"
       },
       "DeploymentSelection": {
-        "description": "How the deployment of a run of the wizard is identified — kept in its session, so that the resume screen can show it without connecting to\nTRAPPER again. Two choices, each on its own:\n\n- ``destination``: ``\"trapper\"``, registered in (or found in) a TRAPPER instance; ``\"local\"``, organized into a local collection folder\n  instead, with no TRAPPER account involved at all.\n- ``mode``: ``\"existing\"``, the deployment is there already (in TRAPPER, or in the local collection chosen) and was found, not filled in —\n  its own fields, its location too, come from there (see SaveDetailsRequest), so the classification project and the location are not asked\n  here; ``\"new\"``, it is made for the first time, so they are.\n\nAttributes:\n    destination: ``\"trapper\"`` or ``\"local\"``.\n    mode: ``\"new\"`` or ``\"existing\"``.\n    research_project: For ``\"trapper\"`` only.\n    classification_project: For ``\"trapper\"`` only.\n    location: For ``\"trapper\"`` only.\n    collection_dir: For ``\"local\"`` only: the folder of the collection.\n    collection_name: For ``\"local\"`` only: the name of the collection.\n\nExample::\n\n    {\"destination\": \"local\", \"mode\": \"new\", \"collection_dir\": \"/data/DONA/R0003\", \"collection_name\": null}",
+        "description": "How the deployment of a run of the wizard is identified — kept in its session, so that the resume screen can show it without connecting to\nTRAPPER again. Two choices, each on its own:\n\n- ``destination``: ``\"trapper\"``, registered in (or found in) a TRAPPER instance; ``\"local\"``, organized into a local collection folder\n  instead, with no TRAPPER account involved at all.\n- ``mode``: ``\"existing\"``, the deployment is there already (in TRAPPER, or in the local collection chosen) and was found, not filled in —\n  its own fields, its location too, come from there (see SaveDetailsRequest), so the classification project and the location are not asked\n  here; ``\"new\"``, it is made for the first time, so they are.\n\nAttributes:\n    destination: ``\"trapper\"`` or ``\"local\"``.\n    mode: ``\"new\"`` or ``\"existing\"``.\n    research_project: For ``\"trapper\"`` only.\n    classification_project: For ``\"trapper\"`` only.\n    location: For ``\"trapper\"`` only.\n    collection_dir: For ``\"local\"`` only: the folder of the collection.\n    collection_name: For ``\"local\"`` only: the name of the collection.\n    origin: The research project, the location and the visit chosen.\n\nExample::\n\n    {\"destination\": \"local\", \"mode\": \"new\", \"collection_dir\": \"/data/DONA/R0003\", \"collection_name\": null}",
         "properties": {
           "classification_project": {
             "anyOf": [
@@ -4850,6 +4850,16 @@
             ],
             "title": "Mode",
             "type": "string"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "research_project": {
             "anyOf": [
@@ -13850,6 +13860,47 @@
           "date_b"
         ],
         "title": "SequenceIssue",
+        "type": "object"
+      },
+      "SessionOrigin": {
+        "description": "The origin chosen in the wizard: what it takes to choose it again when the session is resumed.\n\nAttributes:\n    research_project_id: The research project, of the app.\n    location_id: The location.\n    visit: The key of the closed visit the deployment is of, when it is of one.\n    revision: The revision number chosen, which may have been corrected by hand.\n\nExample::\n\n    {\"research_project_id\": \"DONA\", \"location_id\": \"DONA_01\", \"visit\": \"DONA_01|2026-06-10|09:00:00\"}",
+        "properties": {
+          "location_id": {
+            "title": "Location Id",
+            "type": "string"
+          },
+          "research_project_id": {
+            "title": "Research Project Id",
+            "type": "string"
+          },
+          "revision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revision"
+          },
+          "visit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visit"
+          }
+        },
+        "required": [
+          "research_project_id",
+          "location_id"
+        ],
+        "title": "SessionOrigin",
         "type": "object"
       },
       "SetDataDirAnswer": {
